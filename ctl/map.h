@@ -54,6 +54,7 @@ static inline I JOIN(A, insert_or_assign)(A *self, T key)
 #undef B
 #undef I
 #undef GI
+#undef CTL_SET
 #undef CTL_MAP
 #undef POD
 #undef NOT_INTEGRAL
