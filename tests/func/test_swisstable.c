@@ -46,6 +46,16 @@ int main(void) {
     assert(map.capacity >= 1000);
     for (int i = 0; i < 500; i++) assert(swiss_int_int_insert(&map, i, i));
     assert(map.size == 500);
+    {
+        size_t cap = map.capacity;
+        assert(swiss_int_int_rehash(&map, 4000));
+        assert(map.capacity >= 4000 && map.capacity > cap);
+        assert(map.size == 500);
+        for (int i = 0; i < 500; i++) assert(*swiss_int_int_find(&map, i) == i);
+        cap = map.capacity;
+        assert(swiss_int_int_rehash(&map, 10)); // never shrinks below size
+        assert(map.capacity == cap && map.size == 500);
+    }
 
     swiss_int_int other = swiss_int_int_init(int_hash, int_equal);
     swiss_int_int_insert(&other, 999, 999);
