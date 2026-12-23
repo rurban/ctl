@@ -419,6 +419,13 @@ static inline void JOIN(A, assign)(A *self, size_t size, T value)
     FREE_VALUE(self, value);
 }
 
+static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
+{
+    JOIN(A, clear)(self);
+    for (; from != last; from++)
+        JOIN(A, push_back)(self, self->copy(from));
+}
+
 static inline void JOIN(A, assign_generic)(A *self, GI *range)
 {
     //A *other = range->container;

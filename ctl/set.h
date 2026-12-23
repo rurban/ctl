@@ -5,8 +5,6 @@
 #error "Template type T undefined for <ctl/set.h>"
 #endif
 
-// TODO emplace, extract, extract_it
-
 #define CTL_SET
 #define A JOIN(set, T)
 #define B JOIN(A, node)
@@ -100,6 +98,19 @@ static inline B *JOIN(B, next)(B *node)
         node = parent;
     }
     return node;
+}
+
+static inline B *JOIN(B, prev)(B *node)
+{
+    if (node->l)
+        return JOIN(B, max)(node->l);
+    B *parent = node->p;
+    while (parent && node == parent->l)
+    {
+        node = parent;
+        parent = parent->p;
+    }
+    return parent;
 }
 
 static inline T *JOIN(I, ref)(I *iter)
@@ -659,6 +670,53 @@ static inline B *JOIN(A, insert_found)(A *self, T key, int *foundp)
     return insert;
 }
 
+// Takes ownership of *value, like insert.
+static inline I JOIN(A, emplace)(A *self, T *value)
+{
+    return JOIN(I, iter)(self, JOIN(A, insert)(self, *value));
+}
+
+// strict a < b with either a 2-way or a 3-way compare
+static inline int JOIN(A, _less)(A *self, T *a, T *b)
+{
+    int diff = self->compare(a, b);
+    return diff < 0 || (diff > 0 && !self->compare(b, a));
+}
+
+// Inserts *value right before pos if that keeps the order (amortized O(1)),
+// else falls back to a normal insert. Takes ownership of *value, like insert.
+static inline I JOIN(A, emplace_hint)(I *pos, T *value)
+{
+    A *self = pos->container;
+    B *node = pos->node;
+    B *prev = node ? JOIN(B, prev)(node) : self->root ? JOIN(A, last)(self) : NULL;
+    if ((!prev || JOIN(A, _less)(self, &prev->value, value)) &&
+        (!node || JOIN(A, _less)(self, value, &node->value)))
+    {
+        B *insert = JOIN(B, init)(*value, 0);
+        if (!self->root)
+            self->root = insert;
+        else if (node && !node->l)
+        {
+            node->l = insert;
+            insert->p = node;
+        }
+        else
+        {
+            // prev is the max of node->l, or the last node: no right child
+            prev->r = insert;
+            insert->p = prev;
+        }
+        JOIN(A, insert_1)(self, insert);
+        self->size++;
+#ifdef USE_INTERNAL_VERIFY
+        JOIN(A, verify)(self);
+#endif
+        return JOIN(I, iter)(self, insert);
+    }
+    return JOIN(I, iter)(self, JOIN(A, insert)(self, *value));
+}
+
 static inline void JOIN(A, insert_1)(A *self, B *node)
 {
     if (node->p)
@@ -716,7 +774,9 @@ static inline void JOIN(A, insert_5)(A *self, B *node)
 static inline void JOIN(A, erase_1)(A *, B *), JOIN(A, erase_2)(A *, B *), JOIN(A, erase_3)(A *, B *),
     JOIN(A, erase_4)(A *, B *), JOIN(A, erase_5)(A *, B *), JOIN(A, erase_6)(A *, B *);
 
-static inline void JOIN(A, erase_node)(A *self, B *node)
+// Unlinks node from the tree without freeing it. Returns the removed node,
+// which holds the value of the given node (values may get swapped).
+static inline B *JOIN(A, _unlink_node)(A *self, B *node)
 {
     if (node->l && node->r)
     {
@@ -733,11 +793,33 @@ static inline void JOIN(A, erase_node)(A *self, B *node)
     JOIN(B, replace)(self, node, child);
     if (!node->p && child)
         child->color = 1;
-    JOIN(A, free_node)(self, node);
     self->size--;
 #ifdef USE_INTERNAL_VERIFY
     JOIN(A, verify)(self);
 #endif
+    return node;
+}
+
+static inline void JOIN(A, erase_node)(A *self, B *node)
+{
+    JOIN(A, free_node)(self, JOIN(A, _unlink_node)(self, node));
+}
+
+// Removes the element equal to key and returns its value without freeing it.
+// The caller owns the returned value. The key is borrowed. If not found,
+// *found (if not NULL) is set to false and a zeroed T is returned.
+static inline T JOIN(A, extract)(A *self, T key, bool *found)
+{
+    static T zero;
+    B *node = JOIN(A, find_node)(self, key);
+    if (found)
+        *found = node != NULL;
+    if (!node)
+        return zero;
+    node = JOIN(A, _unlink_node)(self, node);
+    T value = node->value;
+    free(node);
+    return value;
 }
 
 static inline void JOIN(A, erase_it)(I *it)

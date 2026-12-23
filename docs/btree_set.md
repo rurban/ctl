@@ -47,21 +47,41 @@ only. `copy` duplicates values through `T_copy` for non-POD types.
 ## LOOKUP
 
     T* find_value(A* self, T key)
+    I find(A* self, T key)
     int contains(A* self, T key)
     size_t count(A* self, T key)
     T* at(A* self, size_t index)
     T* front(A* self)
     T* back(A* self)
+    I lower_bound(A* self, T key)
+    I upper_bound(A* self, T key)
+    void equal_range(A* self, T key, I* lower, I* upper)
+    int equal(A* self, A* other)
 
 `at` exposes sorted positional access. It returns `NULL` for an invalid index.
+`lower_bound` returns an iterator to the first value not less than key,
+`upper_bound` to the first value greater than key. `equal_range` sets
+`[lower, upper)` to the values equivalent to key. Lookup keys are borrowed.
 
 ## MODIFIERS
 
     T* insert(A* self, T key)
     bool erase(A* self, T key)
+    size_t erase_if(A* self, int match(T*))
+    I emplace(A* self, T* value)
+    I emplace_hint(I* pos, T* value)
+    void insert_range(A* self, I* range)
+    T extract(A* self, T key, bool* found)
+    void merge(A* self, A* other)
 
 `insert` returns the stored value, including an existing equivalent value.
 `erase` returns whether it removed a value. Its key is borrowed, not freed.
+`erase_if` removes and frees all matching values and returns their count.
+`emplace` takes ownership of `*value` and returns an iterator to the stored
+value; `emplace_hint` ignores its hint. `insert_range` inserts copies.
+`extract` removes key and returns the stored value without freeing it; `found`
+(may be `NULL`) reports whether it existed, a zeroed `T` is returned otherwise.
+`merge` moves the values of other not present in self; duplicates stay in other.
 
 ## ITERATORS
 

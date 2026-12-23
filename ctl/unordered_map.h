@@ -18,6 +18,15 @@
 
 #include <ctl/unordered_set.h>
 
+// Returns the stored pair with the key of the given pair, or NULL (asserting)
+// if missing. The key is borrowed, not freed.
+static inline T *JOIN(A, at)(A *self, T key)
+{
+    B *node = JOIN(A, find_node)(self, key);
+    ASSERT(node || !"unordered_map.at: key not found");
+    return node ? &node->value : NULL;
+}
+
 static inline I JOIN(A, insert_or_assign)(A *self, T value)
 {
     B *node;

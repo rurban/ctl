@@ -66,5 +66,21 @@ three-way lexicographic byte comparison.
 
 first index of `needle` in `self`, or `STRV_NPOS`.
 
+    size_t rfind (strv* self, strv* needle)
+
+last index of `needle` in `self`, or `STRV_NPOS`. An empty needle returns `size`.
+
+    size_t find_first_of (strv* self, strv* chars)
+    size_t find_last_of (strv* self, strv* chars)
+    size_t find_first_not_of (strv* self, strv* chars)
+    size_t find_last_not_of (strv* self, strv* chars)
+
+first/last index of a char (not) in `chars`, or `STRV_NPOS`.
+
+    void swap (strv* self, strv* other)
+    size_t copy (strv* self, char* dest, size_t count, size_t pos)
+
+copies up to `count` chars from `pos` into `dest` (not NUL-terminated); returns the number copied.
+
     int starts_with (strv* self, strv* prefix)
     int ends_with (strv* self, strv* suffix)

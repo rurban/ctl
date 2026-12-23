@@ -100,6 +100,27 @@ as `insert`, additionally reporting via `*foundp` whether an equal key existed.
 
 inserts `*value`.
 
+    I emplace_hint (I* pos, T* value)
+
+inserts `*value` directly at pos if that keeps the order (no search), else like
+`emplace`.
+
+    insert_range (A* self, I* range)
+
+inserts copies of the values of range, which may be from self. (C++23)
+
+    T extract (A* self, T key, bool* found)
+
+removes the (first) element equal to key and returns it unfreed, owned by the
+caller. Sets `*found` (if not NULL); returns a zeroed T if missing. `key` is
+borrowed.
+
+    replace (A* self, A* other)
+
+frees self's elements and takes over the storage of other, which must be sorted
+(and unique for flat_set), leaving other empty. self's compare and methods are
+kept. (C++23)
+
     size_t erase (A* self, T key)
 
 erases the element equal to key (all equal elements for a multiset) and returns

@@ -106,6 +106,68 @@ static void test_pod(void)
     inplace_vec8_int_free(&c);
 }
 
+static void check(inplace_vec8_int *a, const int *want, size_t n)
+{
+    assert(inplace_vec8_int_size(a) == n);
+    for (size_t i = 0; i < n; i++)
+        assert(*inplace_vec8_int_at(a, i) == want[i]);
+}
+
+static void test_cxx26(void)
+{
+    inplace_vec8_int a = inplace_vec8_int_init();
+    /* reserve/shrink_to_fit are no-ops on the fixed capacity */
+    inplace_vec8_int_reserve(&a, 8);
+    inplace_vec8_int_shrink_to_fit(&a);
+    assert(inplace_vec8_int_capacity(&a) == 8 && inplace_vec8_int_empty(&a));
+    /* assign_range: grow, shrink, and from self */
+    int src[] = {1, 2, 3, 4, 5};
+    inplace_vec8_int_assign_range(&a, src, src + 5);
+    check(&a, src, 5);
+    inplace_vec8_int_assign_range(&a, src + 3, src + 5);
+    check(&a, (int[]){4, 5}, 2);
+    inplace_vec8_int_assign_range(&a, src, src + 4);
+    inplace_vec8_int_assign_range(&a, inplace_vec8_int_data(&a) + 1, inplace_vec8_int_data(&a) + 4);
+    check(&a, (int[]){2, 3, 4}, 3);
+    /* emplace in the middle and at end */
+    inplace_vec8_int_it pos = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&pos, 1);
+    int v = 9;
+    inplace_vec8_int_emplace(&pos, &v);
+    check(&a, (int[]){2, 9, 3, 4}, 4);
+    pos = inplace_vec8_int_end(&a);
+    v = 7;
+    inplace_vec8_int_emplace(&pos, &v);
+    check(&a, (int[]){2, 9, 3, 4, 7}, 5);
+    /* equal */
+    inplace_vec8_int b = inplace_vec8_int_copy(&a);
+    assert(inplace_vec8_int_equal(&a, &b));
+    *inplace_vec8_int_at(&b, 2) = 0;
+    assert(!inplace_vec8_int_equal(&a, &b));
+    /* insert_range from another vector */
+    inplace_vec8_int_assign_range(&b, src, src + 3);
+    inplace_vec8_int_assign_range(&a, src + 3, src + 5);
+    inplace_vec8_int_it r = inplace_vec8_int_begin(&b);
+    inplace_vec8_int_it r2 = inplace_vec8_int_end(&b);
+    inplace_vec8_int_it_range(&r, &r2);
+    pos = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&pos, 1);
+    inplace_vec8_int_insert_range(&pos, &r);
+    check(&a, (int[]){4, 1, 2, 3, 5}, 5);
+    /* insert_range from self: insert [1,4) of {4,1,2,3,5} at 2 */
+    r = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&r, 1);
+    r2 = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&r2, 4);
+    inplace_vec8_int_it_range(&r, &r2);
+    pos = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&pos, 2);
+    inplace_vec8_int_insert_range(&pos, &r);
+    check(&a, (int[]){4, 1, 1, 2, 3, 2, 3, 5}, 8);
+    inplace_vec8_int_free(&a);
+    inplace_vec8_int_free(&b);
+}
+
 static void test_own(void)
 {
     inplace_vec4_own a = inplace_vec4_own_init();
@@ -123,11 +185,36 @@ static void test_own(void)
     assert(inplace_vec4_own_size(&a) == 3 && inplace_vec4_own_size(&b) == 4);
     inplace_vec4_own_free(&a);
     inplace_vec4_own_free(&b);
+
+    /* owning assign_range/insert_range/emplace must not leak or double free */
+    own src[2] = {own_make("x"), own_make("y")};
+    a = inplace_vec4_own_init();
+    a.compare = own_cmp;
+    inplace_vec4_own_push_back(&a, own_make("z"));
+    inplace_vec4_own_assign_range(&a, src, src + 2);
+    assert(inplace_vec4_own_size(&a) == 2 && strcmp(inplace_vec4_own_back(&a)->s, "y") == 0);
+    inplace_vec4_own_it pos = inplace_vec4_own_begin(&a);
+    own e = own_make("e");
+    inplace_vec4_own_emplace(&pos, &e);
+    assert(strcmp(inplace_vec4_own_front(&a)->s, "e") == 0);
+    b = inplace_vec4_own_copy(&a);
+    assert(inplace_vec4_own_equal(&a, &b));
+    inplace_vec4_own_pop_back(&b);
+    inplace_vec4_own_pop_back(&b);
+    inplace_vec4_own_it r = inplace_vec4_own_begin(&b);
+    pos = inplace_vec4_own_end(&a);
+    inplace_vec4_own_insert_range(&pos, &r);
+    assert(inplace_vec4_own_size(&a) == 4 && strcmp(inplace_vec4_own_back(&a)->s, "e") == 0);
+    inplace_vec4_own_free(&a);
+    inplace_vec4_own_free(&b);
+    own_free(&src[0]);
+    own_free(&src[1]);
 }
 
 int main(void)
 {
     test_pod();
+    test_cxx26();
     test_own();
     printf("%s: PASS\n", __FILE__);
     return 0;

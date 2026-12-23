@@ -34,7 +34,11 @@ OLD_MAIN
     TEST(UNION)                                                                                                        \
     TEST(INTERSECTION)                                                                                                 \
     TEST(SYMMETRIC_DIFFERENCE)                                                                                         \
-    TEST(DIFFERENCE)
+    TEST(DIFFERENCE)                                                                                                   \
+    TEST(EXTRACT)                                                                                                      \
+    TEST(AT)                                                                                                           \
+    TEST(EQUAL_RANGE)                                                                                                  \
+    TEST(INSERT_RANGE)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
     TEST(SWAP)                                                                                                         \
@@ -123,6 +127,21 @@ static void setup_sets(umap_strint *a, std::unordered_map<std::string, int> &b)
         b.insert(bb);
         free(key);
     }
+}
+
+// an existing key, or a new random one. caller owns the returned key.
+static strint pick_key(umap_strint *a)
+{
+    if (a->size && TEST_RAND(2))
+    {
+        umap_strint_it it = umap_strint_begin(a);
+        umap_strint_it_advance(&it, TEST_RAND(a->size));
+        return strint_copy(it.ref);
+    }
+    char *key = new_rand_str();
+    strint kd = strint_init(str_init(key), (int)TEST_RAND(TEST_MAX_SIZE));
+    free(key);
+    return kd;
 }
 
 int main(void)
@@ -388,6 +407,71 @@ int main(void)
             free(key);
             assert(aa == bb);
             CHECK(a, b);
+            break;
+        }
+        case TEST_EXTRACT: {
+            strint kd = pick_key(&a);
+            std::string key(str_c_str(&kd.key));
+            bool found;
+            strint got = umap_strint_extract(&a, kd, &found);
+#if __cpp_lib_node_extract >= 201606L
+            auto nh = b.extract(key);
+            assert(found == !nh.empty());
+            if (found)
+                assert(got.value == nh.mapped());
+#else
+            assert(found == (b.erase(key) == 1));
+#endif
+            if (found)
+            {
+                assert(key == str_c_str(&got.key));
+                strint_free(&got);
+            }
+            strint_free(&kd);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_AT: {
+            if (!a.size)
+                break;
+            umap_strint_it it = umap_strint_begin(&a);
+            umap_strint_it_advance(&it, TEST_RAND(a.size));
+            strint kd = strint_copy(it.ref);
+            std::string key(str_c_str(&kd.key));
+            strint *p = umap_strint_at(&a, kd);
+            assert(p && p->value == b.at(key));
+            p->value++;
+            b.at(key)++;
+            strint_free(&kd);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_EQUAL_RANGE: {
+            strint kd = pick_key(&a);
+            std::string key(str_c_str(&kd.key));
+            umap_strint_it lower, upper;
+            umap_strint_equal_range(&a, kd, &lower, &upper);
+            auto pair = b.equal_range(key);
+            size_t num_a = 0;
+            for (umap_strint_it it = lower; it.node != upper.node; umap_strint_it_next(&it))
+            {
+                assert(key == str_c_str(&it.ref->key));
+                assert(it.ref->value == pair.first->second);
+                num_a++;
+            }
+            assert(num_a == (size_t)std::distance(pair.first, pair.second));
+            strint_free(&kd);
+            break;
+        }
+        case TEST_INSERT_RANGE: {
+            umap_strint aa;
+            std::unordered_map<std::string, int> bb;
+            setup_sets(&aa, bb);
+            umap_strint_it first = umap_strint_begin(&aa);
+            umap_strint_insert_range(&a, &first);
+            b.insert(bb.begin(), bb.end());
+            CHECK(aa, bb);
+            umap_strint_free(&aa);
             break;
         }
 #ifdef DEBUG

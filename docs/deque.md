@@ -168,6 +168,10 @@ reduces memory usage by freeing unused memory.
 
 resizes and sets count elements to the value.
 
+    assign_range (A* self, T* from, T* last)
+
+replaces the contents of the container with copies of the values in [from, last).
+
     assign_generic (A* self, GI *range)
 
 resizes and replaces the contents of the container with copies of the values from the

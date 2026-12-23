@@ -14,6 +14,7 @@ OLD_MAIN
 #define FOREACH_METH(TEST)                                                                                             \
     TEST(PUSH)                                                                                                         \
     TEST(POP)                                                                                                          \
+    TEST(EMPLACE)                                                                                                      \
     TEST(SWAP)
 
 #define GENERATE_ENUM(x) TEST_##x,
@@ -76,6 +77,13 @@ int main(void)
             const int value = TEST_RAND(INT_MAX);
             b.push(DIGI{value});
             queue_digi_push(&a, digi_init(value));
+            break;
+        }
+        case TEST_EMPLACE: {
+            const int value = TEST_RAND(INT_MAX);
+            digi d = digi_init(value);
+            b.emplace(DIGI{value});
+            queue_digi_emplace(&a, &d);
             break;
         }
         case TEST_POP: {

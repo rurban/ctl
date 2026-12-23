@@ -525,10 +525,18 @@ static inline I *JOIN(A, erase_range)(I *range)
     return range;
 }
 
+#if defined CTL_QUEUE || defined CTL_STACK
+// std::queue/stack::emplace: push at the back
+static inline void JOIN(A, emplace)(A *self, T *value)
+{
+    JOIN(A, push_back)(self, *value);
+}
+#else
 static inline void JOIN(A, emplace)(I *pos, T *value)
 {
     JOIN(A, insert)(pos, *value);
 }
+#endif
 
 static inline void JOIN(A, emplace_front)(A *self, T *value)
 {
@@ -602,6 +610,13 @@ static inline void JOIN(A, assign)(A *self, size_t size, T value)
         JOIN(A, set)(self, i, self->copy(&value));
     if (self->free)
         self->free(&value);
+}
+
+static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
+{
+    JOIN(A, clear)(self);
+    for (; from != last; from++)
+        JOIN(A, push_back)(self, self->copy(from));
 }
 
 static inline void JOIN(A, assign_generic)(A *self, GI *range)

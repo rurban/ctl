@@ -410,6 +410,75 @@ static inline void JOIN(A, assign)(A *self, size_t count, T value)
         self->free(&value);
 }
 
+// replace the contents with copies of [from, last). from may point into self.
+static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
+{
+    ASSERT(last >= from);
+    size_t count = last - from;
+    ASSERT(count <= N || !"inplace_vector capacity exceeded");
+    if (count > N)
+        count = N;
+    const size_t orig_size = self->size;
+    for (size_t i = 0; i < count; i++, from++)
+    {
+        if (i >= orig_size)
+            JOIN(A, push_back)(self, self->copy(from));
+        else if (from != &self->vector[i])
+        {
+            T *ref = &self->vector[i];
+            if (self->free)
+                self->free(ref);
+            *ref = self->copy(from);
+        }
+    }
+    if (count < orig_size)
+        JOIN(A, wipe)(self, orig_size - count);
+}
+
+// no-op: the capacity is always N. asserts n <= N, like std throwing bad_alloc.
+static inline void JOIN(A, reserve)(A *self, size_t n)
+{
+    (void)self;
+    (void)n;
+    ASSERT(n <= N || !"inplace_vector capacity exceeded");
+}
+
+// no-op: inline storage cannot shrink.
+static inline void JOIN(A, shrink_to_fit)(A *self)
+{
+    (void)self;
+}
+
+static inline void JOIN(A, emplace)(I *pos, T *value)
+{
+    A *self = pos->container;
+    if (!JOIN(I, done)(pos))
+        JOIN(A, insert_index)(self, pos->ref - self->vector, *value);
+    else
+        JOIN(A, emplace_back)(self, value);
+}
+
+// insert copies of range2 before pos. range2 may come from self.
+static inline void JOIN(A, insert_range)(I *pos, I *range2)
+{
+    A *self = pos->container;
+    A *other = range2->container;
+    size_t index = JOIN(I, done)(pos) ? self->size : (size_t)(pos->ref - self->vector);
+    size_t f2 = range2->ref - other->vector;
+    size_t n = range2->end - range2->ref;
+    ASSERT(self->size + n <= N || !"inplace_vector capacity exceeded");
+    if (self->size + n > N)
+        n = N - self->size;
+    for (size_t k = 0; k < n; k++)
+    {
+        size_t s = f2 + k;
+        // in-place: sources at or after index were shifted by the k inserted
+        if (other == self && s >= index)
+            s += k;
+        JOIN(A, insert_index)(self, index + k, self->copy(&other->vector[s]));
+    }
+}
+
 static inline void JOIN(A, swap)(A *self, A *other)
 {
     A temp = *self;

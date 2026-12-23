@@ -14,13 +14,19 @@ typedef char *charp;
 #define T int
 #include <ctl/hashmap.h>
 
+static int odd_key(int *key, int *value)
+{
+    (void)value;
+    return *key & 1;
+}
+
 int main(void)
 {
     // integral key: defaults to the stanford avalanche hash.
     hmap_int_int map = hmap_int_int_init();
     for (int i = 0; i < 256; i++)
         assert(hmap_int_int_insert(&map, i, i * 2));
-    assert(map.size == 256);
+    assert(map.size == 256 && hmap_int_int_size(&map) == 256);
     for (int i = 0; i < 256; i++)
         assert(*hmap_int_int_find(&map, i) == i * 2);
     assert(!hmap_int_int_insert(&map, 4, 99));
@@ -96,6 +102,59 @@ int main(void)
     hmap_int_int_free(&mlf);
 
     hmap_int_int_free(&map);
+
+    // init_from: empty, same policy
+    hmap_int_int a = hmap_int_int_init();
+    hmap_int_int_max_load_factor(&a, 0.6f);
+    hmap_int_int b = hmap_int_int_init_from(&a);
+    assert(b.size == 0 && b.hash == a.hash && b.equal == a.equal && b.max_load_factor == 0.6f);
+
+    // insert_or_assign overwrites, emplace/emplace_hint keep the existing value
+    assert(hmap_int_int_insert_or_assign(&a, 1, 10));
+    assert(!hmap_int_int_insert_or_assign(&a, 1, 11));
+    assert(*hmap_int_int_at(&a, 1) == 11);
+    int v = 20;
+    hmap_int_int_it eit = hmap_int_int_emplace(&a, 2, &v);
+    assert(*hmap_int_int_it_key(&eit) == 2 && *hmap_int_int_it_ref(&eit) == 20);
+    v = 99;
+    eit = hmap_int_int_emplace(&a, 1, &v);
+    assert(*hmap_int_int_it_ref(&eit) == 11 && a.size == 2);
+    v = 30;
+    eit = hmap_int_int_emplace_hint(&eit, 3, &v);
+    assert(*hmap_int_int_it_key(&eit) == 3 && *hmap_int_int_at(&a, 3) == 30);
+
+    // insert_range from another map, equal
+    hmap_int_int_it r = hmap_int_int_begin(&a);
+    hmap_int_int_insert_range(&b, &r);
+    assert(b.size == 3 && hmap_int_int_equal(&a, &b));
+    *hmap_int_int_at(&b, 2) = 21;
+    assert(!hmap_int_int_equal(&a, &b));
+    hmap_int_int_erase(&b, 2);
+    assert(!hmap_int_int_equal(&a, &b));
+
+    // extract
+    assert(hmap_int_int_extract(&a, 3, &v) && v == 30);
+    assert(!hmap_int_int_contains(&a, 3) && a.size == 2);
+    assert(!hmap_int_int_extract(&a, 3, &v));
+
+    // merge: absent keys move, duplicates stay in other
+    hmap_int_int_clear(&b);
+    hmap_int_int_insert(&b, 1, 100);
+    hmap_int_int_insert(&b, 5, 50);
+    hmap_int_int_merge(&a, &b);
+    assert(a.size == 3 && *hmap_int_int_at(&a, 1) == 11 && *hmap_int_int_at(&a, 5) == 50);
+    assert(b.size == 1 && *hmap_int_int_at(&b, 1) == 100);
+
+    // erase_if
+    for (int i = 10; i < 50; i++)
+        hmap_int_int_insert(&a, i, i);
+    assert(hmap_int_int_erase_if(&a, odd_key) == 22);
+    assert(a.size == 21 && hmap_int_int_contains(&a, 2) && !hmap_int_int_contains(&a, 11));
+    for (int i = 10; i < 50; i += 2)
+        assert(*hmap_int_int_at(&a, i) == i);
+
+    hmap_int_int_free(&a);
+    hmap_int_int_free(&b);
 
     // string key: defaults to wyhash + strcmp.
     hmap_charp_int smap = hmap_charp_int_init();

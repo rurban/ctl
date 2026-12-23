@@ -111,6 +111,91 @@ static void test_pod(void)
     hive_int_free(&c);
 }
 
+static void hcheck(hive_int *h, const int *want, size_t n)
+{
+    size_t i = 0;
+    assert(hive_int_size(h) == n);
+    foreach (hive_int, h, it)
+        assert(*it.ref == want[i++]);
+    assert(i == n);
+}
+
+static void test_cxx26(void)
+{
+    hive_int h = hive_int_init();
+    /* assign */
+    hive_int_assign(&h, 3, 7);
+    hcheck(&h, (int[]){7, 7, 7}, 3);
+    /* assign_range */
+    int src[] = {5, 3, 3, 1, 3, 3, 9, 1};
+    hive_int_assign_range(&h, src, src + 8);
+    hcheck(&h, src, 8);
+    /* equal */
+    hive_int c = hive_int_copy(&h);
+    assert(hive_int_equal(&h, &c));
+    *hive_int_begin(&c).ref = 6;
+    assert(!hive_int_equal(&h, &c));
+    hive_int_assign_range(&c, src, src + 7);
+    assert(!hive_int_equal(&h, &c));
+    /* unique: consecutive duplicates only */
+    assert(hive_int_unique(&h) == 2);
+    hcheck(&h, (int[]){5, 3, 1, 3, 9, 1}, 6);
+    /* sort in iteration order, across erased slots */
+    hive_int_sort(&h);
+    hcheck(&h, (int[]){1, 1, 3, 3, 5, 9}, 6);
+    /* emplace_hint: hint ignored, value inserted */
+    hive_int_it hint = hive_int_begin(&h);
+    int v = 4;
+    hive_int_it e = hive_int_emplace_hint(&hint, &v);
+    assert(*e.ref == 4 && hive_int_size(&h) == 7 && hive_int_count(&h, 4) == 1);
+    /* insert_range from another hive and from self */
+    hive_int_assign(&c, 2, 8);
+    hive_int_it r = hive_int_begin(&c);
+    hive_int_insert_range(&h, &r);
+    assert(hive_int_size(&h) == 9 && hive_int_count(&h, 8) == 2);
+    r = hive_int_begin(&h);
+    hive_int_insert_range(&h, &r);
+    assert(hive_int_size(&h) == 18 && hive_int_count(&h, 8) == 4 && hive_int_count(&h, 1) == 4);
+    /* splice: other's elements keep their addresses and other is emptied */
+    hive_int_clear(&c);
+    for (int i = 0; i < 20; i++)
+        hive_int_insert(&c, 100 + i);
+    hive_int_it keep = hive_int_find(&c, 117);
+    int *p = keep.ref;
+    hive_int_it gone = hive_int_find(&c, 100);
+    hive_int_erase_it(&gone);
+    hive_int_splice(&h, &c);
+    assert(hive_int_empty(&c) && hive_int_size(&h) == 18 + 19);
+    assert(*p == 117 && hive_int_find(&h, 117).ref == p);
+    hive_int_insert(&h, 200); /* reuses the spliced free slot */
+    assert(hive_int_size(&h) == 38 && hive_int_contains(&h, 200));
+    hive_int_insert(&c, 1); /* other stays usable */
+    assert(hive_int_size(&c) == 1);
+    /* shrink_to_fit drops empty blocks, keeps live addresses */
+    hive_int_clear(&c);
+    for (int i = 0; i < 40; i++) /* 5 blocks of 8 */
+        hive_int_insert(&c, i);
+    assert(hive_int_remove_if(&c, is_odd) == 20);
+    for (int i = 0; i < 32; i += 2)
+    {
+        hive_int_it x = hive_int_find(&c, i);
+        hive_int_erase_it(&x);
+    }
+    hive_int_it k38 = hive_int_find(&c, 38);
+    int *p38 = k38.ref;
+    size_t ccap = hive_int_capacity(&c);
+    hive_int_shrink_to_fit(&c);
+    assert(hive_int_capacity(&c) == ccap - 4 * 8);
+    assert(hive_int_size(&c) == 4 && *p38 == 38);
+    hive_int_insert(&c, 77);
+    assert(hive_int_size(&c) == 5 && hive_int_capacity(&c) == ccap - 4 * 8);
+    size_t cap = hive_int_capacity(&h);
+    hive_int_shrink_to_fit(&h);
+    assert(hive_int_capacity(&h) <= cap && hive_int_size(&h) == 38);
+    hive_int_free(&h);
+    hive_int_free(&c);
+}
+
 static void test_own(void)
 {
     hive_own h = hive_own_init();
@@ -127,6 +212,20 @@ static void test_own(void)
     assert(hive_own_size(&h) == 6);
     hive_own c = hive_own_copy(&h);
     assert(hive_own_size(&c) == hive_own_size(&h));
+    assert(hive_own_equal(&h, &c));
+    /* owning assign/assign_range/insert_range/splice/unique: no leaks */
+    hive_own_assign(&c, 2, own_make("dup"));
+    assert(hive_own_size(&c) == 2);
+    assert(hive_own_unique(&c) == 1 && hive_own_size(&c) == 1);
+    own src[2] = {own_make("a"), own_make("b")};
+    hive_own_assign_range(&c, src, src + 2);
+    hive_own_it r = hive_own_begin(&c);
+    hive_own_insert_range(&h, &r);
+    assert(hive_own_size(&h) == 8);
+    hive_own_splice(&h, &c);
+    assert(hive_own_size(&h) == 10 && hive_own_empty(&c));
+    own_free(&src[0]);
+    own_free(&src[1]);
     hive_own_free(&h);
     hive_own_free(&c);
 }
@@ -134,6 +233,7 @@ static void test_own(void)
 int main(void)
 {
     test_pod();
+    test_cxx26();
     test_own();
     printf("%s: PASS\n", __FILE__);
     return 0;

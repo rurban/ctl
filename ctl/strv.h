@@ -114,6 +114,75 @@ static inline size_t strv_find(strv *self, strv *needle)
     return STRV_NPOS;
 }
 
+// last index of needle in self, or STRV_NPOS. An empty needle returns size.
+static inline size_t strv_rfind(strv *self, strv *needle)
+{
+    if (needle->size > self->size)
+        return STRV_NPOS;
+    if (needle->size == 0)
+        return self->size;
+    for (size_t i = self->size - needle->size + 1; i-- > 0;)
+        if (memcmp(self->data + i, needle->data, needle->size) == 0)
+            return i;
+    return STRV_NPOS;
+}
+
+static inline int _strv_has_char(strv *chars, char c)
+{
+    return chars->size && memchr(chars->data, c, chars->size) != NULL;
+}
+
+static inline size_t strv_find_first_of(strv *self, strv *chars)
+{
+    for (size_t i = 0; i < self->size; i++)
+        if (_strv_has_char(chars, self->data[i]))
+            return i;
+    return STRV_NPOS;
+}
+
+static inline size_t strv_find_last_of(strv *self, strv *chars)
+{
+    for (size_t i = self->size; i-- > 0;)
+        if (_strv_has_char(chars, self->data[i]))
+            return i;
+    return STRV_NPOS;
+}
+
+static inline size_t strv_find_first_not_of(strv *self, strv *chars)
+{
+    for (size_t i = 0; i < self->size; i++)
+        if (!_strv_has_char(chars, self->data[i]))
+            return i;
+    return STRV_NPOS;
+}
+
+static inline size_t strv_find_last_not_of(strv *self, strv *chars)
+{
+    for (size_t i = self->size; i-- > 0;)
+        if (!_strv_has_char(chars, self->data[i]))
+            return i;
+    return STRV_NPOS;
+}
+
+static inline void strv_swap(strv *self, strv *other)
+{
+    strv tmp = *self;
+    *self = *other;
+    *other = tmp;
+}
+
+// copies up to count chars starting at pos into dest (no NUL). Returns the number copied.
+static inline size_t strv_copy(strv *self, char *dest, size_t count, size_t pos)
+{
+    assert(pos <= self->size);
+    size_t remaining = self->size - pos;
+    if (count > remaining)
+        count = remaining;
+    if (count)
+        memcpy(dest, self->data + pos, count);
+    return count;
+}
+
 static inline int strv_starts_with(strv *self, strv *prefix)
 {
     return prefix->size <= self->size && (prefix->size == 0 || memcmp(self->data, prefix->data, prefix->size) == 0);

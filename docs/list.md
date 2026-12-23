@@ -115,6 +115,10 @@ returns the maximum possible number of elements, hard-coded to 2GB (32bit).
 
 resizes and sets count elements to the value
 
+    assign_range (A* self, T* from, T* last)
+
+replaces the contents of the container with copies of the values in [from, last).
+
     assign_generic (A* self, GI* range)
 
 resizes and sets elements to copies of values from the generic iterator.

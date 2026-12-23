@@ -41,14 +41,8 @@ my %long = (
 my %W = map { $_ => length($_) < 4 ? 4 : length($_) } @c;
 # containers whose default methods differ from the classic set
 my %no_common = (
-  bvec => [qw(init_from equal)],
   span => [qw(init_from equal)],
   strv => [qw(init_from)],
-  btst => [qw(equal)],
-  ivec => [qw(equal)],
-  hive => [qw(equal)],
-  swiss => [qw(init_from equal)],
-  hmap => [qw(init_from equal)],
 );
 my $m = {};
 
@@ -82,7 +76,7 @@ sub status {
     }
     elsif (/^\s+case TEST_(\w+):/) {
       my $l = lc $1;
-      warn "seen undefined $c.$l -" if $m->{$l}->{$c} eq '-';
+      warn "seen undefined $c.$l -" if exists $m->{$l} and $m->{$l}->{$c} eq '-';
       $seen{$l}++;
     }
   }
@@ -90,7 +84,9 @@ sub status {
   # no FOREACH_* enumeration (plain .c regression test): the %impl table
   # below carries this container's status instead.
   return unless $has_foreach;
-  my @keys = keys %{$m->{$c}};
+  # NB: $m is keyed by method, so this matches nothing; kept without
+  # autovivifying a bogus `$c` grid row.
+  my @keys = exists $m->{$c} ? keys %{$m->{$c}} : ();
   foreach (@keys) {
     # check if the test case is defined or not
     next if $m->{$_}->{$c} eq '✓';
@@ -169,34 +165,56 @@ for my $c (qw(uset umap swiss hmap)) {
   }
 }
 
+# std methods of the FOREACH_* containers which are implemented, but not
+# enumerated as TEST(): ✓ if the STL-differential test calls them, x if not.
+my %extra = (
+  vec  => { at => '✓', front => '✓', back => '✓', data => 'x', capacity => 'x' },
+  str  => { at => '✓', front => '✓', back => '✓', data => '✓', capacity => 'x',
+            assign_range => 'x', erase_if => 'x' },
+  arr  => { at => '✓', front => '✓', back => '✓', data => 'x' },
+  deq  => { at => '✓', front => '✓', back => '✓' },
+  list => { front => '✓', back => '✓' },
+  slst => { front => '✓', resize => 'x', erase_if => 'x' },
+  pqu  => { copy => '✓' },
+  que  => { front => '✓', back => '✓', copy => '✓' },
+  stk  => { copy => '✓' },
+  # inherited from set.h / algorithm.h
+  map  => { insert_range => 'x', merge => 'x', lower_bound => 'x', upper_bound => 'x' },
+);
+for my $c (keys %extra) {
+  while (my ($meth, $st) = each %{$extra{$c}}) {
+    $m->{$meth}->{$c} ||= $st;
+  }
+}
+
 # Containers without a FOREACH_* STL-differential test (plain .c
 # regression tests, or fixed-name headers like bvec/strv): status
 # derived from the methods implemented in ctl/<long>.h, and whether
 # tests/func/test_<long>.[cc] exercises them. Refresh by hand when
 # adding methods. Keys not matching a grid row are ignored.
 my %impl = (
-  bvec => [qw(init free size empty at capacity reserve set data push pop clear)],
-  btst => [qw(init init_from free copy size empty begin end next ref at back front insert erase contains count clear swap)],
+  bvec => [qw(init init_from free copy equal size max_size empty at front back begin end next ref advance distance range capacity reserve shrink_to_fit set push_back pop_back emplace_back insert insert_range emplace erase erase_if resize assign assign_range swap clear)],
+  btst => [qw(init init_from free copy equal size empty begin end next ref at back front insert insert_range emplace emplace_hint extract merge erase erase_if find contains count lower_bound upper_bound equal_range clear swap)],
   span => [qw(init empty at back front begin end data)],
-  strv => [qw(init empty size at back front begin end data find compare equal)],
-  fset => [qw(init free size empty begin end next ref contains count erase find insert lower_bound upper_bound equal_range)],
-  fmap => [qw(init free size empty begin end next ref contains count erase find insert lower_bound upper_bound equal_range insert_or_assign insert_or_assign_found)],
-  ivec => [qw(init init_from free copy size max_size empty begin end next ref advance advance_end distance range at back front data capacity push_back pop_back insert insert_index erase erase_index erase_range resize assign clear sort find remove_if erase_if emplace_back swap try_push_back)],
-  hive => [qw(init init_from free copy size max_size empty begin end next ref contains count insert erase erase_it emplace find clear remove_if erase_if capacity reserve swap)],
-  swiss => [qw(init free size empty max_size begin end next ref foreach find contains insert erase clear copy assign swap count equal_range load_factor max_load_factor rehash reserve)],
-  hmap => [qw(init init_with free size empty max_size begin end next ref foreach find contains insert erase clear copy assign swap count equal_range load_factor max_load_factor rehash reserve)],
+  strv => [qw(init empty size at back front begin end data find compare equal substr rfind find_first_of find_last_of find_first_not_of find_last_not_of swap copy)],
+  fset => [qw(init free copy equal size empty begin end next ref contains count erase erase_if find insert insert_range emplace emplace_hint extract replace clear swap lower_bound upper_bound equal_range)],
+  fmap => [qw(init free copy equal size empty begin end next ref at contains count erase erase_if find insert insert_range emplace emplace_hint extract replace clear swap lower_bound upper_bound equal_range insert_or_assign insert_or_assign_found)],
+  ivec => [qw(init init_from free copy equal size max_size empty begin end next ref advance advance_end distance range at back front data capacity reserve shrink_to_fit push_back pop_back insert insert_index insert_range emplace erase erase_index erase_range resize assign assign_range clear sort find remove_if erase_if emplace_back swap try_push_back)],
+  hive => [qw(init init_from free copy equal size max_size empty begin end next ref contains count insert insert_range erase erase_it emplace emplace_hint find clear remove_if erase_if capacity reserve shrink_to_fit assign assign_range splice unique sort swap)],
+  swiss => [qw(init init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor rehash reserve)],
+  hmap => [qw(init init_with init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor rehash reserve)],
 );
 my %tested = (
-  bvec => [qw(init free size empty at push pop set)],
-  btst => [qw(init init_from free copy size empty begin end next ref at back front insert erase contains count clear swap)],
+  bvec => [qw(init init_from free copy equal size max_size empty at front back begin end next ref advance distance range capacity reserve shrink_to_fit set push_back pop_back emplace_back insert insert_range emplace erase erase_if resize assign assign_range swap clear)],
+  btst => [qw(init init_from free copy equal size empty begin end next ref at back front insert insert_range emplace emplace_hint extract merge erase erase_if find contains count lower_bound upper_bound equal_range clear swap)],
   span => [qw(init empty at back front begin end data)],
-  strv => [qw(init empty size at back front begin end data find compare equal)],
-  fset => [qw(init free size empty begin end next ref contains count erase find insert lower_bound upper_bound equal_range)],
-  fmap => [qw(init free size empty begin end next ref contains count erase find insert lower_bound upper_bound equal_range insert_or_assign)],
-  ivec => [qw(init init_from free copy size max_size empty begin end next ref at back front data capacity push_back pop_back insert insert_index erase erase_index erase_range resize assign clear sort find remove_if erase_if emplace_back swap try_push_back)],
-  hive => [qw(init init_from free copy size max_size empty begin end next ref contains count insert erase erase_it emplace find clear remove_if erase_if capacity reserve swap)],
-  swiss => [qw(init free size empty max_size begin end next ref foreach find contains insert erase clear copy assign swap count equal_range load_factor max_load_factor reserve)],
-  hmap => [qw(init free size empty max_size begin end next ref foreach find contains insert erase clear copy assign swap count equal_range load_factor max_load_factor reserve)],
+  strv => [qw(init empty size at back front begin end data find compare equal substr rfind find_first_of find_last_of find_first_not_of find_last_not_of swap copy)],
+  fset => [qw(init free copy equal size empty begin end next ref contains count erase find insert insert_range emplace_hint extract replace lower_bound upper_bound equal_range)],
+  fmap => [qw(init free size empty begin end next ref at contains count erase find insert insert_range emplace_hint extract replace lower_bound upper_bound equal_range insert_or_assign insert_or_assign_found)],
+  ivec => [qw(init init_from free copy equal size max_size empty begin end next ref at back front data capacity reserve shrink_to_fit push_back pop_back insert insert_index insert_range emplace erase erase_index erase_range resize assign assign_range clear sort find remove_if erase_if emplace_back swap try_push_back)],
+  hive => [qw(init init_from free copy equal size max_size empty begin end next ref contains count insert insert_range erase erase_it emplace emplace_hint find clear remove_if erase_if capacity reserve shrink_to_fit assign assign_range splice unique sort swap)],
+  swiss => [qw(init init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor reserve)],
+  hmap => [qw(init init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor reserve)],
 );
 for my $c (keys %impl) {
   my %t = map { $_ => 1 } @{$tested{$c}};
@@ -208,6 +226,73 @@ for my $c (keys %impl) {
 for my $c (keys %impl) {
   for my $row (grep { ref $m->{$_} eq 'HASH' } keys %$m) {
     $m->{$row}->{$c} = '' unless defined $m->{$row}->{$c};
+  }
+}
+
+# C++ std member functions (plus the non-member erase_if and the
+# ctor/dtor/operator== equivalents) per container, restricted to rows
+# in this grid. A blank cell for one of these is a really missing method;
+# a blank cell for anything else (CTL extensions, free algorithms,
+# methods the std container doesn't have) is marked '-' unsupported.
+my @lifetime = qw(init init_from free copy equal);
+my @vec_std = (@lifetime, qw(assign assign_range at front back data begin end
+  empty size max_size reserve capacity shrink_to_fit clear insert insert_range
+  emplace erase push_back emplace_back pop_back resize swap erase_if));
+my @set_std = (@lifetime, qw(begin end empty size max_size clear insert
+  insert_range emplace emplace_hint erase swap extract merge count find
+  contains equal_range lower_bound upper_bound erase_if));
+my @uset_std = (@lifetime, qw(begin end empty size max_size clear insert
+  insert_range emplace emplace_hint erase swap extract merge count find
+  contains equal_range load_factor max_load_factor rehash reserve erase_if));
+my @fset_std = (@lifetime, qw(begin end empty size max_size emplace
+  emplace_hint insert insert_range extract replace erase swap clear find
+  count contains lower_bound upper_bound equal_range erase_if));
+my %std = (
+  vec  => [@vec_std],
+  str  => [(grep { !/^emplace/ } @vec_std), qw(append c_str compare replace
+    substr find rfind find_first_of find_first_not_of find_last_of
+    find_last_not_of)],
+  arr  => [@lifetime, qw(at front back data begin end empty size max_size
+    fill swap)],
+  deq  => [@lifetime, qw(assign assign_range at front back begin end empty
+    size max_size shrink_to_fit clear insert insert_range emplace erase
+    push_back emplace_back pop_back push_front emplace_front pop_front resize
+    swap erase_if)],
+  list => [@lifetime, qw(assign assign_range front back begin end empty size
+    max_size clear insert insert_range emplace erase push_back emplace_back
+    pop_back push_front emplace_front pop_front resize swap merge splice
+    remove remove_if reverse unique sort erase_if)],
+  slst => [@lifetime, qw(assign assign_range front begin end empty max_size
+    clear insert_after erase_after push_front emplace_front pop_front resize
+    swap merge splice_after remove remove_if reverse unique sort erase_if)],
+  pqu  => [@lifetime, qw(top empty size push emplace pop swap)],
+  que  => [@lifetime, qw(front back empty size push emplace pop swap)],
+  stk  => [@lifetime, qw(top empty size push emplace pop swap)],
+  # vector<bool>: no data()
+  bvec => [grep { $_ ne 'data' } @vec_std],
+  btst => [@set_std],
+  span => [qw(begin end front back at data size empty)],
+  strv => [qw(init equal begin end at front back data size max_size empty
+    swap copy substr compare find rfind find_first_of find_last_of
+    find_first_not_of find_last_not_of)],
+  ivec => [@vec_std, qw(try_push_back)],
+  hive => [@lifetime, qw(assign assign_range begin end empty size max_size
+    capacity reserve shrink_to_fit insert insert_range emplace emplace_hint
+    erase swap clear splice unique sort erase_if)],
+  set  => [@set_std],
+  map  => [@set_std, qw(at insert_or_assign)],
+  uset => [@uset_std],
+  umap => [@uset_std, qw(at insert_or_assign)],
+  fset => [@fset_std],
+  fmap => [@fset_std, qw(at insert_or_assign)],
+  swiss => [@uset_std, qw(at insert_or_assign)],
+  hmap => [@uset_std, qw(at insert_or_assign)],
+);
+for my $c (@c) {
+  my %is_std = map { $_ => 1 } @{$std{$c}};
+  for my $row (keys %$m) {
+    next if $m->{$row}->{$c} or $is_std{$row};
+    $m->{$row}->{$c} = '-';
   }
 }
 

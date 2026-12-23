@@ -7,7 +7,7 @@
 
 #include <ctl/ctl.h>
 
-// TODO C++17: emplace, try_emplace, extract, merge
+// TODO C++17: try_emplace, merge
 
 #define CTL_MAP
 #define HOLD
@@ -15,6 +15,15 @@
 #define set map
 #define _set _map
 #include <ctl/set.h>
+
+// Returns the stored pair with the key of the given pair, or NULL (asserting)
+// if missing. The key is borrowed, not freed.
+static inline T *JOIN(A, at)(A *self, T key)
+{
+    B *node = JOIN(A, find_node)(self, key);
+    ASSERT(node || !"map.at: key not found");
+    return node ? &node->value : NULL;
+}
 
 static inline I JOIN(A, insert_or_assign)(A *self, T key)
 {

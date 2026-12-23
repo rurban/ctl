@@ -163,6 +163,10 @@ constructs elements in-place at position. _(NYI)_
 
 constructs elements in-place and sets foundp if it already existed. _(NYI)_
 
+    insert_range (A* self, I* range)
+
+inserts copies of the pairs of range, keeping existing keys. (C++23)
+
     try_emplace (A* self, T *value)
 
 inserts in-place if the key does not exist, does nothing if the key exists. _(NYI)_
@@ -179,9 +183,11 @@ erases the element by match.
 
 swaps the contents
 
-    B* extract (A* self, T key)
+    T extract (A* self, T key, bool* found)
 
-extracts a node from the container.  _(NYI)_
+removes the pair with the key of `key` and returns it unfreed, owned by the
+caller. Sets `*found` (if not NULL); returns a zeroed T if missing. `key` is
+borrowed.
 
     merge (A* self, A* other)
 
@@ -212,6 +218,16 @@ finds element with specific key, i.e. pair.first
 
 checks if the container contains element with specific key,
 i.e. pair.first. (C++20)
+
+    T* at (A* self, T key)
+
+returns the stored pair with the key of `key`; asserts and returns NULL if
+missing. `key` is borrowed.
+
+    equal_range (A* self, T key, I* lower, I* upper)
+
+sets [lower, upper) to the range of pairs with the key of `key` (one or none).
+`key` is borrowed.
 
     int equal (A* self, A* other)
 

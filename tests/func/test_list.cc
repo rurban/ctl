@@ -30,6 +30,7 @@ OLD_MAIN
     TEST(CLEAR)                                                                                                        \
     TEST(RESIZE)                                                                                                       \
     TEST(ASSIGN)                                                                                                       \
+    TEST(ASSIGN_RANGE)                                                                                                 \
     TEST(ASSIGN_GENERIC)                                                                                               \
     TEST(SWAP)                                                                                                         \
     TEST(COPY)                                                                                                         \
@@ -462,6 +463,17 @@ int main(void)
                 list_digi_assign(&a, width, digi_init(value));
                 b.assign(width, DIGI{value});
             }
+            CHECK(a, b);
+            break;
+        }
+        case TEST_ASSIGN_RANGE: {
+            int vals[] = {value, value + 1, value + 2};
+            digi da[3] = {digi_init(vals[0]), digi_init(vals[1]), digi_init(vals[2])};
+            std::vector<DIGI> dv = {DIGI{vals[0]}, DIGI{vals[1]}, DIGI{vals[2]}};
+            list_digi_assign_range(&a, &da[0], &da[3]);
+            b.assign(dv.begin(), dv.end());
+            for (int i = 0; i < 3; i++)
+                digi_free(&da[i]);
             CHECK(a, b);
             break;
         }

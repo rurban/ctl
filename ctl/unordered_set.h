@@ -63,7 +63,7 @@ position to the top in each access, such as find and contains, not only insert.
 #define CTL_USET_SECURITY_COLLCOUNTING 2
 #endif
 
-// TODO extract, merge, equal_range
+// TODO merge (C++17 node-moving variant)
 
 #if CTL_USET_SECURITY_COLLCOUNTING == 2 // sleep
 #ifndef _WIN32
@@ -1061,6 +1061,65 @@ static inline void JOIN(A, erase)(A *self, T value)
         prev = n;
         n = next;
     }
+}
+
+// Removes the element equal to value and returns it without freeing it.
+// The caller owns the returned value. The key is borrowed. If not found,
+// *found (if not NULL) is set to false and a zeroed T is returned.
+static inline T JOIN(A, extract)(A *self, T value, bool *found)
+{
+    static T zero;
+    if (found)
+        *found = false;
+    if (!self->size)
+        return zero;
+#ifdef CTL_USET_CACHED_HASH
+    size_t hash = JOIN(A, hash_value)(self, &value);
+    B **buckets = JOIN(A, _bucket_hash)(self, hash);
+#else
+    B **buckets = JOIN(A, _bucket)(self, value);
+#endif
+    B *prev = NULL;
+    for (B *n = *buckets; n; prev = n, n = n->next)
+    {
+#ifdef CTL_USET_CACHED_HASH
+        if (n->cached_hash != hash)
+            continue;
+#endif
+        if (self->equal(&value, &n->value))
+        {
+            T result = n->value;
+            if (prev)
+                prev->next = n->next;
+            else
+                *buckets = n->next;
+            free(n);
+            self->size--;
+            if (found)
+                *found = true;
+            return result;
+        }
+    }
+    return zero;
+}
+
+// Sets [lower, upper) to the range of elements equal to key: one or none.
+// The key is borrowed, not freed.
+static inline void JOIN(A, equal_range)(A *self, T key, I *lower, I *upper)
+{
+    *lower = JOIN(A, find)(self, key);
+    *upper = *lower;
+    if (!JOIN(I, done)(upper))
+        JOIN(I, next)(upper);
+}
+
+// Inserts copies of all elements of range.
+static inline void JOIN(A, insert_range)(A *self, I *range)
+{
+    if (range->container == self)
+        return;
+    foreach_range_(A, it, range)
+        JOIN(A, insert)(self, self->copy(it.ref));
 }
 
 static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(T *))

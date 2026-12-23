@@ -528,6 +528,24 @@ static inline void JOIN(A, assign)(A *self, size_t size, T value)
         self->free(&value);
 }
 
+static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
+{
+    JOIN(A, clear)(self);
+    if (from == last)
+        return;
+    B *prev = self->head = JOIN(B, init)(self->copy(from++));
+    for (; from != last; from++)
+    {
+        prev->next = JOIN(B, init)(self->copy(from));
+        prev = prev->next;
+    }
+}
+
+static inline void JOIN(A, emplace_front)(A *self, T *value)
+{
+    JOIN(A, push_front)(self, *value);
+}
+
 static inline void JOIN(A, assign_generic)(A *self, GI *range)
 {
     void (*next2)(struct I*) = range->vtable.next;

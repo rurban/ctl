@@ -49,10 +49,12 @@ OLD_MAIN
     TEST(EMPLACE_FOUND)                                                                                                \
     TEST(EMPLACE_HINT) /* 30 */                                                                                        \
     TEST(MERGE)                                                                                                        \
-    TEST(MERGE_RANGE)
+    TEST(MERGE_RANGE)                                                                                                  \
+    TEST(EXTRACT)                                                                                                      \
+    TEST(EQUAL_RANGE)                                                                                                  \
+    TEST(INSERT_RANGE)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(EXTRACT) /* 33 */                                                                                             \
     TEST(INSERT_GENERIC)                                                                                               \
     TEST(REMOVE_IF)
 
@@ -688,10 +690,60 @@ int main(void)
             break;
         }
 
+        case TEST_EXTRACT: {
+            first = uset_digi_begin(&a);
+            const int vb = TEST_RAND(2) ? TEST_RAND(TEST_MAX_VALUE) : first.ref ? *first.ref->value : 0;
+            digi key = digi_init(vb);
+            bool a_found;
+            digi d = uset_digi_extract(&a, key, &a_found);
+#if __cpp_lib_node_extract >= 201606L
+            auto nh = b.extract(DIGI{vb});
+            assert(a_found == !nh.empty());
+#else
+            assert(a_found == (b.erase(DIGI{vb}) == 1));
+#endif
+            if (a_found)
+            {
+                assert(*d.value == vb);
+                digi_free(&d);
+            }
+            digi_free(&key);
+            break;
+        }
+        case TEST_EQUAL_RANGE: {
+            first = uset_digi_begin(&a);
+            const int vb = TEST_RAND(2) ? TEST_RAND(TEST_MAX_VALUE) : first.ref ? *first.ref->value : 0;
+            digi key = digi_init(vb);
+            uset_digi_it lower, upper;
+            uset_digi_equal_range(&a, key, &lower, &upper);
+            auto pair = b.equal_range(DIGI{vb});
+            CHECK_ITER(lower, b, pair.first);
+            num_a = 0;
+            for (it = lower; it.node != upper.node; uset_digi_it_next(&it))
+            {
+                assert(*it.ref->value == vb);
+                num_a++;
+            }
+            num_b = (size_t)std::distance(pair.first, pair.second);
+            assert(num_a == num_b);
+            digi_free(&key);
+            break;
+        }
+        case TEST_INSERT_RANGE: {
+            setup_sets(&aa, bb);
+            first = uset_digi_begin(&aa);
+            uset_digi_insert_range(&a, &first);
+#if __cpp_lib_containers_ranges >= 202202L
+            b.insert_range(bb);
+#else
+            b.insert(bb.begin(), bb.end());
+#endif
+            CHECK(aa, bb);
+            uset_digi_free(&aa);
+            break;
+        }
 #if 0
-        case TEST_EXTRACT:
         case TEST_REMOVE_IF:
-        case TEST_EQUAL_RANGE:
             printf("nyi\n");
             break;
 #endif

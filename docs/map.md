@@ -95,9 +95,10 @@ returns the associated allocator
 
 ## Element access
 
-    T* at (A* self, size_t index)
+    T* at (A* self, T key)
 
-access specified element with bounds checking
+returns the stored pair with the key of `key`; asserts and returns NULL if
+missing. `key` is borrowed.
 
 ## Iterators
 
@@ -152,9 +153,10 @@ inserts an element or assigns to the current element if the key already exists
 
 constructs element in-place
 
-    emplace_hint (I *pos, T* pair)
+    I emplace_hint (I* pos, T* pair)
 
-constructs elements in-place at position. _(NYI)_
+constructs elements in-place, directly before pos if that keeps the order
+(amortized constant), else like `emplace`.
 
     try_emplace (A* self, T* pair)
 
@@ -176,9 +178,11 @@ erases elements
 
 swaps the contents
 
-    extract (A* self, T key)
+    T extract (A* self, T key, bool* found)
 
-extracts a node from the container. NYI
+removes the pair with the key of `key` and returns it unfreed, owned by the
+caller. Sets `*found` (if not NULL); returns a zeroed T if missing. `key` is
+borrowed.
 
     extract_it (I* pos)
 

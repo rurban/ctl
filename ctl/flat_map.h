@@ -16,6 +16,18 @@
 #define fset fmap
 #include <ctl/flat_set.h>
 
+/* Returns the stored pair with the key of the given pair, or NULL (asserting)
+   if missing. The key is borrowed, not freed. Replaces the vector at(index),
+   use the vector field or iterators for index access. */
+static inline T *JOIN(A, at)(A *self, T key)
+{
+    CTL_ASSERT_COMPARE
+    size_t i = JOIN(A, _lower_bound_i)(self, &key);
+    int found = i < self->size && !self->compare(&key, &self->vector[i]);
+    ASSERT(found || !"flat_map.at: key not found");
+    return found ? &self->vector[i] : NULL;
+}
+
 /* inserts pair, or overwrites the mapped value of an existing equal key */
 static inline I JOIN(A, insert_or_assign)(A *self, T pair)
 {

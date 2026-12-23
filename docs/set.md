@@ -137,13 +137,14 @@ inserts the element(s). (C++17)
 
 inserts copies of values from generic range2. _(NYI)_
 
-    emplace (A* self, T* value)
+    I emplace (A* self, T* value)
 
-constructs elements in-place. _(NYI)_
+constructs elements in-place. Takes ownership of `*value`.
 
-    emplace_hint (A* self, B* pos, T* value)
+    I emplace_hint (I* pos, T* value)
 
-constructs elements in-place at position. _(NYI)_
+constructs elements in-place, directly before pos if that keeps the order
+(amortized constant), else like `emplace`.
 
     erase (A* self, T value)
 
@@ -165,9 +166,11 @@ erases elements by value from another container.
 
 swaps the contents
 
-    extract (A* self, T key)
+    T extract (A* self, T key, bool* found)
 
-extracts a node from the container. _(NYI)_
+removes the element equal to key and returns its value unfreed, owned by the
+caller. Sets `*found` (if not NULL); returns a zeroed T if missing. `key` is
+borrowed.
 
     extract_it (I* pos)
 

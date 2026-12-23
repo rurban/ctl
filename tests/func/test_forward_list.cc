@@ -20,6 +20,8 @@ OLD_MAIN
 
 #define FOREACH_METH(TEST)                                                                                             \
     TEST(PUSH_FRONT)                                                                                                   \
+    TEST(EMPLACE_FRONT)                                                                                                \
+    TEST(ASSIGN_RANGE)                                                                                                 \
     TEST(POP_FRONT)                                                                                                    \
     TEST(ERASE_AFTER)                                                                                                  \
     TEST(ERASE_RANGE)                                                                                                  \
@@ -316,6 +318,24 @@ main(void)
             b.push_front(DIGI{value});
             CHECK(a, b);
             break;
+        case TEST_EMPLACE_FRONT: {
+            digi d = digi_init(value);
+            slist_digi_emplace_front(&a, &d);
+            b.emplace_front(DIGI{value});
+            CHECK(a, b);
+            break;
+        }
+        case TEST_ASSIGN_RANGE: {
+            int vals[] = {value, value + 1, value + 2};
+            digi da[3] = {digi_init(vals[0]), digi_init(vals[1]), digi_init(vals[2])};
+            std::vector<DIGI> dv = {DIGI{vals[0]}, DIGI{vals[1]}, DIGI{vals[2]}};
+            slist_digi_assign_range(&a, &da[0], &da[3]);
+            b.assign(dv.begin(), dv.end());
+            for (int i = 0; i < 3; i++)
+                digi_free(&da[i]);
+            CHECK(a, b);
+            break;
+        }
         case TEST_POP_FRONT:
             if (!slist_digi_empty(&a))
             {

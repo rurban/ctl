@@ -70,6 +70,11 @@ constructs the list.
 destructs the list.
 
     assign (A* self, size_t count, T value)
+
+    assign_range (A* self, T* from, T* last)
+
+replaces the contents of the container with copies of the values in [from, last).
+
     assign_generic (A* self, GI* range)
 
 resizes and sets count elements to the value. (NY)

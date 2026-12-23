@@ -35,6 +35,43 @@ int main(void)
     assert(strv_empty(&empty));
     assert(strv_find(&hello, &empty) == 0);
 
+    // rfind
+    strv o = strv_init("o");
+    assert(strv_rfind(&hello, &o) == 7);
+    assert(strv_rfind(&hello, &missing) == STRV_NPOS);
+    assert(strv_rfind(&hello, &empty) == hello.size);
+    assert(strv_rfind(&empty, &empty) == 0);
+    assert(strv_rfind(&empty, &o) == STRV_NPOS);
+    assert(strv_rfind(&hello, &hello) == 0);
+    // find_*_of
+    strv lo = strv_init("lo");
+    assert(strv_find_first_of(&hello, &lo) == 2);
+    assert(strv_find_last_of(&hello, &lo) == 9);
+    assert(strv_find_first_of(&hello, &empty) == STRV_NPOS);
+    assert(strv_find_last_of(&hello, &missing) == STRV_NPOS);
+    strv hel = strv_init("hel");
+    assert(strv_find_first_not_of(&hello, &hel) == 4);
+    assert(strv_find_last_not_of(&hello, &hel) == 10);
+    assert(strv_find_first_not_of(&hello, &empty) == 0);
+    assert(strv_find_last_not_of(&hello, &empty) == hello.size - 1);
+    assert(strv_find_first_not_of(&empty, &empty) == STRV_NPOS);
+    assert(strv_find_last_not_of(&lo, &lo) == STRV_NPOS);
+    // swap
+    {
+        strv x = strv_init("x"), y = strv_init("yy");
+        strv_swap(&x, &y);
+        assert(x.size == 2 && y.size == 1 && *x.data == 'y');
+    }
+    // copy
+    {
+        char buf[16] = {0};
+        assert(strv_copy(&hello, buf, 3, 6) == 3);
+        assert(memcmp(buf, "wor", 3) == 0);
+        assert(strv_copy(&hello, buf, 100, 6) == 5);
+        assert(memcmp(buf, "world", 5) == 0);
+        assert(strv_copy(&hello, buf, 5, hello.size) == 0);
+    }
+
     size_t sum = 0;
     for (const char *it = strv_begin(&hello); it != strv_end(&hello); it++)
         sum += (size_t)*it;

@@ -215,6 +215,12 @@ static inline I JOIN(A, emplace)(A *self, T *value)
     return JOIN(A, insert)(self, *value);
 }
 
+// the hint is ignored: a hive chooses the insertion slot itself
+static inline I JOIN(A, emplace_hint)(I *pos, T *value)
+{
+    return JOIN(A, insert)(pos->container, *value);
+}
+
 // advance (block,index) to the first active slot at or after it; end => NULL
 static inline void JOIN(A, _seek)(B **pblock, size_t *pindex)
 {
@@ -399,6 +405,183 @@ static inline size_t JOIN(A, remove_if)(A *self, int (*_match)(T *))
 static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(T *))
 {
     return JOIN(A, remove_if)(self, _match);
+}
+
+// element-wise equality in iteration order
+static inline int JOIN(A, equal)(A *self, A *other)
+{
+    if (self->size != other->size)
+        return 0;
+    I i1 = JOIN(A, begin)(self);
+    I i2 = JOIN(A, begin)(other);
+    for (; !JOIN(I, done)(&i1); JOIN(I, next)(&i1), JOIN(I, next)(&i2))
+        if (!JOIN(A, _equal)(self, i1.ref, i2.ref))
+            return 0;
+    return 1;
+}
+
+// insert copies of the elements from range to its end. range may come from self.
+static inline void JOIN(A, insert_range)(A *self, I *range)
+{
+    if (range->container == self)
+    {
+        // inserting would refill slots ahead of the range: snapshot first
+        size_t n = 0, cap = self->size;
+        T *tmp = cap ? (T *)malloc(cap * sizeof(T)) : NULL;
+        for (I it = *range; !JOIN(I, done)(&it); JOIN(I, next)(&it))
+            tmp[n++] = self->copy(it.ref);
+        for (size_t i = 0; i < n; i++)
+            JOIN(A, insert)(self, tmp[i]);
+        free(tmp);
+        return;
+    }
+    for (I it = *range; !JOIN(I, done)(&it); JOIN(I, next)(&it))
+        JOIN(A, insert)(self, self->copy(it.ref));
+}
+
+// replace the contents with count copies of value
+static inline void JOIN(A, assign)(A *self, size_t count, T value)
+{
+    JOIN(A, clear)(self);
+    for (size_t i = 0; i < count; i++)
+        JOIN(A, insert)(self, self->copy(&value));
+    if (self->free)
+        self->free(&value);
+}
+
+// replace the contents with copies of [from, last). from may point into self.
+static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
+{
+    ASSERT(last >= from);
+    A other = JOIN(A, init_from)(self);
+    for (; from < last; from++)
+        JOIN(A, insert)(&other, other.copy(from));
+    JOIN(A, free)(self);
+    *self = other;
+}
+
+// release the memory of empty blocks. element addresses stay valid.
+static inline void JOIN(A, shrink_to_fit)(A *self)
+{
+    B *b = self->head;
+    while (b)
+    {
+        B *nx = b->next;
+        if (b->count == 0)
+        {
+            size_t j = 0;
+            for (size_t k = 0; k < self->freen; k++)
+                if (self->freev[k].block != b)
+                    self->freev[j++] = self->freev[k];
+            self->freen = j;
+            if (b->prev)
+                b->prev->next = nx;
+            else
+                self->head = nx;
+            if (nx)
+                nx->prev = b->prev;
+            else
+                self->tail = b->prev;
+            free(b->data);
+            free(b->skip);
+            free(b);
+        }
+        b = nx;
+    }
+    if (!self->freen)
+    {
+        free(self->freev);
+        self->freev = NULL;
+        self->freecap = 0;
+    }
+}
+
+// move all elements of other into self without copying. other becomes empty.
+// element addresses stay valid (now belonging to self).
+static inline void JOIN(A, splice)(A *self, A *other)
+{
+    if (self == other || !other->head)
+        return;
+    if (self->tail)
+    {
+        self->tail->next = other->head;
+        other->head->prev = self->tail;
+    }
+    else
+        self->head = other->head;
+    self->tail = other->tail;
+    self->size += other->size;
+    for (size_t k = 0; k < other->freen; k++)
+        JOIN(A, _free_push)(self, other->freev[k].block, other->freev[k].index);
+    other->head = other->tail = NULL;
+    other->size = 0;
+    other->freen = 0;
+}
+
+// erase consecutive equal elements in iteration order, keeping the first
+static inline size_t JOIN(A, unique)(A *self)
+{
+    size_t erases = 0;
+    T *prev = NULL;
+    for (B *b = self->head; b; b = b->next)
+        for (size_t i = 0; i < b->used; i++)
+        {
+            if (b->skip[i])
+                continue;
+            if (prev && JOIN(A, _equal)(self, prev, &b->data[i]))
+            {
+                if (self->free)
+                    self->free(&b->data[i]);
+                b->skip[i] = 1;
+                b->count--;
+                self->size--;
+                JOIN(A, _free_push)(self, b, i);
+                erases++;
+            }
+            else
+                prev = &b->data[i];
+        }
+    return erases;
+}
+
+static inline void JOIN(A, _ranged_sort)(T *v, long a, long b, int _compare(T *, T *))
+{
+    if (a >= b)
+        return;
+    long mid = ((a ^ b) >> 1) + (a & b);
+    SWAP(T, &v[a], &v[mid]);
+    long z = a;
+    for (long i = a + 1; i <= b; i++)
+        if (_compare(&v[i], &v[a]))
+        {
+            z++;
+            SWAP(T, &v[z], &v[i]);
+        }
+    SWAP(T, &v[a], &v[z]);
+    JOIN(A, _ranged_sort)(v, a, z - 1, _compare);
+    JOIN(A, _ranged_sort)(v, z + 1, b, _compare);
+}
+
+// sort the values into iteration order. the active slots stay the same,
+// so the value seen through a given element address changes.
+static inline void JOIN(A, sort)(A *self)
+{
+    CTL_ASSERT_COMPARE
+    if (self->size < 2)
+        return;
+    T *tmp = (T *)malloc(self->size * sizeof(T));
+    size_t n = 0;
+    for (B *b = self->head; b; b = b->next)
+        for (size_t i = 0; i < b->used; i++)
+            if (!b->skip[i])
+                tmp[n++] = b->data[i];
+    JOIN(A, _ranged_sort)(tmp, 0, (long)n - 1, self->compare);
+    n = 0;
+    for (B *b = self->head; b; b = b->next)
+        for (size_t i = 0; i < b->used; i++)
+            if (!b->skip[i])
+                b->data[i] = tmp[n++];
+    free(tmp);
 }
 
 #undef A

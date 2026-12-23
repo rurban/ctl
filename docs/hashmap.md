@@ -86,18 +86,29 @@ unordered_map); selecting them for `hashmap.h` is a compile error. With
     A init(void)
     A init_with(size_t hash(TK*), int equal(TK*, TK*))
     bool empty(A* self)
+    size_t size(A* self)
     size_t max_size(void)
     T* find(A* self, TK key)
+    T* at(A* self, TK key)
     int contains(A* self, TK key)
     size_t count(A* self, TK key)
     void equal_range(A* self, TK key, I* lower, I* upper)
     bool insert(A* self, TK key, T value)
+    bool insert_or_assign(A* self, TK key, T value)
+    I emplace(A* self, TK key, T* value)
+    I emplace_hint(I* pos, TK key, T* value)
+    void insert_range(A* self, I* range)
     bool erase(A* self, TK key)
+    bool extract(A* self, TK key, T* value)
+    size_t erase_if(A* self, int match(TK*, T*))
+    void merge(A* self, A* other)
+    int equal(A* self, A* other)
     void clear(A* self)
     float load_factor(A* self)
     void max_load_factor(A* self, float factor)
     bool rehash(A* self, size_t bucket_count)
     bool reserve(A* self, size_t count)
+    A init_from(A* other)
     A copy(A* self)
     void assign(A* self, A* other)
     void swap(A* self, A* other)
@@ -113,4 +124,5 @@ unordered_map); selecting them for `hashmap.h` is a compile error. With
 `insert` returns true for a new key and false when it replaces an
 existing value. Lookup and erase keys are borrowed. See
 [swisstable](swisstable.md#api) for `equal_range`/`count`/`rehash`/
-`reserve`/`swap`/iteration semantics — identical here.
+`reserve`/`swap`/`emplace`/`insert_range`/`extract`/`merge`/`erase_if`/
+`equal`/`init_from`/iteration semantics — identical here.

@@ -89,13 +89,14 @@ OLD_MAIN
     TEST(IS_SORTED_UNTIL)                                                                                              \
     TEST(UNION_RANGE)                                                                                                  \
     TEST(SYMMETRIC_DIFFERENCE_RANGE)                                                                                   \
-    TEST(DIFFERENCE_RANGE)
+    TEST(DIFFERENCE_RANGE)                                                                                             \
+    TEST(EMPLACE)                                                                                                      \
+    TEST(EMPLACE_HINT)                                                                                                 \
+    TEST(EXTRACT)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
     TEST(INTERSECTION_RANGE)                                                                                           \
     TEST(EQUAL_RANGE)                                                                                                  \
-    TEST(EMPLACE) /* 68 */                                                                                             \
-    TEST(EXTRACT)                                                                                                      \
     TEST(GENERATE_RANGE)
 
 #define GENERATE_ENUM(x) TEST_##x,
@@ -355,6 +356,58 @@ int main(void)
             const int vb = TEST_RAND(TEST_MAX_SIZE);
             set_digi_insert(&a, digi_init(vb));
             b.insert(DIGI{vb});
+            break;
+        }
+        case TEST_EMPLACE: {
+            const int vb = TEST_RAND(TEST_MAX_VALUE);
+            digi key = digi_init(vb);
+            it = set_digi_emplace(&a, &key);
+            auto pair = b.emplace(DIGI{vb});
+            CHECK_ITER(it, b, pair.first);
+            break;
+        }
+        case TEST_EMPLACE_HINT: {
+            const int vb = TEST_RAND(TEST_MAX_VALUE);
+            digi key = digi_init(vb);
+            // a good hint (lower_bound), or a random one
+            if (TEST_RAND(2))
+            {
+                range_a1 = set_digi_lower_bound(&a, digi_init(vb));
+                iter = b.lower_bound(DIGI{vb});
+            }
+            else
+            {
+                range_a1 = set_digi_begin(&a);
+                size_t r = TEST_RAND(a.size + 1);
+                if (r == a.size)
+                    range_a1 = set_digi_end(&a);
+                else
+                    set_digi_it_advance(&range_a1, r);
+                iter = b.begin();
+                std::advance(iter, r);
+            }
+            it = set_digi_emplace_hint(&range_a1, &key);
+            iter = b.emplace_hint(iter, DIGI{vb});
+            CHECK_ITER(it, b, iter);
+            break;
+        }
+        case TEST_EXTRACT: {
+            const int vb = TEST_RAND(2) ? pick_element(&a) : TEST_RAND(TEST_MAX_VALUE);
+            digi key = digi_init(vb);
+            bool found;
+            digi d = set_digi_extract(&a, key, &found);
+#if __cpp_lib_node_extract >= 201606L
+            auto nh = b.extract(DIGI{vb});
+            assert(found == !nh.empty());
+#else
+            assert(found == (b.erase(DIGI{vb}) == 1));
+#endif
+            if (found)
+            {
+                assert(*d.value == vb);
+                digi_free(&d);
+            }
+            digi_free(&key);
             break;
         }
         case TEST_INSERT_FOUND: {

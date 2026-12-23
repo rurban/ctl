@@ -184,6 +184,7 @@ static inline A JOIN(A, init_with)(size_t (*hash)(TK *), int (*equal)(TK *, TK *
     return self;
 }
 static inline bool JOIN(A, empty)(A *self) { return self->size == 0; }
+static inline size_t JOIN(A, size)(A *self) { return self->size; }
 static inline size_t JOIN(A, max_size)(void) { return 4294967296 / sizeof(E); }
 static inline float JOIN(A, load_factor)(A *self) { return self->capacity ? (float)self->size / (float)self->capacity : 0.0f; }
 static inline void JOIN(A, max_load_factor)(A *self, float factor) { self->max_load_factor = factor; }
@@ -245,15 +246,22 @@ static inline A JOIN(A, init)(void)
                                       : JOIN(A, init_with)(JOIN(A, _stanford_hash), JOIN(A, _scalar_equal));
 }
 
-static inline T *JOIN(A, find)(A *self, TK key)
+static inline I JOIN(A, _iter)(A *self, E *entry)
+{
+    I it;
+    it.container = self;
+    it.entry = entry ? entry : &self->entries[self->capacity];
+    return it;
+}
+static inline E *JOIN(A, _find_entry)(A *self, TK *key)
 {
     if (!self->size)
         return NULL;
 #ifdef CTL_USET_CACHED_HASH
-    size_t hash = self->hash(&key);
+    size_t hash = self->hash(key);
     size_t slot = JOIN(A, _slot_hash)(self, hash);
 #else
-    size_t slot = JOIN(A, _slot)(self, &key);
+    size_t slot = JOIN(A, _slot)(self, key);
 #endif
 #if CTL_USET_SECURITY_COLLCOUNTING
     unsigned int count = 0;
@@ -267,8 +275,8 @@ static inline T *JOIN(A, find)(A *self, TK key)
         if (entry->cached_hash != hash)
             continue;
 #endif
-        if (self->equal(&entry->key, &key))
-            return &entry->value;
+        if (self->equal(&entry->key, key))
+            return entry;
 #if CTL_USET_SECURITY_COLLCOUNTING
         // with max 2^32 keys, 128 collisions is safely considered a DDOS attack.
         if (++count & 128)
@@ -276,6 +284,17 @@ static inline T *JOIN(A, find)(A *self, TK key)
 #endif
     }
     return NULL;
+}
+static inline T *JOIN(A, find)(A *self, TK key)
+{
+    E *entry = JOIN(A, _find_entry)(self, &key);
+    return entry ? &entry->value : NULL;
+}
+static inline T *JOIN(A, at)(A *self, TK key)
+{
+    T *value = JOIN(A, find)(self, key);
+    ASSERT(value);
+    return value;
 }
 static inline int JOIN(A, contains)(A *self, TK key) { return JOIN(A, find)(self, key) != NULL; }
 static inline size_t JOIN(A, count)(A *self, TK key) { return JOIN(A, contains)(self, key) ? 1 : 0; }
@@ -296,12 +315,15 @@ static inline void JOIN(A, equal_range)(A *self, TK key, I *lower, I *upper)
         upper->entry = lower->entry;
     }
 }
-static inline bool JOIN(A, insert)(A *self, TK key, T value)
+// Returns the entry for key (NULL on allocation failure). An existing entry is
+// overwritten only with `assign`; `*inserted` tells whether a new one was added.
+static inline E *JOIN(A, _insert_entry)(A *self, TK key, T value, bool assign, bool *inserted)
 {
     ASSERT(self->hash && self->equal);
+    *inserted = false;
     if ((float)(self->size + 1) >= (float)self->capacity * self->max_load_factor &&
         !JOIN(A, _resize)(self, JOIN(A, _valid_capacity)((size_t)((double)self->capacity * CTL_USET_GROWTH_FACTOR))))
-        return false;
+        return NULL;
 #ifdef CTL_USET_CACHED_HASH
     size_t hash = self->hash(&key);
     size_t slot = JOIN(A, _slot_hash)(self, hash);
@@ -319,9 +341,12 @@ static inline bool JOIN(A, insert)(A *self, TK key, T value)
         if (self->equal(&self->entries[slot].key, &key))
 #endif
         {
-            self->entries[slot].key = key;
-            self->entries[slot].value = value;
-            return false;
+            if (assign)
+            {
+                self->entries[slot].key = key;
+                self->entries[slot].value = value;
+            }
+            return &self->entries[slot];
         }
 #if CTL_USET_SECURITY_COLLCOUNTING
         if (++count & 128)
@@ -335,7 +360,31 @@ static inline bool JOIN(A, insert)(A *self, TK key, T value)
     self->entries[slot] = (E){key, value, true};
 #endif
     self->size++;
-    return true;
+    *inserted = true;
+    return &self->entries[slot];
+}
+// Inserts, or replaces the value of an existing key. True if newly inserted.
+static inline bool JOIN(A, insert)(A *self, TK key, T value)
+{
+    bool inserted;
+    JOIN(A, _insert_entry)(self, key, value, true, &inserted);
+    return inserted;
+}
+static inline bool JOIN(A, insert_or_assign)(A *self, TK key, T value) { return JOIN(A, insert)(self, key, value); }
+// std semantics: an existing key keeps its value. Returns the key's entry.
+static inline I JOIN(A, emplace)(A *self, TK key, T *value)
+{
+    bool inserted;
+    return JOIN(A, _iter)(self, JOIN(A, _insert_entry)(self, key, *value, false, &inserted));
+}
+static inline I JOIN(A, emplace_hint)(I *pos, TK key, T *value) { return JOIN(A, emplace)(pos->container, key, value); }
+// Inserts (replacing) every entry from range up to its end, from another map.
+static inline void JOIN(A, insert_range)(A *self, I *range)
+{
+    if (range->container == self)
+        return;
+    for (I it = *range; !JOIN(I, done)(&it); JOIN(I, next)(&it))
+        JOIN(A, insert)(self, it.entry->key, it.entry->value);
 }
 static inline bool JOIN(A, erase)(A *self, TK key)
 {
@@ -372,6 +421,70 @@ static inline bool JOIN(A, erase)(A *self, TK key)
     }
     return false;
 }
+// Removes key and hands its value back in *value. False if absent.
+static inline bool JOIN(A, extract)(A *self, TK key, T *value)
+{
+    E *entry = JOIN(A, _find_entry)(self, &key);
+    if (!entry)
+        return false;
+    *value = entry->value;
+    entry->used = false;
+    self->size--;
+    JOIN(A, _resize)(self, self->capacity);
+    return true;
+}
+static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(TK *, T *))
+{
+    size_t erases = 0;
+    for (size_t i = 0; i < self->capacity; i++)
+        if (self->entries[i].used && _match(&self->entries[i].key, &self->entries[i].value))
+        {
+            self->entries[i].used = false;
+            erases++;
+        }
+    if (erases)
+    {
+        self->size -= erases;
+        JOIN(A, _resize)(self, self->capacity);
+    }
+    return erases;
+}
+// std semantics: moves the entries with keys absent in self, duplicates stay in other.
+static inline void JOIN(A, merge)(A *self, A *other)
+{
+    if (self == other)
+        return;
+    size_t moved = 0;
+    for (size_t i = 0; i < other->capacity; i++)
+    {
+        E *entry = &other->entries[i];
+        bool inserted;
+        if (entry->used && JOIN(A, _insert_entry)(self, entry->key, entry->value, false, &inserted) && inserted)
+        {
+            entry->used = false;
+            moved++;
+        }
+    }
+    if (moved)
+    {
+        other->size -= moved;
+        JOIN(A, _resize)(other, other->capacity);
+    }
+}
+// Same keys with bytewise equal values.
+static inline int JOIN(A, equal)(A *self, A *other)
+{
+    if (self->size != other->size)
+        return 0;
+    for (size_t i = 0; i < self->capacity; i++)
+        if (self->entries[i].used)
+        {
+            T *value = JOIN(A, find)(other, self->entries[i].key);
+            if (!value || memcmp(value, &self->entries[i].value, sizeof(T)))
+                return 0;
+        }
+    return 1;
+}
 static inline void JOIN(A, clear)(A *self)
 {
     for (size_t i = 0; i < self->capacity; i++)
@@ -398,6 +511,13 @@ static inline bool JOIN(A, reserve)(A *self, size_t count)
     return JOIN(A, rehash)(self, needed);
 }
 static inline void JOIN(A, swap)(A *self, A *other) { SWAP(A, self, other); }
+// An empty map with the same hash, equal and max_load_factor.
+static inline A JOIN(A, init_from)(A *copy)
+{
+    A self = JOIN(A, init_with)(copy->hash, copy->equal);
+    self.max_load_factor = copy->max_load_factor;
+    return self;
+}
 static inline A JOIN(A, copy)(A *self)
 {
     A other = *self;

@@ -58,18 +58,29 @@ With `2`/`3`, override `CTL_USET_SECURITY_ACTION`, which defaults to
 
     A init(size_t hash(TK*), int equal(TK*, TK*))
     bool empty(A* self)
+    size_t size(A* self)
     size_t max_size(void)
     T* find(A* self, TK key)
+    T* at(A* self, TK key)
     int contains(A* self, TK key)
     size_t count(A* self, TK key)
     void equal_range(A* self, TK key, I* lower, I* upper)
     bool insert(A* self, TK key, T value)
+    bool insert_or_assign(A* self, TK key, T value)
+    I emplace(A* self, TK key, T* value)
+    I emplace_hint(I* pos, TK key, T* value)
+    void insert_range(A* self, I* range)
     bool erase(A* self, TK key)
+    bool extract(A* self, TK key, T* value)
+    size_t erase_if(A* self, int match(TK*, T*))
+    void merge(A* self, A* other)
+    int equal(A* self, A* other)
     void clear(A* self)
     float load_factor(A* self)
     void max_load_factor(A* self, float factor)
     bool rehash(A* self, size_t bucket_count)
     bool reserve(A* self, size_t count)
+    A init_from(A* other)
     A copy(A* self)
     void assign(A* self, A* other)
     void swap(A* self, A* other)
@@ -83,7 +94,16 @@ With `2`/`3`, override `CTL_USET_SECURITY_ACTION`, which defaults to
     T* it_ref(I* it)
 
 `insert` returns true for a new key and false when it replaces an existing
-value. Lookup and erase keys are borrowed.
+value. Lookup and erase keys are borrowed. `insert_or_assign` is the same
+as `insert`. `emplace` (and `emplace_hint`, whose hint is ignored) follow
+`std::unordered_map`: an existing key keeps its value; both return an
+iterator to the key's entry. `insert_range` inserts (replacing) the entries
+from an iterator of another map up to its end. `at` asserts the key exists.
+`extract` removes a key and hands its value back in `*value`. `merge` moves
+the entries whose keys are absent from `self` out of `other`; duplicates
+stay in `other`. `erase_if` returns the number of erased entries. `equal`
+compares key sets and values bytewise. `init_from` returns an empty map
+with the same hash, equal and max load factor.
 
 Iteration order is unspecified (bucket order), matching
 `std::unordered_map`. `equal_range` returns a one-element `[lower, upper)`

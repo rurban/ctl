@@ -2,6 +2,7 @@
 #include <stddef.h>
 static size_t int_hash(int *key) { return (size_t)(unsigned)*key * 2654435761u; }
 static int int_equal(int *left, int *right) { return *left == *right; }
+static int odd_key(int *key, int *value) { (void)value; return *key & 1; }
 #define POD
 #define TK int
 #define T int
@@ -9,7 +10,7 @@ static int int_equal(int *left, int *right) { return *left == *right; }
 int main(void) {
     swiss_int_int map = swiss_int_int_init(int_hash, int_equal);
     for (int i = 0; i < 256; i++) assert(swiss_int_int_insert(&map, i, i * 2));
-    assert(map.size == 256);
+    assert(map.size == 256 && swiss_int_int_size(&map) == 256);
     for (int i = 0; i < 256; i++) assert(*swiss_int_int_find(&map, i) == i * 2);
     assert(!swiss_int_int_insert(&map, 4, 99));
     assert(*swiss_int_int_find(&map, 4) == 99);
@@ -84,6 +85,56 @@ int main(void) {
     assert(mlf.capacity > 8); // grew at 50% load instead of the default 75%
     assert(swiss_int_int_load_factor(&mlf) <= 0.5f);
     swiss_int_int_free(&mlf);
-
     swiss_int_int_free(&map);
+
+    // init_from: empty, same policy
+    swiss_int_int a = swiss_int_int_init(int_hash, int_equal);
+    swiss_int_int_max_load_factor(&a, 0.6f);
+    swiss_int_int b = swiss_int_int_init_from(&a);
+    assert(b.size == 0 && b.hash == a.hash && b.equal == a.equal && b.max_load_factor == 0.6f);
+
+    // insert_or_assign overwrites, emplace/emplace_hint keep the existing value
+    assert(swiss_int_int_insert_or_assign(&a, 1, 10));
+    assert(!swiss_int_int_insert_or_assign(&a, 1, 11));
+    assert(*swiss_int_int_at(&a, 1) == 11);
+    int v = 20;
+    swiss_int_int_it it = swiss_int_int_emplace(&a, 2, &v);
+    assert(*swiss_int_int_it_key(&it) == 2 && *swiss_int_int_it_ref(&it) == 20);
+    v = 99;
+    it = swiss_int_int_emplace(&a, 1, &v);
+    assert(*swiss_int_int_it_ref(&it) == 11 && a.size == 2);
+    v = 30;
+    it = swiss_int_int_emplace_hint(&it, 3, &v);
+    assert(*swiss_int_int_it_key(&it) == 3 && *swiss_int_int_at(&a, 3) == 30);
+
+    // insert_range from another map, equal
+    swiss_int_int_it r = swiss_int_int_begin(&a);
+    swiss_int_int_insert_range(&b, &r);
+    assert(b.size == 3 && swiss_int_int_equal(&a, &b));
+    *swiss_int_int_at(&b, 2) = 21;
+    assert(!swiss_int_int_equal(&a, &b));
+    swiss_int_int_erase(&b, 2);
+    assert(!swiss_int_int_equal(&a, &b));
+
+    // extract
+    assert(swiss_int_int_extract(&a, 3, &v) && v == 30);
+    assert(!swiss_int_int_contains(&a, 3) && a.size == 2);
+    assert(!swiss_int_int_extract(&a, 3, &v));
+
+    // merge: absent keys move, duplicates stay in other
+    swiss_int_int_clear(&b);
+    swiss_int_int_insert(&b, 1, 100);
+    swiss_int_int_insert(&b, 5, 50);
+    swiss_int_int_merge(&a, &b);
+    assert(a.size == 3 && *swiss_int_int_at(&a, 1) == 11 && *swiss_int_int_at(&a, 5) == 50);
+    assert(b.size == 1 && *swiss_int_int_at(&b, 1) == 100);
+
+    // erase_if
+    for (int i = 10; i < 50; i++) swiss_int_int_insert(&a, i, i);
+    assert(swiss_int_int_erase_if(&a, odd_key) == 22);
+    assert(a.size == 21 && swiss_int_int_contains(&a, 2) && !swiss_int_int_contains(&a, 11));
+    for (int i = 10; i < 50; i += 2) assert(*swiss_int_int_at(&a, i) == i);
+
+    swiss_int_int_free(&a);
+    swiss_int_int_free(&b);
 }

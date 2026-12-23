@@ -56,4 +56,12 @@ passed pair is freed). (C++23)
 
 erases the element whose key equals `key.key`.
 
+    T* at (A* self, T key)
+
+returns the stored pair whose key equals `key.key`; asserts and returns NULL if
+missing. `key` is borrowed. This replaces the index `at` of flat_set; use the
+`vector` field or iterators for index access.
+
+`emplace_hint`, `insert_range`, `extract` and `replace` work as in flat_set.
+
 See [flat_set](flat_set.md) and [algorithm](algorithm.md) for more.

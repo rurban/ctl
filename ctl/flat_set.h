@@ -39,12 +39,21 @@
 #define find __FIND
 #define erase __ERASE
 #define emplace __EMPLACE
+#define insert_range __INSERT_RANGE
+/* flat_map's at(key) replaces the vector at(index) */
+#ifdef CTL_FLAT_MAP
+#define at __AT
+#endif
 #include <ctl/vector.h>
 #undef init
 #undef insert
 #undef find
 #undef erase
 #undef emplace
+#undef insert_range
+#ifdef CTL_FLAT_MAP
+#undef at
+#endif
 #undef vec
 
 #ifdef _FLAT_SET_HAD_ALGORITHM
@@ -199,6 +208,96 @@ static inline I JOIN(A, insert_found)(A *self, T value, int *foundp)
 static inline I JOIN(A, emplace)(A *self, T *value)
 {
     return JOIN(A, insert)(self, *value);
+}
+
+/* Inserts *value right before pos if that keeps the order, else falls back to
+   a normal insert. Takes ownership of *value, like insert. */
+static inline I JOIN(A, emplace_hint)(I *pos, T *value)
+{
+    A *self = pos->container;
+    CTL_ASSERT_COMPARE
+    size_t i = JOIN(I, index)(pos);
+#ifdef CTL_FLAT_MULTI
+    if ((i == 0 || !self->compare(value, &self->vector[i - 1])) &&
+        (i == self->size || !self->compare(&self->vector[i], value)))
+#else
+    if ((i == 0 || self->compare(&self->vector[i - 1], value)) &&
+        (i == self->size || self->compare(value, &self->vector[i])))
+#endif
+    {
+        JOIN(A, insert_index)(self, i, *value);
+        return JOIN(I, iter)(self, i);
+    }
+    return JOIN(A, insert)(self, *value);
+}
+
+/* Inserts copies of all elements of range. */
+static inline void JOIN(A, insert_range)(A *self, I *range)
+{
+    A *other = range->container;
+    size_t f = range->ref - other->vector;
+    size_t l = (range->end ? range->end : other->vector + other->size) - other->vector;
+    if (f >= l)
+        return;
+    if (other == self)
+    {
+        /* inserting shifts our own elements: copy the range first */
+        T *tmp = (T *)malloc((l - f) * sizeof(T));
+        for (size_t k = 0; k < l - f; k++)
+            tmp[k] = self->copy(&self->vector[f + k]);
+        for (size_t k = 0; k < l - f; k++)
+            JOIN(A, insert)(self, tmp[k]);
+        free(tmp);
+        return;
+    }
+    JOIN(A, reserve)(self, self->size + (l - f));
+    for (; f < l; f++)
+        JOIN(A, insert)(self, self->copy(&other->vector[f]));
+}
+
+/* Removes the (first) element equal to key and returns it without freeing it.
+   The caller owns the returned value. The key is borrowed. If not found,
+   *found (if not NULL) is set to false and a zeroed T is returned. */
+static inline T JOIN(A, extract)(A *self, T key, bool *found)
+{
+    static T zero;
+    CTL_ASSERT_COMPARE
+    size_t i = JOIN(A, _lower_bound_i)(self, &key);
+    int has = i < self->size && !self->compare(&key, &self->vector[i]);
+    if (found)
+        *found = has;
+    if (!has)
+        return zero;
+    T value = self->vector[i];
+    if (i < self->size - 1)
+        memmove(&self->vector[i], &self->vector[i + 1], (self->size - i - 1) * sizeof(T));
+    self->vector[self->size - 1] = zero;
+    self->size--;
+    return value;
+}
+
+/* Replaces the underlying storage by other's, which must be sorted by
+   self->compare (and unique for the non-multi variants). self's elements are
+   freed, other is left empty. The compare/equal/copy/free methods of self are
+   kept. */
+static inline void JOIN(A, replace)(A *self, A *other)
+{
+    ASSERT(self != other);
+    CTL_ASSERT_COMPARE
+    for (size_t i = 1; i < other->size; i++)
+#ifdef CTL_FLAT_MULTI
+        ASSERT(!self->compare(&other->vector[i], &other->vector[i - 1]) || !"flat_set.replace: unsorted");
+#else
+        ASSERT(self->compare(&other->vector[i - 1], &other->vector[i]) || !"flat_set.replace: unsorted or duplicates");
+#endif
+    JOIN(A, clear)(self);
+    free(self->vector);
+    self->vector = other->vector;
+    self->size = other->size;
+    self->capacity = other->capacity;
+    other->vector = NULL;
+    other->size = 0;
+    other->capacity = 0;
 }
 
 /* erases all elements equal to key, returns the count removed */

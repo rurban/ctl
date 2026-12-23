@@ -146,6 +146,10 @@ inserts the element. (C++17)
 
 inserts the element and set *foundp if it already existed.
 
+    insert_range (A* self, I* range)
+
+inserts copies of the values of range. (C++23)
+
     insert_generic (A* self, GI* range2)
 
 inserts copies of values from generic range2. _(NYI)_
@@ -182,9 +186,11 @@ erases elements by value from another container.
 
 swaps the contents
 
-    extract (A* self, T key)
+    T extract (A* self, T key, bool* found)
 
-extracts a node from the container. _(NYI)_
+removes the element equal to key and returns its value unfreed, owned by the
+caller. Sets `*found` (if not NULL); returns a zeroed T if missing. `key` is
+borrowed.
 
     merge (A* self, A* other)
 
@@ -215,6 +221,11 @@ finds bucket with specific key.
     bool contains (A* self, T key)
 
 checks if the container contains element with specific key. (C++20)
+
+    equal_range (A* self, T key, I* lower, I* upper)
+
+sets [lower, upper) to the range of elements equal to key (one or none).
+`key` is borrowed.
 
     int equal (A* self, A* other)
     

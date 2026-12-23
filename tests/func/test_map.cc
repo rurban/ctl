@@ -30,11 +30,13 @@ OLD_MAIN
     TEST(UNION)                                     \
     TEST(INTERSECTION)                              \
     TEST(SYMMETRIC_DIFFERENCE)                      \
-    TEST(DIFFERENCE)
+    TEST(DIFFERENCE)                                \
+    TEST(EMPLACE)                                   \
+    TEST(EMPLACE_HINT)                              \
+    TEST(EXTRACT)                                   \
+    TEST(AT)
 
 #define FOREACH_DEBUG(TEST)                         \
-    /* TEST(EMPLACE) */                             \
-    /* TEST(EXTRACT) */                             \
     /* TEST(MERGE) */                               \
     TEST(CONTAINS)                                  \
     TEST(ERASE_IF)                                  \
@@ -117,8 +119,24 @@ static void setup_sets(map_strint *a, std::map<std::string, int> &b)
     }
 }
 
+// an existing key, or a new random one. caller owns the returned key.
+static strint pick_key(map_strint *a)
+{
+    if (a->size && TEST_RAND(2))
+    {
+        map_strint_it it = map_strint_begin(a);
+        map_strint_it_advance(&it, TEST_RAND(a->size));
+        return strint_copy(it.ref);
+    }
+    char *key = new_rand_str();
+    strint kd = strint_init(str_init(key), (int)TEST_RAND(TEST_MAX_SIZE));
+    free(key);
+    return kd;
+}
+
 int main(void)
 {
+    int fail = 0;
     INIT_SRAND;
     INIT_TEST_LOOPS(10,false);
     for (unsigned loop = 0; loop < loops; loop++)
@@ -186,11 +204,10 @@ int main(void)
             char *key = new_rand_str();
             int value = TEST_RAND(TEST_MAX_SIZE);
             strint kd = strint_init(str_init(key), value);
-            int aa = map_strint_count(&a, kd);
+            int aa = map_strint_count(&a, kd); // consumes kd
             int bb = b.count(key);
             assert(aa == bb);
             CHECK(a, b);
-            strint_free(&kd);
             break;
         }
         case TEST_FIND_NODE: {
@@ -257,12 +274,69 @@ int main(void)
             break;
         }
 #endif
-#if 0
-            case TEST_EMPLACE:
-            case TEST_EXTRACT:
-            case TEST_MERGE:
-            case TEST_CONTAINS:
+        case TEST_EMPLACE: {
+            strint kd = pick_key(&a);
+            std::string key(kd.key.vector);
+            const int vb = kd.value;
+            map_strint_it it = map_strint_emplace(&a, &kd);
+            auto pair = b.emplace(key, vb);
+            assert(it.ref->value == pair.first->second);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_EMPLACE_HINT: {
+            strint kd = pick_key(&a);
+            std::string key(kd.key.vector);
+            const int vb = kd.value;
+            size_t r = TEST_RAND(a.size + 1);
+            map_strint_it hint = map_strint_begin(&a);
+            map_strint_it_advance(&hint, r);
+            auto bhint = b.begin();
+            std::advance(bhint, r);
+            map_strint_it it = map_strint_emplace_hint(&hint, &kd);
+            auto iter = b.emplace_hint(bhint, key, vb);
+            assert(!strcmp(it.ref->key.vector, iter->first.c_str()));
+            assert(it.ref->value == iter->second);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_EXTRACT: {
+            strint kd = pick_key(&a);
+            std::string key(kd.key.vector);
+            bool found;
+            strint d = map_strint_extract(&a, kd, &found);
+#if __cpp_lib_node_extract >= 201606L
+            auto nh = b.extract(key);
+            assert(found == !nh.empty());
+            if (found)
+                assert(d.value == nh.mapped());
+#else
+            assert(found == (b.erase(key) == 1));
 #endif
+            if (found)
+            {
+                assert(key == d.key.vector);
+                strint_free(&d);
+            }
+            strint_free(&kd);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_AT: {
+            if (!a.size)
+                break;
+            map_strint_it it = map_strint_begin(&a);
+            map_strint_it_advance(&it, TEST_RAND(a.size));
+            strint kd = strint_copy(it.ref);
+            std::string key(kd.key.vector);
+            strint *p = map_strint_at(&a, kd);
+            assert(p && p->value == b.at(key));
+            p->value++;
+            b.at(key)++;
+            strint_free(&kd);
+            CHECK(a, b);
+            break;
+        }
         case TEST_COPY: { // C++20
             map_strint aa = map_strint_copy(&a);
             std::map<std::string, int> bb = b;

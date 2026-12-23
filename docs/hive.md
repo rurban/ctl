@@ -69,6 +69,7 @@ erased. See [iterators](iterators.md).
     size_t capacity (A* self)    // sum of block capacities
     size_t max_size (void)
     reserve (A* self, size_t n)  // pre-allocate blocks
+    shrink_to_fit (A* self)      // free empty blocks, addresses stay valid
 
 ## Modifiers
 
@@ -78,6 +79,10 @@ inserts value, reusing an erased slot if one exists, and returns an iterator to
 it (whose `.ref` is stable).
 
     I emplace (A* self, T* value)
+    I emplace_hint (I* pos, T* value)   // hint ignored
+    insert_range (A* self, I* range)    // copies range..end, may be from self
+    assign (A* self, size_t count, T value)
+    assign_range (A* self, T* from, T* last)
 
     I erase_it (I* pos)
 
@@ -89,6 +94,16 @@ the next live element.
 
     clear (A* self)
     swap (A* self, A* other)
+    splice (A* self, A* other)
+
+moves all elements of other into self without copying (their addresses stay
+valid); other becomes empty.
+
+## Operations
+
+    int equal (A* self, A* other)    // element-wise, in iteration order
+    size_t unique (A* self)          // erase consecutive equal elements
+    sort (A* self)                   // needs compare; sorts values in iteration order
 
 ## Lookup
 

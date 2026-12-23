@@ -328,19 +328,53 @@ static inline T *JOIN(A, insert)(A *self, T key)
     return inserted;
 }
 
-static inline void JOIN(B, copy_except)(A *source, B *node, T *key, A *destination)
+// Moves every value of node into keep, or removes it when selected.
+// Selection: equivalent to key if key, else _match if _match, else not contained in target.
+// Removed values go into target if target, else into *out if out, else are freed.
+// Frees the nodes, not the moved values.
+static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T *key, int (*_match)(T *), A *target, T *out)
 {
+    size_t removed = 0;
     if (!node)
-        return;
-    for (size_t i = 0; i < node->count; i++)
+        return 0;
+    for (size_t i = 0; i <= node->count; i++)
     {
         if (!node->leaf)
-            JOIN(B, copy_except)(source, node->children[i], key, destination);
-        if (!JOIN(A, equivalent)(source, &node->keys[i], key))
-            JOIN(A, insert)(destination, source->copy(&node->keys[i]));
+            removed += JOIN(B, drain)(self, node->children[i], keep, key, _match, target, out);
+        if (i == node->count)
+            break;
+        T *value = &node->keys[i];
+        bool remove = key ? JOIN(A, equivalent)(self, value, key)
+                    : _match ? _match(value) != 0
+                             : !JOIN(A, contains)(target, *value);
+        if (!remove)
+            JOIN(A, insert)(keep, *value);
+        else
+        {
+            removed++;
+            if (target)
+                JOIN(A, insert)(target, *value);
+            else if (out)
+                *out = *value;
+#ifndef POD
+            else if (self->free)
+                self->free(value);
+#endif
+        }
     }
-    if (!node->leaf)
-        JOIN(B, copy_except)(source, node->children[node->count], key, destination);
+    free(node);
+    return removed;
+}
+
+// Rebuilds self without the selected values, see drain.
+static inline size_t JOIN(A, _rebuild)(A *self, T *key, int (*_match)(T *), A *target, T *out)
+{
+    A replacement = JOIN(A, init_from)(self);
+    replacement.free = self->free;
+    replacement.copy = self->copy;
+    size_t removed = JOIN(B, drain)(self, self->root, &replacement, key, _match, target, out);
+    *self = replacement;
+    return removed;
 }
 
 // Removes key by rebuilding the tree. Key is borrowed and not freed.
@@ -348,11 +382,125 @@ static inline bool JOIN(A, erase)(A *self, T key)
 {
     if (!JOIN(A, find_value)(self, key))
         return false;
-    A replacement = JOIN(A, init_from)(self);
-    JOIN(B, copy_except)(self, self->root, &key, &replacement);
-    JOIN(A, clear)(self);
-    *self = replacement;
+    JOIN(A, _rebuild)(self, &key, NULL, NULL, NULL);
     return true;
+}
+
+// Removes all values matching _match. Returns the number of removed values.
+static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(T *))
+{
+    return self->size ? JOIN(A, _rebuild)(self, NULL, _match, NULL, NULL) : 0;
+}
+
+// Removes key and returns the stored value without freeing it; the caller owns it.
+// Key is borrowed and not freed. Returns a zeroed T and sets *found to false if missing.
+static inline T JOIN(A, extract)(A *self, T key, bool *found)
+{
+    static T zero;
+    T result = zero;
+    bool present = JOIN(A, find_value)(self, key) != NULL;
+    if (present)
+        JOIN(A, _rebuild)(self, &key, NULL, NULL, &result);
+    if (found)
+        *found = present;
+    return result;
+}
+
+// Moves all values of other not equivalent to a value in self into self.
+// Duplicates stay in other.
+static inline void JOIN(A, merge)(A *self, A *other)
+{
+    if (self == other || !other->size)
+        return;
+    JOIN(A, _rebuild)(other, NULL, NULL, self, NULL);
+}
+
+static inline size_t JOIN(B, size)(B *node)
+{
+    if (!node)
+        return 0;
+    size_t size = node->count;
+    for (size_t i = 0; i <= node->count && !node->leaf; i++)
+        size += JOIN(B, size)(node->children[i]);
+    return size;
+}
+
+// Index of the first value not less than key, or greater than key if upper.
+static inline size_t JOIN(A, _bound_i)(A *self, T *key, bool upper)
+{
+    size_t result = 0;
+    B *node = self->root;
+    while (node)
+    {
+        size_t index = 0;
+        while (index < node->count && (upper ? !JOIN(A, less)(self, key, &node->keys[index])
+                                             : JOIN(A, less)(self, &node->keys[index], key)))
+        {
+            if (!node->leaf)
+                result += JOIN(B, size)(node->children[index]);
+            result++;
+            index++;
+        }
+        node = node->leaf ? NULL : node->children[index];
+    }
+    return result;
+}
+
+// Lookups borrow the key; they never free it.
+static inline I JOIN(A, lower_bound)(A *self, T key)
+{
+    CTL_ASSERT_COMPARE
+    return JOIN(I, iter)(self, JOIN(A, _bound_i)(self, &key, false));
+}
+
+static inline I JOIN(A, upper_bound)(A *self, T key)
+{
+    CTL_ASSERT_COMPARE
+    return JOIN(I, iter)(self, JOIN(A, _bound_i)(self, &key, true));
+}
+
+// Returns the iterator to the value equivalent to key, or end. Key is borrowed.
+static inline I JOIN(A, find)(A *self, T key)
+{
+    CTL_ASSERT_COMPARE
+    size_t lo = JOIN(A, _bound_i)(self, &key, false);
+    T *value = JOIN(A, at)(self, lo);
+    return JOIN(I, iter)(self, value && JOIN(A, equivalent)(self, value, &key) ? lo : self->size);
+}
+
+// Fills lower/upper with the [first,last) range equivalent to key.
+static inline void JOIN(A, equal_range)(A *self, T key, I *lower, I *upper)
+{
+    CTL_ASSERT_COMPARE
+    size_t lo = JOIN(A, _bound_i)(self, &key, false);
+    T *value = JOIN(A, at)(self, lo);
+    *lower = JOIN(I, iter)(self, lo);
+    *upper = JOIN(I, iter)(self, value && JOIN(A, equivalent)(self, value, &key) ? lo + 1 : lo);
+}
+
+// Takes ownership of *value. Returns the iterator to the stored value.
+static inline I JOIN(A, emplace)(A *self, T *value)
+{
+    T *stored = JOIN(A, insert)(self, *value);
+    if (!stored)
+        return JOIN(A, end)(self);
+    return JOIN(I, iter)(self, JOIN(A, _bound_i)(self, stored, false));
+}
+
+// The hint is ignored.
+static inline I JOIN(A, emplace_hint)(I *pos, T *value)
+{
+    return JOIN(A, emplace)(pos->container, value);
+}
+
+// Inserts copies of the values in range.
+static inline void JOIN(A, insert_range)(A *self, I *range)
+{
+    if (range->container == self)
+        return;
+    A *source = range->container;
+    for (size_t i = range->index; i < range->end; i++)
+        JOIN(A, insert)(self, self->copy(JOIN(A, at)(source, i)));
 }
 
 static inline A JOIN(A, copy)(A *self)

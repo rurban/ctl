@@ -45,6 +45,7 @@ OLD_MAIN
     TEST(COPY)                                   \
     TEST(SWAP)                                   \
     TEST(ASSIGN)                                 \
+    TEST(ASSIGN_RANGE)                           \
     TEST(EQUAL)                                  \
     TEST(EQUAL_VALUE)                            \
     TEST(EQUAL_RANGE)                            \
@@ -927,6 +928,17 @@ int main(void)
                 size_t assign_size = TEST_RAND(a.size) + 1;
                 deq_digi_assign(&a, assign_size, digi_init(value));
                 b.assign(assign_size, DIGI{value});
+                CHECK(a, b);
+                break;
+            }
+            case TEST_ASSIGN_RANGE: {
+                int vals[] = {value, value + 1, value + 2};
+                digi da[3] = {digi_init(vals[0]), digi_init(vals[1]), digi_init(vals[2])};
+                std::vector<DIGI> dv = {DIGI{vals[0]}, DIGI{vals[1]}, DIGI{vals[2]}};
+                deq_digi_assign_range(&a, &da[0], &da[3]);
+                b.assign(dv.begin(), dv.end());
+                for (int i = 0; i < 3; i++)
+                    digi_free(&da[i]);
                 CHECK(a, b);
                 break;
             }

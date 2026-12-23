@@ -73,6 +73,52 @@ static void test_flat_map(void)
     fmap_intint_free(&m);
 }
 
+static void test_flat_map_methods(void)
+{
+    fmap_intint m = fmap_intint_init(intint_cmp);
+    m.equal = intint_eq;
+    fmap_intint_insert(&m, kv(1, 10));
+    fmap_intint_insert(&m, kv(3, 30));
+    /* at by key, writable */
+    intint *p = fmap_intint_at(&m, kv(3, 0));
+    assert(p && p->key == 3 && p->value == 30);
+    p->value = 33;
+    assert(fmap_intint_at(&m, kv(3, 0))->value == 33);
+    /* emplace_hint: good hint, and a duplicate key which is ignored */
+    intint e = kv(2, 20);
+    fmap_intint_it pos = fmap_intint_lower_bound(&m, kv(2, 0));
+    fmap_intint_it it = fmap_intint_emplace_hint(&pos, &e);
+    assert(it.ref->key == 2 && it.ref->value == 20 && fmap_intint_size(&m) == 3);
+    e = kv(2, 99);
+    pos = fmap_intint_end(&m);
+    it = fmap_intint_emplace_hint(&pos, &e);
+    assert(it.ref->value == 20 && fmap_intint_size(&m) == 3);
+    /* insert_range keeps existing keys */
+    fmap_intint o = fmap_intint_init(intint_cmp);
+    o.equal = intint_eq;
+    fmap_intint_insert(&o, kv(0, 0));
+    fmap_intint_insert(&o, kv(3, 999));
+    fmap_intint_insert(&o, kv(5, 50));
+    fmap_intint_it r = fmap_intint_begin(&o);
+    fmap_intint_insert_range(&m, &r);
+    assert(fmap_intint_size(&m) == 5);
+    assert(fmap_intint_at(&m, kv(3, 0))->value == 33);
+    assert(fmap_intint_at(&m, kv(5, 0))->value == 50);
+    /* extract */
+    bool found;
+    intint x = fmap_intint_extract(&m, kv(1, 0), &found);
+    assert(found && x.key == 1 && x.value == 10 && fmap_intint_size(&m) == 4);
+    fmap_intint_extract(&m, kv(1, 0), &found);
+    assert(!found);
+    /* replace takes over o's storage */
+    fmap_intint_replace(&m, &o);
+    assert(fmap_intint_size(&m) == 3 && fmap_intint_size(&o) == 0);
+    assert(fmap_intint_at(&m, kv(3, 0))->value == 999);
+    assert(!fmap_intint_contains(&m, kv(2, 0)));
+    fmap_intint_free(&m);
+    fmap_intint_free(&o);
+}
+
 static void test_flat_multimap(void)
 {
     fmmap_intint m = fmmap_intint_init(intint_cmp);
@@ -106,6 +152,7 @@ int main(void)
 {
     test_flat_map();
     test_flat_multimap();
+    test_flat_map_methods();
     printf("%s: PASS\n", __FILE__);
     return 0;
 }

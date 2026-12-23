@@ -188,12 +188,104 @@ static void test_flat_multiset_own(void)
     fmset_own_free(&m);
 }
 
+static void test_flat_set_methods(void)
+{
+    fset_int a = fset_int_init(NULL);
+    for (int i = 0; i < 10; i += 2)
+        fset_int_insert(&a, i); /* 0 2 4 6 8 */
+    /* emplace_hint: right hint, wrong hint, duplicate, end hint */
+    int v = 5;
+    fset_int_it pos = fset_int_lower_bound(&a, 5);
+    fset_int_it it = fset_int_emplace_hint(&pos, &v);
+    assert(*it.ref == 5 && fset_int_size(&a) == 6);
+    v = 1;
+    pos = fset_int_end(&a);
+    it = fset_int_emplace_hint(&pos, &v); /* bad hint, falls back */
+    assert(*it.ref == 1 && fset_int_it_index(&it) == 1);
+    v = 4;
+    pos = fset_int_begin(&a);
+    it = fset_int_emplace_hint(&pos, &v); /* duplicate */
+    assert(*it.ref == 4 && fset_int_size(&a) == 7);
+    v = 9;
+    pos = fset_int_end(&a);
+    it = fset_int_emplace_hint(&pos, &v);
+    assert(*it.ref == 9 && fset_int_it_index(&it) == 7);
+    /* 0 1 2 4 5 6 8 9 */
+    int prev = -1;
+    foreach (fset_int, &a, it2)
+    {
+        assert(*it2.ref > prev);
+        prev = *it2.ref;
+    }
+    /* insert_range */
+    fset_int b = fset_int_init(NULL);
+    for (int i = 0; i < 12; i += 3)
+        fset_int_insert(&b, i); /* 0 3 6 9 */
+    fset_int_it r = fset_int_begin(&b);
+    fset_int_insert_range(&a, &r);
+    assert(fset_int_size(&a) == 9 && fset_int_contains(&a, 3));
+    /* extract */
+    bool found;
+    assert(fset_int_extract(&a, 6, &found) == 6 && found);
+    assert(!fset_int_contains(&a, 6) && fset_int_size(&a) == 8);
+    fset_int_extract(&a, 6, &found);
+    assert(!found);
+    /* replace: takes over b's sorted storage, b is left empty */
+    fset_int_replace(&a, &b);
+    assert(fset_int_size(&a) == 4 && fset_int_size(&b) == 0);
+    assert(*fset_int_at(&a, 0) == 0 && *fset_int_at(&a, 3) == 9);
+    fset_int_insert(&a, 1);
+    assert(fset_int_size(&a) == 5);
+    fset_int_free(&a);
+    fset_int_free(&b);
+
+    /* multiset: insert_range from itself, emplace_hint of a duplicate */
+    fmset_int m = fmset_int_init(NULL);
+    for (int i = 0; i < 4; i++)
+        fmset_int_insert(&m, i); /* 0 1 2 3 */
+    fmset_int_it mr = fmset_int_begin(&m);
+    fmset_int_insert_range(&m, &mr);
+    assert(fmset_int_size(&m) == 8 && fmset_int_count(&m, 2) == 2);
+    v = 2;
+    fmset_int_it mpos = fmset_int_upper_bound(&m, 2);
+    fmset_int_it mit = fmset_int_emplace_hint(&mpos, &v);
+    assert(*mit.ref == 2 && fmset_int_count(&m, 2) == 3);
+    assert(fmset_int_extract(&m, 2, NULL) == 2 && fmset_int_count(&m, 2) == 2);
+    fmset_int_free(&m);
+
+    /* non-POD ownership */
+    fset_own o = fset_own_init(own_cmp);
+    o.equal = own_eq;
+    own ov = own_make("kiwi");
+    fset_own_it opos = fset_own_end(&o);
+    fset_own_emplace_hint(&opos, &ov);
+    ov = own_make("kiwi"); /* duplicate is freed */
+    opos = fset_own_begin(&o);
+    fset_own_emplace_hint(&opos, &ov);
+    fset_own_insert(&o, own_make("fig"));
+    fset_own p = fset_own_init(own_cmp);
+    p.equal = own_eq;
+    fset_own_insert(&p, own_make("apple"));
+    fset_own_insert(&p, own_make("fig"));
+    fset_own_it pr = fset_own_begin(&p);
+    fset_own_insert_range(&o, &pr); /* copies */
+    assert(fset_own_size(&o) == 3 && fset_own_size(&p) == 2);
+    own e = fset_own_extract(&o, key("fig"), &found);
+    assert(found && !strcmp(e.s, "fig") && fset_own_size(&o) == 2);
+    own_free(&e);
+    fset_own_replace(&o, &p);
+    assert(fset_own_size(&o) == 2 && fset_own_contains(&o, key("fig")));
+    fset_own_free(&o);
+    fset_own_free(&p);
+}
+
 int main(void)
 {
     test_flat_set_int();
     test_flat_multiset_int();
     test_flat_set_own();
     test_flat_multiset_own();
+    test_flat_set_methods();
     printf("%s: PASS\n", __FILE__);
     return 0;
 }
