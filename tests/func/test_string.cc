@@ -105,7 +105,10 @@ OLD_MAIN
     TEST(IOTA)                                                                                                         \
     TEST(IOTA_RANGE)                                                                                                   \
     TEST(SHUFFLE)                                                                                                      \
-    TEST(SHUFFLE_RANGE)
+    TEST(SHUFFLE_RANGE)                                                                                                \
+    TEST(ASSIGN_RANGE)                                                                                                 \
+    TEST(CAPACITY)                                                                                                     \
+    TEST(ERASE_IF)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
     TEST(GENERATE_N_RANGE) /* 83 */                                                                                    \
@@ -633,6 +636,38 @@ int main(void)
             case TEST_ASSIGN: {
                 str_assign(&a, index, value);
                 b.assign(index, value);
+                break;
+            }
+            case TEST_ASSIGN_RANGE: {
+                char buf[64];
+                const size_t n = TEST_RAND(sizeof(buf));
+                for (size_t i = 0; i < n; i++)
+                    buf[i] = RAND_ALPHA;
+                str_assign_range(&a, buf, buf + n);
+                b.assign(buf, buf + n);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_CAPACITY: {
+                const size_t cap = str_capacity(&a);
+                assert(cap >= a.size);
+                assert(cap == a.capacity);
+                str_reserve(&a, cap + 10);
+                b.reserve(cap + 10);
+                assert(str_capacity(&a) >= cap + 10);
+                assert(b.capacity() >= cap + 10);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_ERASE_IF: {
+                num_a = str_erase_if(&a, is_upper);
+#if __cpp_lib_erase_if >= 202002L
+                num_b = std::erase_if(b, STL_is_upper);
+                assert(num_a == num_b);
+#else
+                b.erase(std::remove_if(b.begin(), b.end(), STL_is_upper), b.end());
+#endif
+                CHECK(a, b);
                 break;
             }
             case TEST_EQUAL: {
