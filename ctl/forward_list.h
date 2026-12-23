@@ -326,7 +326,11 @@ static inline void JOIN(A, insert_after)(I *iter, T value)
 {
     B* node = iter->node;
     if (!node)
+    {
+        if (iter->container->free)
+            iter->container->free(&value);
         return;
+    }
     B* next = node->next;
     node->next = JOIN(B, init)(value);
     if (next)

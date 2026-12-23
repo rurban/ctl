@@ -389,7 +389,7 @@ sub update {
       next;
     }
     if ($found) {
-      if (/^## Differences/) {
+      if (/^## (Status|Differences)/) {
         $found = 0;
       } else {
         next;

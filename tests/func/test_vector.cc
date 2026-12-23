@@ -12,6 +12,7 @@ OLD_MAIN
 #include <ctl/vector.h>
 
 #include <algorithm>
+#include <iterator>
 #include <numeric>
 #include <vector>
 #ifdef NEED_RANDOM_ENGINE

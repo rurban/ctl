@@ -752,6 +752,22 @@ And in its grandiosity (esp. not header-only):
 |`upper_bound_range`              | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |---------------------------------|---- |---- |---- |---- |---- |---- |----- |---- |
 
+## Status
+
+All C++ std methods in the grid are implemented and tested. Still untested or broken:
+
+- About 50 `x` cells for CTL extensions and generic algorithms: the forward_list
+  set operations and `transform*`, the `*_range` and `*_generic` variants,
+  inplace_vector's iterator helpers, unordered_set `remove_if`, and deque/string `unique`.
+- map's 14 algorithm rows (`all_of`, `any_of`, `none_of`, `count_if`, `find_if`,
+  ... and their `_range` variants) have no test.
+- `tests/func/test_unordered_map.cc` leaks keys in its `EXTRACT` and `AT` cases.
+- `TEST=` cannot select a single case in `test_set` or `test_unordered_map`.
+
+Recently fixed: forward_list `insert_after` now frees the value when the
+iterator is at the end, and `tests/func/test_vector.cc` now includes
+`<iterator>` (needed by libc++).
+
 ## Differences
 
 ### Differences to the original https://github.com/glouw/ctl
