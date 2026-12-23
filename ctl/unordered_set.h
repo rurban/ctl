@@ -935,6 +935,9 @@ static inline I JOIN(A, emplace_hint)(I *pos, T *value)
 #endif
         B *node = (B *)calloc(1, sizeof(B));
         memcpy(&node->value, value, sizeof(T));
+#ifdef CTL_USET_CACHED_HASH
+        node->cached_hash = hash;
+#endif
 #if CTL_USET_SECURITY_COLLCOUNTING == 4
         if (self->is_sorted_vector)
             return JOIN(B, insert_sorted_vector)(buckets, *value);

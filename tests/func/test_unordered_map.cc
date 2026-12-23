@@ -38,15 +38,15 @@ OLD_MAIN
     TEST(EXTRACT)                                                                                                      \
     TEST(AT)                                                                                                           \
     TEST(EQUAL_RANGE)                                                                                                  \
-    TEST(INSERT_RANGE)
-
-#define FOREACH_DEBUG(TEST)                                                                                            \
+    TEST(INSERT_RANGE)                                                                                                 \
     TEST(SWAP)                                                                                                         \
     TEST(COPY)                                                                                                         \
     TEST(EMPLACE)                                                                                                      \
     TEST(EMPLACE_FOUND)                                                                                                \
     TEST(EMPLACE_HINT)                                                                                                 \
     TEST(MERGE)
+
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -90,10 +90,10 @@ static const char *test_names[] = {
             for (auto x : _y)                                                                                          \
             {                                                                                                          \
                 const char *_key = x.first.c_str();                                                                    \
-                strint d = strint_init(str_init(_key), x.second);                                                      \
-                umap_strint_it _found = umap_strint_find(&_x, d);                                                      \
+                strint _d = strint_init(str_init(_key), x.second);                                                      \
+                umap_strint_it _found = umap_strint_find(&_x, _d);                                                      \
                 assert(!umap_strint_it_done(&_found));                                                                 \
-                strint_free(&d);                                                                                       \
+                strint_free(&_d);                                                                                       \
                 b_found++;                                                                                             \
             }                                                                                                          \
             assert(a_found == b_found);                                                                                \
@@ -263,7 +263,6 @@ int main(void)
             }
             break;
         }
-#ifdef DEBUG
         case TEST_SWAP: {
             umap_strint aa = umap_strint_copy(&a);
             umap_strint aaa = umap_strint_init(strint_hash, strint_equal);
@@ -274,6 +273,7 @@ int main(void)
             std::swap(bb, bbb);
             CHECK(aaa, bbb);
             umap_strint_free(&aaa);
+            umap_strint_free(&aa);
             CHECK(a, b);
             break;
         }
@@ -285,7 +285,6 @@ int main(void)
             CHECK(a, b);
             break;
         }
-#endif
         case TEST_COUNT: {
             char *key = new_rand_str();
             int value = TEST_RAND(TEST_MAX_SIZE);
@@ -474,7 +473,6 @@ int main(void)
             umap_strint_free(&aa);
             break;
         }
-#ifdef DEBUG
         case TEST_EMPLACE: {
             char *key = new_rand_str();
             const int vb = TEST_RAND(TEST_MAX_SIZE);
@@ -495,6 +493,7 @@ int main(void)
             umap_strint_it it = umap_strint_emplace_found(&a, &d, &found);
             // STL returns true if not found, and freshly inserted
             assert((!found) == (int)pp.second);
+            assert(!umap_strint_it_done(&it));
             CHECK(a, b);
             break;
         }
@@ -505,7 +504,13 @@ int main(void)
             std::string skey(key);
             auto hint = b.find(skey);
             free(key);
+            // hint at a random position, or at the found key
             umap_strint_it hinta = umap_strint_find(&a, d);
+            if (umap_strint_it_done(&hinta) && a.size && TEST_RAND(2))
+            {
+                hinta = umap_strint_begin(&a);
+                umap_strint_it_advance(&hinta, TEST_RAND(a.size));
+            }
             umap_strint_emplace_hint(&hinta, &d);
             b.emplace_hint(hint, skey, vb);
             CHECK(a, b);
@@ -530,7 +535,6 @@ int main(void)
             umap_strint_free(&aaa);
             break;
         }
-#endif
         default:
 #ifdef DEBUG
             printf("unhandled testcase %d %s\n", which, test_names[which]);
