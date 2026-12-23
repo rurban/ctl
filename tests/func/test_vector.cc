@@ -1039,10 +1039,10 @@ int main(void)
                 const size_t cap = vec_digi_capacity(&a);
                 assert(cap >= a.size);
                 assert(cap == a.capacity);
-                vec_digi_reserve(&a, cap + 10);
-                assert(vec_digi_capacity(&a) >= cap + 10);
                 b.reserve(cap + 10);
                 assert(b.capacity() >= cap + 10);
+                vec_digi_reserve(&a, b.capacity()); // STL growth strategy differs
+                assert(vec_digi_capacity(&a) >= cap + 10);
                 CHECK(a, b);
                 break;
             }
