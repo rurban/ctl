@@ -166,18 +166,16 @@ for my $c (qw(uset umap swiss hmap)) {
 # std methods of the FOREACH_* containers which are implemented, but not
 # enumerated as TEST(): ✓ if the STL-differential test calls them, x if not.
 my %extra = (
-  vec  => { at => '✓', front => '✓', back => '✓', data => 'x', capacity => 'x' },
-  str  => { at => '✓', front => '✓', back => '✓', data => '✓', capacity => 'x',
-            assign_range => 'x', erase_if => 'x' },
-  arr  => { at => '✓', front => '✓', back => '✓', data => 'x' },
+  vec  => { at => '✓', front => '✓', back => '✓', data => '✓', capacity => '✓' },
+  str  => { at => '✓', front => '✓', back => '✓', data => '✓', capacity => '✓',
+            assign_range => '✓', erase_if => '✓' },
+  arr  => { at => '✓', front => '✓', back => '✓', data => '✓' },
   deq  => { at => '✓', front => '✓', back => '✓' },
   list => { front => '✓', back => '✓' },
-  slst => { front => '✓', resize => 'x', erase_if => 'x' },
+  slst => { front => '✓' },
   pqu  => { copy => '✓' },
   que  => { front => '✓', back => '✓', copy => '✓' },
   stk  => { copy => '✓' },
-  # inherited from set.h / algorithm.h
-  map  => { insert_range => 'x', merge => 'x', lower_bound => 'x', upper_bound => 'x' },
 );
 for my $c (keys %extra) {
   while (my ($meth, $st) = each %{$extra{$c}}) {
@@ -207,12 +205,12 @@ my %tested = (
   btst => [qw(init init_from free copy equal size empty begin end next ref at back front insert insert_range emplace emplace_hint extract merge erase erase_if find contains count lower_bound upper_bound equal_range clear swap)],
   span => [qw(init empty at back front begin end data)],
   strv => [qw(init empty size at back front begin end data find compare equal substr rfind find_first_of find_last_of find_first_not_of find_last_not_of swap copy)],
-  fset => [qw(init free copy equal size empty begin end next ref contains count erase find insert insert_range emplace_hint extract replace lower_bound upper_bound equal_range)],
-  fmap => [qw(init free size empty begin end next ref at contains count erase find insert insert_range emplace_hint extract replace lower_bound upper_bound equal_range insert_or_assign insert_or_assign_found)],
+  fset => [qw(init free copy equal size empty begin end next ref contains count erase find insert insert_range emplace emplace_hint erase_if clear swap extract replace lower_bound upper_bound equal_range)],
+  fmap => [qw(init free copy equal size empty emplace erase_if clear swap begin end next ref at contains count erase find insert insert_range emplace_hint extract replace lower_bound upper_bound equal_range insert_or_assign insert_or_assign_found)],
   ivec => [qw(init init_from free copy equal size max_size empty begin end next ref at back front data capacity reserve shrink_to_fit push_back pop_back insert insert_index insert_range emplace erase erase_index erase_range resize assign assign_range clear sort find remove_if erase_if emplace_back swap try_push_back)],
   hive => [qw(init init_from free copy equal size max_size empty begin end next ref contains count insert insert_range erase erase_it emplace emplace_hint find clear remove_if erase_if capacity reserve shrink_to_fit assign assign_range splice unique sort swap)],
-  swiss => [qw(init init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor reserve)],
-  hmap => [qw(init init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor reserve)],
+  swiss => [qw(init init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor rehash reserve)],
+  hmap => [qw(init init_from free equal size empty max_size begin end next ref foreach find contains insert insert_range insert_or_assign emplace emplace_hint extract merge erase erase_if at clear copy assign swap count equal_range load_factor max_load_factor rehash reserve)],
 );
 for my $c (keys %impl) {
   my %t = map { $_ => 1 } @{$tested{$c}};

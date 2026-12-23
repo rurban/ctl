@@ -407,16 +407,16 @@ And in its grandiosity (esp. not header-only):
 |`any_of`                         | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`any_of_range`                   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`append`                         | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
-|`assign`                         | ✓   | ✓   | ✓   | ✓   | ✓   | x   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | ✓   |
+|`assign`                         | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | ✓   |
 |`assign_generic`                 | ✓   | -   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
-|`assign_range`                   | ✓   | x   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | ✓   |
+|`assign_range`                   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | ✓   |
 |`at`                             | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | ✓   | ✓   | ✓   | ✓   | ✓   | -   |
 |`back`                           | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | ✓   | -   | ✓   | ✓   | ✓   | ✓   | ✓   | -   |
 |`begin`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   |
 |`binary_search`                  | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`binary_search_range`            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`c_str`                          | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
-|`capacity`                       | x   | x   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | ✓   |
+|`capacity`                       | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | ✓   |
 |`clear`                          | ✓   | ✓   | -   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`compare`                        | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   |
 |`contains`                       | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | ✓   |
@@ -428,12 +428,12 @@ And in its grandiosity (esp. not header-only):
 |`count_if`                       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`count_if_range`                 | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`count_range`                    | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
-|`data`                           | x   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | ✓   | ✓   | -   |
+|`data`                           | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | ✓   | ✓   | -   |
 |`difference`                     | ✓   | ✓   | -   | ✓   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`difference_range`               | ✓   | ✓   | ✓   | ✓   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`distance`                       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | -   | -   | -   | x   | -   |
 |`distance_range`                 | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
-|`emplace`                        | x   | -   | -   | ✓   | ✓   | -   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | ✓   | ✓   |
+|`emplace`                        | ✓   | -   | -   | ✓   | ✓   | -   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`emplace_back`                   | ✓   | -   | -   | ✓   | ✓   | -   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | -   |
 |`emplace_found`                  | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`emplace_front`                  | -   | -   | -   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -446,7 +446,7 @@ And in its grandiosity (esp. not header-only):
 |`erase`                          | ✓   | ✓   | -   | ✓   | ✓   | -   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`erase_after`                    | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`erase_generic`                  | -   | -   | -   | -   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
-|`erase_if`                       | ✓   | x   | -   | ✓   | ✓   | x   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
+|`erase_if`                       | ✓   | ✓   | -   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`erase_index`                    | ✓   | ✓   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   |
 |`erase_it`                       | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   |
 |`erase_node`                     | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -537,7 +537,7 @@ And in its grandiosity (esp. not header-only):
 |`remove_if`                      | ✓   | -   | -   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | ✓   | ✓   |
 |`replace`                        | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`reserve`                        | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | ✓   |
-|`resize`                         | ✓   | ✓   | -   | ✓   | ✓   | x   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | -   |
+|`resize`                         | ✓   | ✓   | -   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | -   |
 |`reverse`                        | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`reverse_range`                  | ✓   | ✓   | ✓   | ✓   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`rfind`                          | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   |
@@ -553,7 +553,7 @@ And in its grandiosity (esp. not header-only):
 |`sort`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | ✓   | ✓   |
 |`sort_range`                     | -   | -   | -   | ✓   | -   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`splice`                         | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   |
-|`splice_after`                   | -   | -   | -   | -   | -   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`splice_after`                   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`splice_it`                      | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`splice_range`                   | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`substr`                         | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   |
@@ -595,10 +595,10 @@ And in its grandiosity (esp. not header-only):
 |`binary_search_range`            | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`c_str`                          | -   | -   | -   | -   | -   | -   | -    | -   |
 |`capacity`                       | -   | -   | -   | -   | -   | -   | -    | -   |
-|`clear`                          | ✓   | ✓   | ✓   | ✓   | x   | x   | ✓    | ✓   |
+|`clear`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`compare`                        | -   | -   | -   | -   | -   | -   | -    | -   |
-|`contains`                       | ✓   | x   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
-|`copy`                           | ✓   | ✓   | ✓   | x   | ✓   | x   | ✓    | ✓   |
+|`contains`                       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
+|`copy`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`copy_if`                        | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
 |`copy_if_range`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`copy_range`                     | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -611,20 +611,20 @@ And in its grandiosity (esp. not header-only):
 |`difference_range`               | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`distance`                       | ✓   | ✓   | -   | -   | -   | -   | -    | -   |
 |`distance_range`                 | ✓   | -   | -   | -   | -   | -   | -    | -   |
-|`emplace`                        | ✓   | ✓   | ✓   | x   | x   | x   | ✓    | ✓   |
+|`emplace`                        | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`emplace_back`                   | -   | -   | -   | -   | -   | -   | -    | -   |
-|`emplace_found`                  | -   | -   | ✓   | x   | -   | -   | -    | -   |
+|`emplace_found`                  | -   | -   | ✓   | ✓   | -   | -   | -    | -   |
 |`emplace_front`                  | -   | -   | -   | -   | -   | -   | -    | -   |
-|`emplace_hint`                   | ✓   | ✓   | ✓   | x   | ✓   | ✓   | ✓    | ✓   |
+|`emplace_hint`                   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`empty`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`end`                            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
-|`equal`                          | ✓   | ✓   | ✓   | ✓   | ✓   | x   | ✓    | ✓   |
-|`equal_range`                    | x   |     | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
+|`equal`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
+|`equal_range`                    | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`equal_value`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`erase`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`erase_after`                    | -   | -   | -   | -   | -   | -   | -    | -   |
 |`erase_generic`                  | -   | -   | -   | -   | -   | -   | -    | -   |
-|`erase_if`                       | ✓   | x   | ✓   | ✓   | x   | x   | ✓    | ✓   |
+|`erase_if`                       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`erase_index`                    | -   | -   | -   | -   | -   | -   | -    | -   |
 |`erase_it`                       | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`erase_node`                     | ✓   | -   | -   | -   | -   | -   | -    | -   |
@@ -669,7 +669,7 @@ And in its grandiosity (esp. not header-only):
 |`insert_index`                   | -   | -   | -   | -   | -   | -   | -    | -   |
 |`insert_or_assign`               | -   | ✓   | -   | ✓   | -   | ✓   | ✓    | ✓   |
 |`insert_or_assign_found`         | -   | -   | -   | ✓   | -   | ✓   | -    | -   |
-|`insert_range`                   | ✓   | x   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
+|`insert_range`                   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`inserter`                       | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
 |`intersection`                   | ✓   | ✓   | ✓   | ✓   | -   | -   | -    | -   |
 |`intersection_range`             | x   | -   | -   | -   | -   | -   | -    | -   |
@@ -687,11 +687,11 @@ And in its grandiosity (esp. not header-only):
 |                                 |set  |map  |uset |umap |fset |fmap |swiss |hmap |
 |---------------------------------|---- |---- |---- |---- |---- |---- |----- |---- |
 |`load_factor`                    | -   | -   | ✓   | ✓   | -   | -   | ✓    | ✓   |
-|`lower_bound`                    | ✓   | x   | -   | -   | ✓   | ✓   | -    | -   |
+|`lower_bound`                    | ✓   | ✓   | -   | -   | ✓   | ✓   | -    | -   |
 |`lower_bound_range`              | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`max_load_factor`                | -   | -   | ✓   | ✓   | -   | -   | ✓    | ✓   |
 |`max_size`                       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
-|`merge`                          | ✓   | x   | ✓   | x   | -   | -   | ✓    | ✓   |
+|`merge`                          | ✓   | ✓   | ✓   | ✓   | -   | -   | ✓    | ✓   |
 |`merge_range`                    | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
 |`merge_unsorted`                 | -   | -   | -   | -   | -   | -   | -    | -   |
 |`mismatch`                       | ✓   | -   | -   | -   | -   | -   | -    | -   |
@@ -710,7 +710,7 @@ And in its grandiosity (esp. not header-only):
 |---------------------------------|---- |---- |---- |---- |---- |---- |----- |---- |
 |`ranged_sort`                    | -   | -   | -   | -   | -   | -   | -    | -   |
 |`ref`                            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
-|`rehash`                         | -   | -   | ✓   | ✓   | -   | -   | x    | x   |
+|`rehash`                         | -   | -   | ✓   | ✓   | -   | -   | ✓    | ✓   |
 |`remove`                         | -   | -   | -   | -   | -   | -   | -    | -   |
 |`remove_if`                      | ✓   | -   | x   | -   | -   | -   | -    | -   |
 |`replace`                        | -   | -   | -   | -   | ✓   | ✓   | -    | -   |
@@ -735,7 +735,7 @@ And in its grandiosity (esp. not header-only):
 |`splice_it`                      | -   | -   | -   | -   | -   | -   | -    | -   |
 |`splice_range`                   | -   | -   | -   | -   | -   | -   | -    | -   |
 |`substr`                         | -   | -   | -   | -   | -   | -   | -    | -   |
-|`swap`                           | ✓   | ✓   | ✓   | x   | x   | x   | ✓    | ✓   |
+|`swap`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`symmetric_difference`           | ✓   | ✓   | ✓   | ✓   | -   | -   | -    | -   |
 |`symmetric_difference_range`     | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`top`                            | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -748,7 +748,7 @@ And in its grandiosity (esp. not header-only):
 |`union_range`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`unique`                         | -   | -   | -   | -   | -   | -   | -    | -   |
 |`unique_range`                   | -   | -   | -   | -   | -   | -   | -    | -   |
-|`upper_bound`                    | ✓   | x   | -   | -   | ✓   | ✓   | -    | -   |
+|`upper_bound`                    | ✓   | ✓   | -   | -   | ✓   | ✓   | -    | -   |
 |`upper_bound_range`              | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |---------------------------------|---- |---- |---- |---- |---- |---- |----- |---- |
 
@@ -767,7 +767,7 @@ Use the original long names, not three-letter abbrevations.
 Our version number `CTL_VERSION` is greater than 202000 (starting with `202102`),
 the old ctl is lower than 202000, starting with `1.0`.
 
-Added lots of missing methods. We have 259 methods in 1176 stable variants.
+Added lots of missing methods. We have 260 methods in 1213 stable variants.
 glouw has 63 methods in 196 stable variants.
 
 inclusion of numeric via `#define INCLUDE_NUMERIC`. For now algorithm is always loaded.
