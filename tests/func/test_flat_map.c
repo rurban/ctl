@@ -148,11 +148,50 @@ static void test_flat_multimap(void)
     fmmap_intint_free(&m);
 }
 
+static int odd_key(intint *p)
+{
+    return p->key & 1;
+}
+
+static void test_flat_map_more(void)
+{
+    fmap_intint m = fmap_intint_init(intint_cmp);
+    m.equal = intint_eq;
+    for (int k = 4; k >= 0; k--)
+    {
+        intint e = kv(k, k * 10);
+        fmap_intint_it it = fmap_intint_emplace(&m, &e);
+        assert(it.ref->key == k && it.ref->value == k * 10);
+    }
+    intint d = kv(2, 99);
+    fmap_intint_emplace(&m, &d); /* duplicate ignored */
+    assert(fmap_intint_size(&m) == 5 && fmap_intint_at(&m, kv(2, 0))->value == 20);
+    fmap_intint c = fmap_intint_copy(&m);
+    assert(fmap_intint_size(&c) == 5 && fmap_intint_equal(&m, &c));
+    c.vector[0].key = 7; /* deep copy: m untouched */
+    assert(m.vector[0].key == 0 && !fmap_intint_equal(&m, &c));
+    c.vector[0].key = 0;
+    assert(fmap_intint_equal(&m, &c));
+    assert(fmap_intint_erase_if(&c, odd_key) == 2);
+    assert(fmap_intint_size(&c) == 3 && !fmap_intint_equal(&m, &c));
+    assert(c.vector[0].key == 0 && c.vector[1].key == 2 && c.vector[2].key == 4);
+    fmap_intint_swap(&m, &c);
+    assert(fmap_intint_size(&m) == 3 && fmap_intint_size(&c) == 5);
+    assert(!fmap_intint_contains(&m, kv(1, 0)) && fmap_intint_contains(&c, kv(1, 0)));
+    fmap_intint_clear(&c);
+    assert(fmap_intint_empty(&c));
+    fmap_intint_insert(&c, kv(1, 1));
+    assert(fmap_intint_size(&c) == 1);
+    fmap_intint_free(&m);
+    fmap_intint_free(&c);
+}
+
 int main(void)
 {
     test_flat_map();
     test_flat_multimap();
     test_flat_map_methods();
+    test_flat_map_more();
     printf("%s: PASS\n", __FILE__);
     return 0;
 }

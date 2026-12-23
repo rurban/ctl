@@ -279,6 +279,38 @@ static void test_flat_set_methods(void)
     fset_own_free(&p);
 }
 
+static int is_odd(int *v)
+{
+    return *v & 1;
+}
+
+static void test_flat_set_more(void)
+{
+    fset_int a = fset_int_init(NULL);
+    int vals[] = {5, 1, 4, 2, 3, 1};
+    for (int i = 0; i < 6; i++)
+    {
+        int v = vals[i];
+        fset_int_it it = fset_int_emplace(&a, &v);
+        assert(*it.ref == vals[i]);
+    }
+    assert(fset_int_size(&a) == 5);
+    /* erase_if keeps sorted order */
+    assert(fset_int_erase_if(&a, is_odd) == 3);
+    assert(fset_int_size(&a) == 2 && a.vector[0] == 2 && a.vector[1] == 4);
+    fset_int b = fset_int_init(NULL);
+    fset_int_insert(&b, 9);
+    fset_int_swap(&a, &b);
+    assert(fset_int_size(&a) == 1 && a.vector[0] == 9);
+    assert(fset_int_size(&b) == 2 && fset_int_contains(&b, 4));
+    fset_int_clear(&b);
+    assert(fset_int_empty(&b) && fset_int_size(&b) == 0);
+    fset_int_insert(&b, 7);
+    assert(fset_int_size(&b) == 1 && fset_int_contains(&b, 7));
+    fset_int_free(&a);
+    fset_int_free(&b);
+}
+
 int main(void)
 {
     test_flat_set_int();
@@ -286,6 +318,7 @@ int main(void)
     test_flat_set_own();
     test_flat_multiset_own();
     test_flat_set_methods();
+    test_flat_set_more();
     printf("%s: PASS\n", __FILE__);
     return 0;
 }
