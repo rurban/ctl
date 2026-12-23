@@ -34,13 +34,16 @@ OLD_MAIN
     TEST(EMPLACE)                                   \
     TEST(EMPLACE_HINT)                              \
     TEST(EXTRACT)                                   \
-    TEST(AT)
-
-#define FOREACH_DEBUG(TEST)                         \
-    /* TEST(MERGE) */                               \
+    TEST(AT)                                        \
     TEST(CONTAINS)                                  \
     TEST(ERASE_IF)                                  \
+    TEST(INSERT_RANGE)                              \
+    TEST(LOWER_BOUND)                               \
+    TEST(UPPER_BOUND)                               \
     TEST(EQUAL_RANGE)                               \
+    TEST(MERGE)
+
+#define FOREACH_DEBUG(TEST)                         \
     TEST(FIND_RANGE)                                \
     TEST(FIND_IF)                                   \
     TEST(FIND_IF_NOT)                               \
@@ -247,21 +250,80 @@ int main(void)
             CHECK(a, b);
             break;
         }
-#ifdef DEBUG
         case TEST_CONTAINS: // C++20
         {
-            char *key = new_rand_str();
-            const int value = TEST_RAND(TEST_MAX_SIZE);
-            strint kd = strint_init(str_init(key), value);
-            int aa = map_strint_contains(&a, kd);
-#if __cpp_lib_erase_if >= 202002L
-            int bb = b.contains(key);
-#else
-                int bb = b.count(key
-        }) == 1;
-#endif
+            strint kd = pick_key(&a);
+            std::string key(kd.key.vector);
+            int aa = map_strint_contains(&a, kd); // consumes kd
+            int bb = b.count(key) == 1;
             assert(aa == bb);
             CHECK(a, b);
+            break;
+        }
+        case TEST_INSERT_RANGE: {
+            map_strint aa;
+            std::map<std::string, int> bb;
+            setup_sets(&aa, bb);
+            map_strint_it r = map_strint_begin(&aa);
+            map_strint_insert_range(&a, &r);
+            b.insert(bb.begin(), bb.end());
+            CHECK(a, b);
+            CHECK(aa, bb);
+            map_strint_free(&aa);
+            break;
+        }
+        case TEST_LOWER_BOUND:
+        case TEST_UPPER_BOUND: {
+            strint kd = pick_key(&a);
+            std::string key(kd.key.vector);
+            bool lower = which == TEST_LOWER_BOUND;
+            map_strint_it it = lower ? map_strint_lower_bound(&a, kd)
+                                     : map_strint_upper_bound(&a, kd); // consumes kd
+            auto iter = lower ? b.lower_bound(key) : b.upper_bound(key);
+            if (iter == b.end())
+                assert(map_strint_it_done(&it));
+            else
+            {
+                assert(!map_strint_it_done(&it));
+                assert(iter->first == it.ref->key.vector);
+                assert(iter->second == it.ref->value);
+            }
+            CHECK(a, b);
+            break;
+        }
+        case TEST_EQUAL_RANGE: {
+            strint kd = pick_key(&a);
+            std::string key(kd.key.vector);
+            map_strint_it lo, hi;
+            map_strint_equal_range(&a, kd, &lo, &hi); // consumes kd
+            auto pair = b.equal_range(key);
+            long dist = 0;
+            for (map_strint_it i = lo; i.node != hi.node; map_strint_it_next(&i))
+                dist++;
+            assert(dist == std::distance(pair.first, pair.second));
+            if (pair.first == b.end())
+                assert(map_strint_it_done(&lo));
+            else
+                assert(pair.first->first == lo.ref->key.vector);
+            if (pair.second == b.end())
+                assert(map_strint_it_done(&hi));
+            else
+                assert(pair.second->first == hi.ref->key.vector);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_MERGE: {
+            map_strint aa;
+            std::map<std::string, int> bb;
+            setup_sets(&aa, bb);
+            map_strint aaa = map_strint_merge(&a, &aa);
+            std::map<std::string, int> bbb;
+            std::merge(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()), b.value_comp());
+            CHECK(a, b);
+            CHECK(aa, bb);
+            CHECK(aaa, bbb);
+            map_strint_free(&aa);
+            map_strint_free(&aaa);
             break;
         }
         case TEST_ERASE_IF: {
@@ -273,7 +335,6 @@ int main(void)
 #endif
             break;
         }
-#endif
         case TEST_EMPLACE: {
             strint kd = pick_key(&a);
             std::string key(kd.key.vector);

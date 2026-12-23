@@ -30,6 +30,15 @@
 #undef CTL_ALGORITHM
 #define CTL_ALGORITHM
 
+#if defined CTL_SET
+// strict a < b with either a 2-way or a 3-way compare
+static inline int JOIN(A, _lt)(A *self, T *a, T *b)
+{
+    int diff = self->compare(a, b);
+    return diff < 0 || (diff > 0 && !self->compare(b, a));
+}
+#endif
+
 // Generic algorithms with ranges
 
 static inline I JOIN(A, find_if)(A *self, int _match(T *))
@@ -675,13 +684,23 @@ static inline A JOIN(A, merge_range)(I *r1, GI *r2)
     {
         if (done2(r2))
             return *JOIN(A, copy_range)(r1, &self);
+#ifdef CTL_SET
+        // strict less with a 2- or 3-way compare. On equal keys keep r1
+        // (std::merge semantics), as the set inserter would replace it.
+        if (JOIN(A, _lt)(&self, ref2(r2), r1->ref))
+#else
         if (self.compare(ref2(r2), r1->ref))
+#endif
         {
             JOIN(A, inserter)(&self, self.copy(ref2(r2)));
             next2(r2);
         }
         else
         {
+#ifdef CTL_SET
+            if (!JOIN(A, _lt)(&self, r1->ref, ref2(r2)))
+                next2(r2);
+#endif
             JOIN(A, inserter)(&self, self.copy(r1->ref));
             JOIN(I, next)(r1);
         }
@@ -1189,8 +1208,12 @@ static inline I JOIN(A, lower_bound)(A *self, T value)
         size_t step = count / 2;
         it = range;
         JOIN(I, advance)(&it, (long)step);
+#ifdef CTL_SET
+        if (JOIN(A, _lt)(self, it.ref, &value))
+#else
         // requires 2way compare
         if (self->compare(it.ref, &value))
+#endif
         {
             JOIN(I, next)(&it);
             range = it;
@@ -1215,8 +1238,12 @@ static inline I JOIN(A, upper_bound)(A *self, T value)
         size_t step = count / 2;
         it = range;
         JOIN(I, advance)(&it, (long)step);
+#ifdef CTL_SET
+        if (!JOIN(A, _lt)(self, &value, it.ref))
+#else
         // requires 2way compare
         if (!self->compare(&value, it.ref))
+#endif
         {
             JOIN(I, next)(&it);
             range = it;
