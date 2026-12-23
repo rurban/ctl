@@ -350,7 +350,8 @@ static inline void JOIN(A, emplace)(I *pos, T *value)
     if (!JOIN(I, done)(pos))
     {
         size_t index = pos->ref - self->vector;
-        JOIN(A, emplace_back)(self, JOIN(A, back)(self));
+        T last = *JOIN(A, back)(self); // back() may move on realloc
+        JOIN(A, emplace_back)(self, &last);
         for (size_t i = self->size - 2; i > index; i--)
             self->vector[i] = self->vector[i - 1];
         self->vector[index] = *value;

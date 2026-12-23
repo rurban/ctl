@@ -107,10 +107,12 @@ OLD_MAIN
     TEST(IS_SORTED)                                                                                                    \
     TEST(IS_SORTED_UNTIL)                                                                                              \
     TEST(REVERSE)                                                                                                      \
-    TEST(REVERSE_RANGE)
+    TEST(REVERSE_RANGE)                                                                                                \
+    TEST(EMPLACE)                                                                                                      \
+    TEST(CAPACITY)                                                                                                     \
+    TEST(DATA)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(EMPLACE) /* 85 */                                                                                             \
     TEST(INSERT_GENERIC)                                                                                               \
     TEST(GENERATE_N_RANGE)                                                                                             \
     TEST(TRANSFORM_IT_RANGE)
@@ -1033,7 +1035,28 @@ int main(void)
                 CHECK(a, b);
                 break;
             }
-#ifdef DEBUG
+            case TEST_CAPACITY: {
+                const size_t cap = vec_digi_capacity(&a);
+                assert(cap >= a.size);
+                assert(cap == a.capacity);
+                vec_digi_reserve(&a, cap + 10);
+                assert(vec_digi_capacity(&a) >= cap + 10);
+                b.reserve(cap + 10);
+                assert(b.capacity() >= cap + 10);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_DATA: {
+                digi *d = vec_digi_data(&a);
+                assert(d == a.vector);
+                if (a.size)
+                {
+                    assert(*d->value == *b.data()->value);
+                    assert(*d[a.size - 1].value == *b.data()[b.size() - 1].value);
+                }
+                CHECK(a, b);
+                break;
+            }
             case TEST_EMPLACE: // 37
             {
                 it = vec_digi_begin(&a);
@@ -1048,7 +1071,6 @@ int main(void)
                 CHECK(a, b);
                 break;
             }
-#endif // DEBUG
             case TEST_INCLUDES: {
                 gen_vectors(&aa, bb, index);
                 vec_digi_sort(&a);
