@@ -322,9 +322,19 @@ int main(void)
 #if __cpp_lib_erase_if >= 202002L
             // C++20
             size_t b_erases = std::erase_if(b, STRINT_isupper);
+#else
+            size_t b_erases = 0;
+            for (auto it = b.begin(); it != b.end();)
+                if (STRINT_isupper(*it))
+                {
+                    it = b.erase(it);
+                    b_erases++;
+                }
+                else
+                    ++it;
+#endif
             assert(a_erases == b_erases);
             CHECK(a, b);
-#endif
             break;
         }
         case TEST_EQUAL: {
