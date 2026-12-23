@@ -86,7 +86,8 @@ OLD_MAIN
     TEST(SYMMETRIC_DIFFERENCE_RANGE)                                                                                   \
     TEST(INTERSECTION_RANGE)                                                                                           \
     TEST(ASSIGN_RANGE)                                                                                                 \
-    TEST(ASSIGN_GENERIC)
+    TEST(ASSIGN_GENERIC)                                                                                               \
+    TEST(DATA)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
     TEST(GENERATE_N_RANGE) /* 58 */                                                                                    \
@@ -390,6 +391,13 @@ int main(void)
         case TEST_FILL_N: {
             std::fill_n(b.begin(), n, DIGI{value});
             arr100_digi_fill_n(&a, n, digi_init(value));
+            break;
+        }
+        case TEST_DATA: {
+            digi *d = arr100_digi_data(&a);
+            assert(d == &a.vector[0]);
+            for (int i = 0; i < N; i++)
+                assert(*d[i].value == *b.data()[i].value);
             break;
         }
         case TEST_SORT: {
