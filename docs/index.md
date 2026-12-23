@@ -583,10 +583,10 @@ And in its grandiosity (esp. not header-only):
 |`adjacent_find_range`            | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`advance`                        | ✓   | ✓   | -   | -   | -   | -   | -    | -   |
 |`advance_end`                    | -   | -   | -   | -   | -   | -   | -    | -   |
-|`all_of`                         | ✓   | x   | ✓   | -   | -   | -   | -    | -   |
-|`all_of_range`                   | ✓   | x   | -   | -   | -   | -   | -    | -   |
-|`any_of`                         | ✓   | x   | ✓   | -   | -   | -   | -    | -   |
-|`any_of_range`                   | ✓   | x   | -   | -   | -   | -   | -    | -   |
+|`all_of`                         | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
+|`all_of_range`                   | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`any_of`                         | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
+|`any_of_range`                   | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`append`                         | -   | -   | -   | -   | -   | -   | -    | -   |
 |`assign`                         | -   | -   | -   | -   | -   | -   | ✓    | ✓   |
 |`assign_generic`                 | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -606,9 +606,9 @@ And in its grandiosity (esp. not header-only):
 |`copy_if_range`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`copy_range`                     | -   | -   | -   | -   | -   | -   | -    | -   |
 |`count`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
-|`count_if`                       | ✓   | x   | ✓   | -   | -   | -   | -    | -   |
-|`count_if_range`                 | ✓   | x   | -   | -   | -   | -   | -    | -   |
-|`count_range`                    | ✓   | x   | -   | -   | -   | -   | -    | -   |
+|`count_if`                       | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
+|`count_if_range`                 | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`count_range`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`data`                           | -   | -   | -   | -   | -   | -   | -    | -   |
 |`difference`                     | ✓   | ✓   | ✓   | ✓   | -   | -   | -    | -   |
 |`difference_range`               | ✓   | -   | -   | -   | -   | -   | -    | -   |
@@ -622,7 +622,7 @@ And in its grandiosity (esp. not header-only):
 |`empty`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`end`                            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`equal`                          | ✓   | ✓   | ✓   | ✓   | ✓   | x   | ✓    | ✓   |
-|`equal_range`                    | x   | x   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
+|`equal_range`                    | x   |     | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`equal_value`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`erase`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`erase_after`                    | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -641,14 +641,14 @@ And in its grandiosity (esp. not header-only):
 |`find_first_not_of`              | -   | -   | -   | -   | -   | -   | -    | -   |
 |`find_first_of`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`find_first_of_range`            | ✓   | -   | -   | -   | -   | -   | -    | -   |
-|`find_if`                        | ✓   | x   | ✓   | -   | -   | -   | -    | -   |
-|`find_if_not`                    | ✓   | x   | ✓   | -   | -   | -   | -    | -   |
-|`find_if_not_range`              | ✓   | x   | -   | -   | -   | -   | -    | -   |
-|`find_if_range`                  | ✓   | x   | -   | -   | -   | -   | -    | -   |
+|`find_if`                        | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
+|`find_if_not`                    | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
+|`find_if_not_range`              | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`find_if_range`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`find_last_not_of`               | -   | -   | -   | -   | -   | -   | -    | -   |
 |`find_last_of`                   | -   | -   | -   | -   | -   | -   | -    | -   |
 |`find_node`                      | -   | ✓   | -   | -   | -   | -   | -    | -   |
-|`find_range`                     | ✓   | x   | -   | -   | -   | -   | -    | -   |
+|`find_range`                     | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`foreach`                        | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`foreach_n`                      | ✓   | ✓   | -   | -   | -   | -   | -    | -   |
 |`foreach_n_range`                | ✓   | ✓   | -   | -   | -   | -   | -    | -   |
@@ -699,8 +699,8 @@ And in its grandiosity (esp. not header-only):
 |`merge_unsorted`                 | -   | -   | -   | -   | -   | -   | -    | -   |
 |`mismatch`                       | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`next`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
-|`none_of`                        | ✓   | x   | ✓   | -   | -   | -   | -    | -   |
-|`none_of_range`                  | ✓   | x   | -   | -   | -   | -   | -    | -   |
+|`none_of`                        | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
+|`none_of_range`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`pop`                            | -   | -   | -   | -   | -   | -   | -    | -   |
 |`pop_back`                       | -   | -   | -   | -   | -   | -   | -    | -   |
 |`pop_front`                      | -   | -   | -   | -   | -   | -   | -    | -   |

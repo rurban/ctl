@@ -82,7 +82,8 @@ TESTS = \
 	tests\func\test_hashmap.exe \
 	tests\func\test_hashmap_power2.exe \
 	tests\func\test_hashmap_cached.exe \
-	tests\func\test_btree_set.exe
+	tests\func\test_btree_set.exe \
+	tests\func\test_btree_set_algorithm.exe
 !ifdef DEBUG
 TESTS +=.exe \
 	tests\func\test_map.exe \
@@ -130,6 +131,7 @@ all: $(TESTS)
 	tests\func\test_hashmap_power2.exe
 	tests\func\test_hashmap_cached.exe
 	tests\func\test_btree_set.exe
+	tests\func\test_btree_set_algorithm.exe
 	@echo $(CC) $(CFLAGS)
 	@echo $(CXX) $(CXXFLAGS)
 
@@ -304,6 +306,8 @@ tests\func\test_hashmap_power2.exe: ctl/hashmap.h ctl/bits/prime.h ctl/bits/stan
 tests\func\test_hashmap_cached.exe: ctl/hashmap.h ctl/bits/prime.h ctl/bits/stanford_hash.h ctl/bits/wyhash.h ctl/ctl.h tests\func\test_hashmap.c
 	$(CC) $(CFLAGS) -DCTL_USET_CACHED_HASH tests\func\test_hashmap.c /Fe:"$@"
 tests\func\test_btree_set.exe: ctl/btree_set.h $(COMMON_H) tests\func\test_btree_set.c
+	$(CC) $(CFLAGS) /Fe:"$@" $(@:.exe=.c)
+tests\func\test_btree_set_algorithm.exe: ctl/btree_set.h ctl/algorithm.h $(COMMON_H) tests\func\test_btree_set_algorithm.c
 	$(CC) $(CFLAGS) /Fe:"$@" $(@:.exe=.c)
 
 asan:

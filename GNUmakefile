@@ -137,6 +137,7 @@ TESTS = \
 	tests/func/test_set \
 	tests/func/test_set_join_split \
 	tests/func/test_btree_set \
+	tests/func/test_btree_set_algorithm \
 	tests/func/test_unordered_set \
 	tests/func/test_unordered_set_static_hash \
 	tests/func/test_swisstable \

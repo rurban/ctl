@@ -72,7 +72,7 @@ only. `copy` duplicates values through `T_copy` for non-POD types.
     I emplace_hint(I* pos, T* value)
     void insert_range(A* self, I* range)
     T extract(A* self, T key, bool* found)
-    void merge(A* self, A* other)
+    A merge(A* a, A* b)
 
 `insert` returns the stored value, including an existing equivalent value.
 `erase` returns whether it removed a value. Its key is borrowed, not freed.
@@ -81,7 +81,12 @@ only. `copy` duplicates values through `T_copy` for non-POD types.
 value; `emplace_hint` ignores its hint. `insert_range` inserts copies.
 `extract` removes key and returns the stored value without freeing it; `found`
 (may be `NULL`) reports whether it existed, a zeroed `T` is returned otherwise.
-`merge` moves the values of other not present in self; duplicates stay in other.
+`merge` returns a new set with copies of the values of a and b, as `merge` in
+`<ctl/algorithm.h>`; a and b are unchanged.
+
+`lower_bound`, `upper_bound`, `equal_range` and `merge` have the signatures of
+their `<ctl/algorithm.h>` namesakes, so btset can be included with
+`INCLUDE_ALGORITHM`. Unlike algorithm.h, the btset lookups borrow the key.
 
 ## ITERATORS
 

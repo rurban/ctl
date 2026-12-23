@@ -91,6 +91,74 @@ static inline I JOIN(A, end)(A *self)
     return JOIN(I, iter)(self, self->size);
 }
 
+// Index-based iterator helpers (as deque.h), used by the generic
+// foreach_* macros and algorithm.h.
+#include <ctl/bits/iterators.h>
+
+static inline size_t JOIN(I, index)(I *iter)
+{
+    return iter->index;
+}
+
+static inline void JOIN(I, set_done)(I *iter)
+{
+    iter->index = iter->end;
+    iter->ref = NULL;
+}
+
+static inline void JOIN(I, prev)(I *iter)
+{
+    if (iter->index)
+    {
+        iter->index--;
+        iter->ref = JOIN(A, at)(iter->container, iter->index);
+    }
+}
+
+static inline void JOIN(I, range)(I *first, I *last)
+{
+    last->end = first->end = last->index;
+}
+
+static inline void JOIN(I, set_pos)(I *iter, I *other)
+{
+    iter->index = other->index;
+    iter->ref = other->ref;
+}
+
+static inline void JOIN(I, set_end)(I *iter, I *last)
+{
+    iter->end = last->index;
+}
+
+static inline I *JOIN(I, advance)(I *iter, long i)
+{
+    if ((long)iter->index + i < 0 || iter->index + i >= iter->end)
+        JOIN(I, set_done)(iter);
+    else
+    {
+        iter->index += i;
+        iter->ref = JOIN(A, at)(iter->container, iter->index);
+    }
+    return iter;
+}
+
+static inline void JOIN(I, advance_end)(I *iter, long i)
+{
+    if ((long)iter->end + i >= (long)iter->index && iter->end + i <= iter->container->size)
+        iter->end += i;
+}
+
+static inline long JOIN(I, distance)(I *iter, I *other)
+{
+    return (long)other->index - (long)iter->index;
+}
+
+static inline size_t JOIN(I, distance_range)(I *range)
+{
+    return range->end - range->index;
+}
+
 static inline bool JOIN(A, less)(A *self, T *left, T *right)
 {
     const int forward = self->compare(left, right);
@@ -406,13 +474,17 @@ static inline T JOIN(A, extract)(A *self, T key, bool *found)
     return result;
 }
 
-// Moves all values of other not equivalent to a value in self into self.
-// Duplicates stay in other.
-static inline void JOIN(A, merge)(A *self, A *other)
+// Returns a new set with copies of the values of a and b (as algorithm.h's
+// merge). Values of b equivalent to a value in a are not added.
+static inline A JOIN(A, copy)(A *self);
+static inline A JOIN(A, merge)(A *a, A *b)
 {
-    if (self == other || !other->size)
-        return;
-    JOIN(A, _rebuild)(other, NULL, NULL, self, NULL);
+    A self = JOIN(A, copy)(a);
+    if (a == b)
+        return self;
+    for (size_t i = 0; i < b->size; i++)
+        JOIN(A, insert)(&self, self.copy(JOIN(A, at)(b, i)));
+    return self;
 }
 
 static inline size_t JOIN(B, size)(B *node)
@@ -517,6 +589,11 @@ static inline void JOIN(A, swap)(A *left, A *right)
     *left = *right;
     *right = temporary;
 }
+
+#ifdef INCLUDE_ALGORITHM
+// after all btset methods
+#include <ctl/algorithm.h>
+#endif
 
 #undef BTSET_MIN_KEYS
 #undef BTSET_MAX_KEYS

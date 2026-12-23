@@ -10,6 +10,7 @@
 #if !defined CTL_LIST && \
     !defined CTL_SLIST && \
     !defined CTL_SET && \
+    !defined CTL_BTSET && \
     !defined CTL_USET && \
     !defined CTL_VEC && \
     !defined CTL_ARR && \
@@ -152,7 +153,7 @@ static inline void JOIN(A, inserter)(A *self, T value)
 {
 #if defined CTL_LIST || defined CTL_VEC || defined CTL_ARR || defined CTL_DEQ
     JOIN(A, push_back)(self, value);
-#elif defined CTL_SET || defined CTL_MAP
+#elif defined CTL_SET || defined CTL_MAP || defined CTL_BTSET
     // USET natively
     JOIN(A, insert)(self, value);
 #elif defined CTL_SLIST
@@ -689,7 +690,7 @@ static inline A JOIN(A, merge_range)(I *r1, GI *r2)
     return self;
 }
 
-#if !defined(CTL_LIST)
+#if !defined(CTL_LIST) && !defined(CTL_BTSET)
 static inline A JOIN(A, merge)(A *a, A *b)
 {
     JOIN(A, it) r1 = JOIN(A, begin)(a);
@@ -757,8 +758,8 @@ static inline size_t JOIN(A, count_range)(I *range, T value)
         self->free(&value);
     return count;
 }
-#if !defined(CTL_SET) && !defined(CTL_STR)
-// str has its own variant via faster find. set/uset do not need it.
+#if !defined(CTL_SET) && !defined(CTL_STR) && !defined(CTL_BTSET)
+// str has its own variant via faster find. set/uset/btset do not need it.
 static inline size_t JOIN(A, count)(A *self, T value)
 {
     size_t count = 0;
@@ -1094,7 +1095,7 @@ static inline bool JOIN(A, equal_value)(I *range, T value)
 }
 #endif // USET
 
-#if !defined CTL_USET && !defined CTL_SET
+#if !defined CTL_USET && !defined CTL_SET && !defined CTL_BTSET
 
 // Note: set.equal_range does interval search for key, returning the
 // lower_bound/upper_bound pair.
@@ -1176,6 +1177,7 @@ static inline I *JOIN(A, upper_bound_range)(I *range, T value)
     return range;
 }
 
+#ifndef CTL_BTSET // btset has its own O(log n) lower_bound/upper_bound
 static inline I JOIN(A, lower_bound)(A *self, T value)
 {
     CTL_ASSERT_COMPARE
@@ -1227,6 +1229,7 @@ static inline I JOIN(A, upper_bound)(A *self, T value)
         self->free(&value);
     return range;
 }
+#endif // BTSET
 
 static inline bool JOIN(A, binary_search_range)(I *range, T value)
 {
@@ -1298,7 +1301,7 @@ static inline bool JOIN(A, binary_search)(A *self, T value)
 
 #endif // USET
 
-#ifdef CTL_SET
+#if defined CTL_SET && !defined CTL_BTSET
 
 // set.equal_range does interval search for key, returning the
 // lower_bound/upper_bound pair.
@@ -1310,8 +1313,8 @@ static inline void JOIN(A, equal_range)(A *self, T key, I *lower_bound, I *upper
 
 #endif // SET
 
-// uset, set don't need it.
-#if !defined CTL_USET && !defined CTL_SET
+// uset, set, btset don't need it.
+#if !defined CTL_USET && !defined CTL_SET && !defined CTL_BTSET
 
 // list has its own
 #if defined CTL_VEC || defined CTL_DEQ

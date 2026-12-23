@@ -96,15 +96,23 @@ static void test_std_members(void)
     btset_int_insert(&c, 1);
     assert(!btset_int_equal(&b, &c));
 
-    // merge: duplicates stay in other
+    // merge: a new set, inputs unchanged
     btset_int d = btset_int_init(compare3);
     for (int i = 5; i < 12; i++)
         btset_int_insert(&d, i);
-    btset_int_merge(&b, &d);
+    const int before[] = {0, 2, 4, 6, 8};
+    expect_order(&b, before, 5);
+    btset_int m = btset_int_merge(&b, &d);
     const int merged[] = {0, 2, 4, 5, 6, 7, 8, 9, 10, 11};
-    expect_order(&b, merged, 10);
-    const int left[] = {6, 8};
-    expect_order(&d, left, 2);
+    expect_order(&m, merged, 10);
+    expect_order(&b, before, 5);
+    const int left[] = {5, 6, 7, 8, 9, 10, 11};
+    expect_order(&d, left, 7);
+    btset_int self_merged = btset_int_merge(&d, &d);
+    expect_order(&self_merged, left, 7);
+    btset_int_free(&self_merged);
+    btset_int_free(&b);
+    b = m;
 
     // insert_range
     btset_int e = btset_int_init(compare3);

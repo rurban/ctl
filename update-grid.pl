@@ -84,9 +84,7 @@ sub status {
   # no FOREACH_* enumeration (plain .c regression test): the %impl table
   # below carries this container's status instead.
   return unless $has_foreach;
-  # NB: $m is keyed by method, so this matches nothing; kept without
-  # autovivifying a bogus `$c` grid row.
-  my @keys = exists $m->{$c} ? keys %{$m->{$c}} : ();
+  my @keys = grep { exists $m->{$_}->{$c} } keys %$m;
   foreach (@keys) {
     # check if the test case is defined or not
     next if $m->{$_}->{$c} eq '✓';

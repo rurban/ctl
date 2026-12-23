@@ -120,7 +120,7 @@ static inline int JOIN(A, _equal)(A *self, T *a, T *b)
 #define _IS_PARENT_CHILD_FOLLOWS
 #endif
 
-#if !defined _IS_PARENT_CHILD_FOLLOWS && defined INCLUDE_ALGORITHM
+#if !defined _IS_PARENT_CHILD_FOLLOWS && defined INCLUDE_ALGORITHM && !defined CTL_BTSET // btset includes it last
 #include <ctl/algorithm.h>
 //#else
 //# pragma message "_IS_PARENT_CHILD_FOLLOWS defined"
