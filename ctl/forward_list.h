@@ -411,35 +411,33 @@ static inline size_t JOIN(A, length)(A *self)
     return size;
 }
 
-/* NOOP?
-static inline void
-JOIN(A, resize)(A* self, size_t size, T value)
+static inline void JOIN(A, resize)(A *self, size_t size, T value)
 {
-    if (size < JOIN(A, max_size)())
+    B *prev = NULL;
+    B *node = self->head;
+    size_t i = 0;
+    for (; i < size && node; i++)
     {
-        size_t sz = 0;
-        B *prev = NULL;
-        for (B *node = self->head; node && sz < size; prev = node, node = node->next, sz++)
-            ;
-        if (size == sz || !prev)
-            ;
-        else if (size < sz)
-            for (B *node = prev; node;)
-            {
-                B *next = node->next;
-                if (self->free)
-                    self->free(&node->value);
-                free(node);
-                node = next->next;
-            }
+        prev = node;
+        node = node->next;
+    }
+    if (!prev)
+        JOIN(A, clear)(self);
+    else
+        while (prev->next)
+            JOIN(A, erase_after)(self, prev);
+    for (; i < size; i++)
+    {
+        B *n = JOIN(B, init)(self->copy(&value));
+        if (prev)
+            prev->next = n;
         else
-            for (size_t i = 0; size != i; i++)
-                JOIN(A, insert_after)(self, prev, self->copy(&value));
+            self->head = n;
+        prev = n;
     }
     if (self->free)
         self->free(&value);
 }
-*/
 
 static inline void JOIN(A, swap)(A *self, A *other)
 {
@@ -513,17 +511,32 @@ static inline A JOIN(A, copy)(A *self)
 
 static inline void JOIN(A, assign)(A *self, size_t size, T value)
 {
+    B *prev = NULL;
     B *node = self->head;
     size_t i = 0;
-    for (; i < size; i++)
+    for (; i < size && node; i++)
     {
-        if (!node->next) // too short
-            node->next = JOIN(B, init)(value);
+        if (self->free)
+            self->free(&node->value);
+        node->value = self->copy(&value);
+        prev = node;
         node = node->next;
     }
+    for (; i < size; i++)
+    {
+        B *n = JOIN(B, init)(self->copy(&value));
+        if (prev)
+            prev->next = n;
+        else
+            self->head = n;
+        prev = n;
+    }
     // too large: shrink
-    while (node)
-        node = JOIN(A, erase_after)(self, node);
+    if (!prev)
+        JOIN(A, clear)(self);
+    else
+        while (prev->next)
+            JOIN(A, erase_after)(self, prev);
     if (self->free)
         self->free(&value);
 }
@@ -620,23 +633,28 @@ static inline size_t JOIN(A, remove_if)(A *self, int _match(T *))
 
 static inline size_t JOIN(A, erase_if)(A *self, int _match(T *))
 {
-    size_t erases = 0;
-    foreach (A, self, it)
-        if (_match(it.ref))
-        {
-            JOIN(A, erase_after)(self, it.node);
-            erases += 1;
-        }
-    return erases;
+    return JOIN(A, remove_if)(self, _match);
 }
 
+// moves all of other after position (NULL: before head)
 static inline void JOIN(A, splice_after)(A *self, B *position, A *other)
 {
-    if (JOIN(A, empty)(self) && position == NULL)
-        JOIN(A, swap)(self, other);
+    if (!other->head)
+        return;
+    B *tail = other->head;
+    while (tail->next)
+        tail = tail->next;
+    if (position)
+    {
+        tail->next = position->next;
+        position->next = other->head;
+    }
     else
-        foreach (A, other, it)
-            JOIN(A, transfer_before)(self, other, position, it.node);
+    {
+        tail->next = self->head;
+        self->head = other->head;
+    }
+    other->head = NULL;
 }
 
 static inline void JOIN(A, connect_after)(A *self, B *position, B *node)

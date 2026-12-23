@@ -21,7 +21,11 @@ OLD_MAIN
 #define FOREACH_METH(TEST)                                                                                             \
     TEST(PUSH_FRONT)                                                                                                   \
     TEST(EMPLACE_FRONT)                                                                                                \
+    TEST(ASSIGN)                                                                                                       \
     TEST(ASSIGN_RANGE)                                                                                                 \
+    TEST(RESIZE)                                                                                                       \
+    TEST(ERASE_IF)                                                                                                     \
+    TEST(SPLICE_AFTER)                                                                                                 \
     TEST(POP_FRONT)                                                                                                    \
     TEST(ERASE_AFTER)                                                                                                  \
     TEST(ERASE_RANGE)                                                                                                  \
@@ -86,8 +90,6 @@ OLD_MAIN
     TEST(SHUFFLE) /* not in the STL*/
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(ASSIGN)                                                                                                       \
-    TEST(SPLICE_AFTER)                                                                                                 \
     TEST(SORT_RANGE)                                                                                                   \
     TEST(INSERT_RANGE)                                                                                                 \
     TEST(SEARCH)                                                                                                       \
@@ -389,12 +391,13 @@ main(void)
             break;
         case TEST_INSERT_AFTER: {
             size_t current = 0;
+            size_t where = TEST_RAND(3);
             iter = b.begin();
             foreach (slist_digi, &a, it1)
             {
-                if (current == index)
+                if (current == where)
                 {
-                    LOG("insert_after %zu: %d\n", index, value);
+                    LOG("insert_after %zu: %d\n", where, value);
                     print_slist(&a);
                     slist_digi_insert_after(&it1, digi_init(value));
                     b.insert_after(iter, DIGI{value});
@@ -414,18 +417,27 @@ main(void)
             CHECK(a, b);
             break;
         }
-#ifdef DEBUG
         case TEST_ASSIGN:
-            if (index > 2)
-            {
-                slist_digi_assign(&a, index, digi_init(value));
-                b.assign(index, DIGI{value});
-            }
+            slist_digi_assign(&a, index, digi_init(value));
+            b.assign(index, DIGI{value});
             CHECK(a, b);
             break;
-        //case TEST_ASSIGN_GENERIC: { // ie from vector
-        // }
-#endif // DEBUG
+        case TEST_RESIZE:
+            slist_digi_resize(&a, index, digi_init(value));
+            b.resize(index, DIGI{value});
+            CHECK(a, b);
+            break;
+        case TEST_ERASE_IF:
+            num_a = slist_digi_erase_if(&a, digi_is_odd);
+#if __cpp_lib_erase_if >= 202002L
+            num_b = std::erase_if(b, DIGI_is_odd);
+            assert(num_a == num_b);
+#else
+            (void)num_a;
+            b.remove_if(DIGI_is_odd);
+#endif
+            CHECK(a, b);
+            break;
         case TEST_SWAP:
             aa = slist_digi_copy(&a);
             aaa = slist_digi_init();
@@ -506,26 +518,23 @@ main(void)
             slist_digi_free(&aa);
             CHECK(a, b);
             break;
-#ifdef DEBUG
         case TEST_SPLICE_AFTER: {
-            size_t current = 0;
-            iter = b.begin();
-            it = slist_digi_begin(&a);
-            while (!slist_digi_it_done(&it))
+            // where 0: before_begin, else after the where-th element
+            size_t where = TEST_RAND(3);
+            slist_digi_node *node = NULL;
+            iter = b.before_begin();
+            for (size_t i = 0; i < where && (node ? node->next : a.head); i++)
             {
-                if (current == index)
-                    break;
+                node = node ? node->next : a.head;
                 iter++;
-                current += 1;
-                slist_digi_it_next(&it);
             }
             setup_lists(&aa, bb, size, NULL);
-            slist_digi_splice_after(&a, it.node, &aa);
+            slist_digi_splice_after(&a, node, &aa);
             b.splice_after(iter, bb);
+            CHECK(aa, bb);
             CHECK(a, b);
             break;
         }
-#endif
         case TEST_MERGE:
             aa = slist_digi_init_from(&a);
             setup_lists(&aa, bb, size, NULL);
