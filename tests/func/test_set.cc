@@ -92,11 +92,11 @@ OLD_MAIN
     TEST(DIFFERENCE_RANGE)                                                                                             \
     TEST(EMPLACE)                                                                                                      \
     TEST(EMPLACE_HINT)                                                                                                 \
+    TEST(EQUAL_RANGE)                                                                                                  \
     TEST(EXTRACT)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
     TEST(INTERSECTION_RANGE)                                                                                           \
-    TEST(EQUAL_RANGE)                                                                                                  \
     TEST(GENERATE_RANGE)
 
 #define GENERATE_ENUM(x) TEST_##x,
@@ -625,17 +625,15 @@ int main(void)
             assert(same_a == same_b);
             break;
         }
-#ifdef DEBUG
         case TEST_EQUAL_RANGE: {
             int key = median(&a);
             set_digi_it lower, upper;
             set_digi_equal_range(&a, digi_init(key), &lower, &upper);
             auto pair = b.equal_range(DIGI{key});
-            (void)pair;
-            // TODO test
+            CHECK_ITER(lower, b, pair.first);
+            CHECK_ITER(upper, b, pair.second);
             break;
         }
-#endif // DEBUG
         case TEST_UNION: {
             setup_sets(&aa, bb);
             aaa = set_digi_union(&a, &aa);
