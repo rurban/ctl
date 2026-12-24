@@ -20,8 +20,11 @@ char nondet_char(void);
 #define ASSUME(cond) __ESBMC_assume(cond)
 #endif
 #ifndef __CPROVER__
-/* ESBMC 8.9 with --force-realloc-success reports realloc(NULL, n) memory
-   that is later freed as "forgotten memory". Use malloc for that case. */
+/* ESBMC 8.9 reports memory from realloc(p, n) with a NULL-valued pointer
+   variable p that is later freed as "forgotten memory". Use malloc for that
+   case. Upstream: https://github.com/esbmc/esbmc/issues/13181, fixed by
+   https://github.com/esbmc/esbmc/pull/13194. Remove this workaround once an
+   esbmc release includes that PR. */
 #include <stdlib.h>
 static inline void *verify_realloc(void *ptr, size_t size)
 {
