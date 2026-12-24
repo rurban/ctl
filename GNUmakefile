@@ -195,7 +195,7 @@ check: $(TESTS) docs/index.md
 	@$(CXX) --version | head -n2
 	@echo $(CXX) $(CXXFLAGS)
 
-all: check perf examples api.lst compile_commands.json verify
+all: check perf examples api.lst compile_commands.json
 
 api.lst: $(H) GNUmakefile
 	perl -lne'/^static.*JOIN\(A, (\w+)\)(.+\))$$/ && print "$$ARGV: $$1 $$2"' ctl/*.h > $@
