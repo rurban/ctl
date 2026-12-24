@@ -6,8 +6,8 @@
 PREFIX ?= /usr/local
 CC ?= gcc
 CXX ?= g++
-VERSION!=(grep 'define CTL_VERSION' ctl/ctl.h | cut -f3 -d' ')
-VERSION ?= 202610
+VERSION!=(grep 'define CTL_VERSION_STRING' ctl/ctl.h | cut -f2 -d'"')
+VERSION ?= 4.0
 
 # probe for -std=c++26, 23, 20, 17 or 11
 TRY_CXX20!=(${CXX} -std=c++26 -I. tests/func/test_deque.cc -o /dev/null && echo -std=c++20) || true
@@ -399,24 +399,15 @@ test-icc:
 test-pgc++:
 	for std in 20 2a 17 14 11 03 98; do $(MAKE) CXX="pgc++ -std=c++$$std"; done
 
-# we skip some git files per default: .github/ docs/subdirs
+# the committed HEAD (see export-ignore in .gitattributes) plus the man pages
 dist: man
 	-rm docs/man/index.h.3
 	-rm docs/man/memory.h.3
 	-rm docs/man/numeric.h.3
 	rm -rf ctl-${VERSION}
-	mkdir ctl-${VERSION}
-	mkdir -p ctl-${VERSION}/ctl/bits
-	mkdir -p ctl-${VERSION}/docs/images
+	git archive --prefix=ctl-${VERSION}/ HEAD | tar xf -
 	mkdir -p ctl-${VERSION}/docs/man
 	cp docs/man/*.3 ctl-${VERSION}/docs/man/
-	mkdir -p ctl-${VERSION}/examples
-	mkdir -p ctl-${VERSION}/tests/{func,perf,verify}
-	mkdir -p ctl-${VERSION}/tests/perf/{arr,deq,lst,pqu,set,str,uset,vec}
-	for f in `git ls-tree -r --full-tree master|cut -c54-`; do \
-          cp -p "$$f" "ctl-${VERSION}/$$f"; done
-	-rm ctl-${VERSION}/.git*
-	-rm ctl-${VERSION}/.cirrus.yml
 	tar cfz ctl-${VERSION}.tar.gz ctl-${VERSION}
 	tar cfJ ctl-${VERSION}.tar.xz ctl-${VERSION}
 	rm -rf ctl-${VERSION}

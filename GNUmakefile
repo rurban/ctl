@@ -1,8 +1,8 @@
 PREFIX = /usr/local
 CC ?= gcc
 CXX ?= g++
-VERSION := $(shell grep 'define CTL_VERSION' ctl/ctl.h | cut -f3 -d' ')
-VERSION ?= 202610
+VERSION := $(shell grep 'define CTL_VERSION_STRING' ctl/ctl.h | cut -f2 -d'"')
+VERSION ?= 4.0
 
 .SUFFIXES: .cc .c .i .ii .o .md .3
 .PHONY: all check man install clean doc images perf examples verify verify-coverage cppcheck asan \
@@ -498,23 +498,15 @@ define expand
 	@$(CC) $(CFLAGS) $(1).h -E $(2) | clang-format -style=webkit
 endef
 
-# we skip some git files per default: .github/ docs/subdirs
+# the committed HEAD (see export-ignore in .gitattributes) plus the man pages
 dist: man
 	-rm docs/man/index.h.3
 	-rm docs/man/memory.h.3
+	-rm docs/man/numeric.h.3
 	rm -rf ctl-${VERSION}
-	mkdir ctl-${VERSION}
-	mkdir -p ctl-${VERSION}/ctl/bits
-	mkdir -p ctl-${VERSION}/docs/images
+	git archive --prefix=ctl-${VERSION}/ HEAD | tar xf -
 	mkdir -p ctl-${VERSION}/docs/man
 	cp docs/man/*.3 ctl-${VERSION}/docs/man/
-	mkdir -p ctl-${VERSION}/examples
-	mkdir -p ctl-${VERSION}/tests/{func,perf,verify}
-	mkdir -p ctl-${VERSION}/tests/perf/{arr,deq,lst,pqu,set,str,uset,vec}
-	for f in `git ls-tree -r --full-tree master|cut -c54-`; do \
-          cp -p "$$f" "ctl-${VERSION}/$$f"; done
-	-rm ctl-${VERSION}/.git*
-	-rm ctl-${VERSION}/.cirrus.yml
 	tar cfz ctl-${VERSION}.tar.gz ctl-${VERSION}
 	tar cfJ ctl-${VERSION}.tar.xz ctl-${VERSION}
 	rm -rf ctl-${VERSION}

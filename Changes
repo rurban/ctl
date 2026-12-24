@@ -1,0 +1,111 @@
+Revision history for CTL, the C Container Template library
+
+4.0 (202612) 2026-12-24
+
+  Complete, fully tested and formally verified. The version 202103 and the
+  202104 entry in the README History were bumped but never released; their
+  changes are included here.
+
+  New containers:
+  - forward_list (slist), with shuffle, iter_swap and generic iterators.
+  - C++23 flat_set, flat_multiset, flat_map, flat_multimap (fset, fmset,
+    fmap, fmmap), sorted vectors.
+  - C++26 inplace_vector (ivec, fixed capacity, no heap) and hive (stable
+    addresses, erased-slot reuse).
+  - span and strv (string_view), non-owning views.
+  - bvector, a packed boolean vector.
+  - btree_set, with node+slot iterators and parent links: O(1) amortized
+    next/prev, O(log n) find, lower_bound, upper_bound, equal_range.
+  - swisstable and hashmap, open-addressing hash maps, with the
+    unordered_map API, rehash, load_factor and security tunables.
+  - ctl/generic.h: _Generic dispatch, and optional overloadable support with
+    clang (auto-detected).
+  - New hashes in ctl/bits: wyhash, o1hash, stanford_hash, prime tables.
+
+  API:
+  - All C++ std member functions of the containers are implemented, e.g.
+    max_size, extract, emplace, merge, equal_range, insert_range, erase_if,
+    at, front, back, data, capacity. The README method grid marks non-std
+    cells as unsupported.
+  - numeric.h: accumulate, reduce, transform_reduce, inner_product,
+    adjacent_difference, partial_sum, inclusive_scan, exclusive_scan,
+    transform_inclusive_scan, transform_exclusive_scan, each with a _range
+    variant; iota for structs and bool. Needs INCLUDE_NUMERIC.
+  - algorithm.h: inplace_merge, lexicographical_compare, is_sorted,
+    is_sorted_until, iter_swap, reverse, reverse_range, shuffle, generic
+    iterator variants (insert_generic, assign_generic, merge_range,
+    includes_range, union_range, intersection_range, difference_range,
+    symmetric_difference_range, search_range, find_first_of_range,
+    find_end_range). Needs INCLUDE_ALGORITHM.
+  - array: difference, intersection, symmetric_difference, assign_range.
+  - set: includes, includes_range and the set algorithms for ranges.
+  - string: find_if, find_if_not and their _range variants, includes.
+  - btree_set: merge, lower_bound, upper_bound and equal_range use the
+    algorithm.h signatures, so it builds with INCLUDE_ALGORITHM. Its
+    iterators have no .index field anymore, use it_index().
+  - flat_map at() takes a key (std::flat_map::at); flat_set and
+    flat_multimap at() stays a positional CTL extension.
+
+  Fixes:
+  - map: insert_or_assign on an existing key freed the tree node
+    (use-after-free); lower_bound, upper_bound, merge with 3-way compare.
+  - unordered_map: insert_or_assign kept the old value; emplace_hint
+    cached_hash.
+  - unordered_set: equal compared only sizes; begin crashed without buckets.
+  - forward_list: unique left runs of 3+ equal elements; insert_after leaked
+    the value at end; unique_range, equal, disconnect, connect_before,
+    reverse_range, sort_range, move_range, merge, splice_after, assign,
+    resize.
+  - list: connect_before at end() dereferenced NULL; unique, unique_range.
+  - vector: emplace on reallocation; vector and deque move_range moved every
+    other element.
+  - algorithm: find_end returned the first match, not the last.
+  - unordered_set.h and vector.h now include <string.h>.
+
+  Testing and verification:
+  - make verify model checks tests/verify/*.c with esbmc (cbmc fallback) and
+    nondeterministic inputs (tests/verify/verify.h), every public method of
+    all containers, algorithm.h and numeric.h: 682/682 (100%).
+    make verify-coverage reports it and fails below 98%.
+  - Each checker run is capped by VERIFY_TIMEOUT (120s; 600s for the slow
+    VERIFY_SLOW cases). CI runs it in a dedicated verify job.
+  - New tests compare the new methods against the STL; make GCOV=1 and
+    codecov coverage.
+
+  Build:
+  - make install no longer fails when ronn is missing; ctl.h.3 is
+    generated from docs/ctl.md.
+  - BSD makefile works with bmake; api.lst depends on all headers.
+  - CI: Ubuntu 26.04 runners, actions pinned with gh actions-lock.
+
+202102 (202102) 2021-02-22
+
+  First release with date-based version numbers, by Reini Urban.
+  - Moved to the ctl/ subdirectory, with the long std names (vector.h,
+    list.h, ...) and prefixes vec, list, deq, ...
+  - Added unordered_set, map, unordered_map and array.
+  - Rewritten generic iterators and most of the C++ algorithms
+    (ctl/algorithm.h, INCLUDE_ALGORITHM).
+  - Common container and iterator layout in ctl/bits; 2-way and 3-way
+    compare; unordered_set collision-counting security policies.
+  - Many more tests against the STL, api.lst, CodeQL and cppcheck.
+
+3.0 2021-01-12
+
+  By Gustav Louw, back to the three-letter headers.
+  - Added ust (unordered_set), remove_if and contains.
+  - Faster iteration, new benchmark images.
+
+2.1 2020-12-31
+
+  - Renamed most containers to the long names and the ctl/ include prefix.
+  - Added the -Os build option and SECURITY.md.
+
+2.0 2020-12-30
+
+  - C11 build, foreach cleanup.
+
+1.0 2020-12-30
+
+  Initial release of the C Container Template library by Gustav Louw:
+  vec, lst, deq, stk, que, pqu, set and str, as header-only type templates.

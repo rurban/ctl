@@ -923,8 +923,9 @@ Use the original long names, not three-letter abbrevations.
 
 `#define NOT_INTEGRAL` not `COMPARE`
 
-Our version number `CTL_VERSION` is greater than 202000 (starting with `202102`),
-the old ctl is lower than 202000, starting with `1.0`.
+Our version number `CTL_VERSION` is the release date as YYYYMM, greater than
+202000 (starting with `202102`; 4.0 is `202612`), the old ctl is lower than
+202000, starting with `1.0`. `CTL_VERSION_STRING` is the release name, e.g. "4.0".
 
 Added lots of missing methods. We have 280 methods in 1333 stable variants.
 glouw has 63 methods in 196 stable variants.
@@ -1103,9 +1104,19 @@ No bloat and not many indirect calls (only compare and equal).
 
 List of added, changed. removed features:
 
-* 202104 Apr ?? 2021
+See [Changes](Changes) for the full list.
 
-  * Added forward_list/slist.
+* 4.0 Dec 24 2026
+
+  * Complete and formally verified: `make verify` model checks every public
+    method of all containers, algorithm.h and numeric.h with esbmc (100%).
+  * Added forward_list/slist, flat_set, flat_multiset, flat_map,
+    flat_multimap, inplace_vector, hive, span, strv, bvector, btree_set,
+    swisstable, hashmap and ctl/generic.h.
+  * All C++ std member functions; the C++ `<numeric>` algorithms.
+  * Fixes found by verification in map, unordered_map, unordered_set,
+    forward_list, list, vector, deque and algorithm.
+  * `CTL_VERSION` 202612, new `CTL_VERSION_STRING` "4.0".
   * Added generic iterators (GI) for insert_generic, assign_generic, merge_range,
     includes_range, equal_range, mismatch, lexicographical_compare, union_range,
     intersection_range, difference_range, symmetric_difference_range,
