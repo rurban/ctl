@@ -50,7 +50,7 @@ jobs:
     #    sudo update-alternatives --install /usr/bin/clang++ clang++ /usr/bin/clang++-11 100
     #    clang++ --version
     #    g++ --version
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@v7.0.1
     - run:  ${{ matrix.MAKE }}
       timeout-minutes: 30
     - if: ${{ contains(matrix.MAKE, 'O0=1 SANITIZE=1 LONG=1') }}
@@ -59,11 +59,11 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+    - uses: actions/checkout@v7.0.1
+    - uses: ilammy/msvc-dev-cmd@v1.13.0
     - run:  nmake -f Makefile.win all
   macOS:
     runs-on: macos-latest
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/checkout@v7.0.1
     - run:  make CXX='c++ -std=c++17'
