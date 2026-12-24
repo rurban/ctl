@@ -48,4 +48,10 @@ erases **all** pairs with that key, returning the count removed.
 
 spans the whole run of pairs with equal keys.
 
+    T* at (A* self, size_t index)
+
+random access to the index'th pair in key order, with bounds checking. This is
+a positional CTL extension inherited from flat_set; `std::flat_multimap` has no
+`at`. Unlike [flat_map](flat_map.md), it does not look up a key.
+
 See [flat_set](flat_set.md) and [algorithm](algorithm.md) for more.

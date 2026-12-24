@@ -129,6 +129,8 @@ static void test_flat_multimap(void)
     fmmap_intint_insert(&m, kv(1, 12));
     assert(fmmap_intint_size(&m) == 4);
     assert(fmmap_intint_count(&m, kv(1, 0)) == 3);
+    // at is positional (CTL extension), not a key lookup
+    assert(fmmap_intint_at(&m, 2)->value == 12 && fmmap_intint_at(&m, 3)->key == 2);
     /* equal keys keep insertion order: 10, 11, 12 */
     fmmap_intint_it lo, hi;
     fmmap_intint_equal_range(&m, kv(1, 0), &lo, &hi);

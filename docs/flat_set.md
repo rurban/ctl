@@ -63,6 +63,9 @@ returns a sorted copy of the container.
     T* at (A* self, size_t index)
 
 random access to the index'th smallest element, with bounds checking.
+This is a positional CTL extension: `std::flat_set` has no `at`. The same
+index `at` is inherited by flat_multiset and flat_multimap; flat_map replaces it
+with the std key lookup `at(key)`.
 
     T* front (A* self)
     T* back (A* self)
