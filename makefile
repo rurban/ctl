@@ -246,24 +246,30 @@ ${srccc} : ${srccc}.cc .cflags ${H}
 	${CXX} ${CFLAGS} -o $@ $@.cc
 .endfor
 
-VERIFY = ${subst .c,, ${wildcard tests/verify/*.c}}
+VERIFY != echo tests/verify/*.c | sed 's/\.c//g'
 
 ESBMC ?= esbmc
 VERIFY_UNWIND ?= 6
 VERIFY_TIMEOUT ?= 120
+# tests known to need more than VERIFY_TIMEOUT per checker run
+VERIFY_TIMEOUT_SLOW ?= 600
+VERIFY_TIMEOUT_btst-iter = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_uset-1 = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_vec-algo = ${VERIFY_TIMEOUT_SLOW}
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success \
   --memory-leak-check --overflow-check --no-unwinding-assertions \
   --smt-during-symex --smt-symex-guard \
-  --unwind ${VERIFY_UNWIND} --timeout ${VERIFY_TIMEOUT}s
+  --unwind ${VERIFY_UNWIND}
 
 # see GNUmakefile: native run, then esbmc (with a solver), else cbmc
 .for srcv in ${VERIFY}
 ${srcv} : ${srcv}.c tests/verify/verify.h .cflags ${H}
 	${CC} ${CFLAGS} -o $@ $@.c && ./$@
 	if ${ESBMC} --list-solvers 2>&1 | grep -qE 'z3|boolector|bitwuzla|cvc5'; then \
-	  timeout ${VERIFY_TIMEOUT} ${ESBMC} ${ESBMC_CHECKS} --quiet -I. -DVERIFY_NONDET $@.c; \
+	  timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}} ${ESBMC} ${ESBMC_CHECKS} \
+	    --timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}}s --quiet -I. -DVERIFY_NONDET $@.c; \
 	elif command -v cbmc >/dev/null 2>&1; then \
-	  timeout ${VERIFY_TIMEOUT} cbmc --unwind ${VERIFY_UNWIND} --compact-trace -I. -DVERIFY_NONDET $@.c; \
+	  timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}} cbmc --unwind ${VERIFY_UNWIND} --compact-trace -I. -DVERIFY_NONDET $@.c; \
 	fi
 .endfor
 

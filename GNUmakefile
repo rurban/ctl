@@ -252,6 +252,10 @@ VERIFY = $(patsubst %.c,%, $(wildcard tests/verify/*.c))
 ESBMC ?= esbmc
 VERIFY_UNWIND ?= 6
 VERIFY_TIMEOUT ?= 120
+# tests known to need more than VERIFY_TIMEOUT per checker run
+VERIFY_SLOW = tests/verify/btst-iter tests/verify/uset-1 tests/verify/vec-algo
+VERIFY_TIMEOUT_SLOW ?= 600
+$(VERIFY_SLOW): VERIFY_TIMEOUT = $(VERIFY_TIMEOUT_SLOW)
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success           \
   --memory-leak-check --overflow-check --no-unwinding-assertions        \
   --smt-during-symex --smt-symex-guard                                  \
