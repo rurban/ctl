@@ -103,7 +103,7 @@ CFLAGS += -DSRAND -DSEED=${SEED}
 
 CXXFLAGS += ${CFLAGS}
 
-H        = ${wildcard ctl/*.h} ${wildcard ctl/bits/*.h}
+H       != echo ctl/*.h ctl/bits/*.h
 COMMON_H = ctl/ctl.h ctl/algorithm.h ${wildcard ctl/bits/*.h}
 TESTS = \
 	tests/func/test_vector \
@@ -156,7 +156,7 @@ check: ${TESTS} docs/index.md
 all: check perf examples api.lst compile_commands.json #verify
 
 api.lst: $(H) makefile
-	grep '^JOIN(A, ' ctl/*.h | perl -pe 's/JOIN\(A, (\w+?)\)/ $1/' >$@
+	perl -lne'/^static.*JOIN\(A, (\w+)\)(.+\))$$/ && print "$$ARGV: $$1 $$2"' ctl/*.h > $@
 .cflags: ALWAYS
 	@echo "$(CC);$(CXX) $(CFLAGS)" >$@.tmp; cmp $@.tmp $@ >/dev/null || mv $@.tmp $@
 images:
