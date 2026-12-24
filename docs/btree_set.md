@@ -58,7 +58,9 @@ only. `copy` duplicates values through `T_copy` for non-POD types.
     void equal_range(A* self, T key, I* lower, I* upper)
     int equal(A* self, A* other)
 
-`at` exposes sorted positional access. It returns `NULL` for an invalid index.
+`at` exposes sorted positional access in O(n); it returns `NULL` for an invalid
+index. `front` and `back` are O(log n), as are `find`, `lower_bound`,
+`upper_bound` and `equal_range`.
 `lower_bound` returns an iterator to the first value not less than key,
 `upper_bound` to the first value greater than key. `equal_range` sets
 `[lower, upper)` to the values equivalent to key. Lookup keys are borrowed.
@@ -93,6 +95,13 @@ their `<ctl/algorithm.h>` namesakes, so btset can be included with
     I begin(A* self)
     I end(A* self)
     void I_next(I* iter)
+    void I_prev(I* iter)
     int I_done(I* iter)
+    I* I_advance(I* iter, long n)
+    long I_distance(I* first, I* last)
+    size_t I_index(I* iter)
 
-Iteration is in ascending key order.
+Iteration is in ascending key order. An iterator is a node and a slot in it,
+as in `std::set`; nodes link to their parent. `I_next` and `I_prev` are O(1)
+amortized, a full traversal O(n). `I_prev` from `end` moves to the last value.
+`I_advance`, `I_distance` and `I_index` step one value at a time, O(n).

@@ -27,6 +27,7 @@ typedef struct B
 {
     size_t count;
     bool leaf;
+    struct B *parent;
     T keys[BTSET_MAX_KEYS];
     struct B *children[BTSET_MAX_KEYS + 1];
 } B;
@@ -43,12 +44,48 @@ typedef struct A
 
 #include <ctl/bits/iterator_vtable.h>
 
+// A position is a node and a slot in it, as std::set and absl::btree_set.
+// node == NULL is the end position. end is the ref of the range end,
+// NULL for the container end. next and prev are O(1) amortized.
 typedef struct I
 {
-    CTL_DEQ_ITER_FIELDS;
+    struct JOIN(I, vtable_t) vtable;
+    T *ref;
+    A *container;
+    T *end;
+    B *node;
+    size_t slot;
 } I;
 
-static inline T *JOIN(A, at)(A *self, size_t index);
+static inline B *JOIN(B, leftmost)(B *node)
+{
+    while (node && !node->leaf)
+        node = node->children[0];
+    return node;
+}
+
+static inline B *JOIN(B, rightmost)(B *node)
+{
+    while (node && !node->leaf)
+        node = node->children[node->count];
+    return node;
+}
+
+// Position of child in its parent's children.
+static inline size_t JOIN(B, child_index)(B *child)
+{
+    size_t i = 0;
+    while (child->parent->children[i] != child)
+        i++;
+    return i;
+}
+
+static inline void JOIN(I, set_node)(I *iter, B *node, size_t slot)
+{
+    iter->node = node;
+    iter->slot = slot;
+    iter->ref = node ? &node->keys[slot] : NULL;
+}
 
 static inline T *JOIN(I, ref)(I *iter)
 {
@@ -57,24 +94,68 @@ static inline T *JOIN(I, ref)(I *iter)
 
 static inline int JOIN(I, done)(I *iter)
 {
-    return iter->index >= iter->end;
+    return iter->ref == iter->end;
+}
+
+static inline void JOIN(I, set_done)(I *iter)
+{
+    // a sub-range end keeps its ref but has no node to continue from
+    iter->node = NULL;
+    iter->slot = 0;
+    iter->ref = iter->end;
 }
 
 static inline void JOIN(I, next)(I *iter)
 {
-    if (iter->index < iter->end)
-        iter->index++;
-    iter->ref = iter->index < iter->end ? JOIN(A, at)(iter->container, iter->index) : NULL;
+    B *node = iter->node;
+    if (!node)
+        return;
+    if (!node->leaf)
+    {
+        JOIN(I, set_node)(iter, JOIN(B, leftmost)(node->children[iter->slot + 1]), 0);
+        return;
+    }
+    size_t slot = iter->slot + 1;
+    while (slot >= node->count && node->parent)
+    {
+        slot = JOIN(B, child_index)(node);
+        node = node->parent;
+    }
+    JOIN(I, set_node)(iter, slot < node->count ? node : NULL, slot);
 }
 
-static inline I JOIN(I, iter)(A *self, size_t index)
+// From end, moves to the last value. Before the first value, moves to end.
+static inline void JOIN(I, prev)(I *iter)
+{
+    B *node = iter->node;
+    if (!node)
+    {
+        node = JOIN(B, rightmost)(iter->container->root);
+        if (node)
+            JOIN(I, set_node)(iter, node, node->count - 1);
+        return;
+    }
+    if (!node->leaf)
+    {
+        node = JOIN(B, rightmost)(node->children[iter->slot]);
+        JOIN(I, set_node)(iter, node, node->count - 1);
+        return;
+    }
+    size_t slot = iter->slot;
+    while (slot == 0 && node->parent)
+    {
+        slot = JOIN(B, child_index)(node);
+        node = node->parent;
+    }
+    JOIN(I, set_node)(iter, slot ? node : NULL, slot ? slot - 1 : 0);
+}
+
+static inline I JOIN(I, iter)(A *self, B *node, size_t slot)
 {
     static I zero;
     I iter = zero;
     iter.container = self;
-    iter.index = index;
-    iter.end = self->size;
-    iter.ref = index < self->size ? JOIN(A, at)(self, index) : NULL;
+    JOIN(I, set_node)(&iter, node, slot);
     iter.vtable.next = JOIN(I, next);
     iter.vtable.ref = JOIN(I, ref);
     iter.vtable.done = JOIN(I, done);
@@ -83,80 +164,86 @@ static inline I JOIN(I, iter)(A *self, size_t index)
 
 static inline I JOIN(A, begin)(A *self)
 {
-    return JOIN(I, iter)(self, 0);
+    return JOIN(I, iter)(self, JOIN(B, leftmost)(self->root), 0);
 }
 
 static inline I JOIN(A, end)(A *self)
 {
-    return JOIN(I, iter)(self, self->size);
+    return JOIN(I, iter)(self, NULL, 0);
 }
 
-// Index-based iterator helpers (as deque.h), used by the generic
-// foreach_* macros and algorithm.h.
 #include <ctl/bits/iterators.h>
-
-static inline size_t JOIN(I, index)(I *iter)
-{
-    return iter->index;
-}
-
-static inline void JOIN(I, set_done)(I *iter)
-{
-    iter->index = iter->end;
-    iter->ref = NULL;
-}
-
-static inline void JOIN(I, prev)(I *iter)
-{
-    if (iter->index)
-    {
-        iter->index--;
-        iter->ref = JOIN(A, at)(iter->container, iter->index);
-    }
-}
 
 static inline void JOIN(I, range)(I *first, I *last)
 {
-    last->end = first->end = last->index;
+    last->end = first->end = last->ref;
 }
 
 static inline void JOIN(I, set_pos)(I *iter, I *other)
 {
-    iter->index = other->index;
-    iter->ref = other->ref;
+    JOIN(I, set_node)(iter, other->node, other->slot);
 }
 
 static inline void JOIN(I, set_end)(I *iter, I *last)
 {
-    iter->end = last->index;
+    iter->end = last->ref;
 }
 
+// Moves i steps, O(i). Stops at end; moving before the first value gives end.
 static inline I *JOIN(I, advance)(I *iter, long i)
 {
-    if ((long)iter->index + i < 0 || iter->index + i >= iter->end)
-        JOIN(I, set_done)(iter);
-    else
+    for (; i > 0 && iter->node && !JOIN(I, done)(iter); i--)
+        JOIN(I, next)(iter);
+    for (; i < 0; i++)
     {
-        iter->index += i;
-        iter->ref = JOIN(A, at)(iter->container, iter->index);
+        JOIN(I, prev)(iter);
+        if (!iter->ref) // moved before the first value
+            break;
     }
+    if (i)
+        JOIN(I, set_done)(iter);
     return iter;
 }
 
-static inline void JOIN(I, advance_end)(I *iter, long i)
+// Moves the range end n values past the current position, O(n).
+static inline void JOIN(I, advance_end)(I *iter, long n)
 {
-    if ((long)iter->end + i >= (long)iter->index && iter->end + i <= iter->container->size)
-        iter->end += i;
+    I last = *iter;
+    last.end = NULL;
+    JOIN(I, advance)(&last, n);
+    iter->end = last.ref;
 }
 
+// O(distance)
 static inline long JOIN(I, distance)(I *iter, I *other)
 {
-    return (long)other->index - (long)iter->index;
+    long d = 0;
+    I it = *iter;
+    for (; it.node && it.ref != other->ref; d++)
+        JOIN(I, next)(&it);
+    if (it.ref == other->ref)
+        return d;
+    d = 0;
+    it = *other;
+    for (; it.node && it.ref != iter->ref; d++)
+        JOIN(I, next)(&it);
+    return -d;
 }
 
 static inline size_t JOIN(I, distance_range)(I *range)
 {
-    return range->end - range->index;
+    size_t d = 0;
+    I it = *range;
+    for (; it.node && !JOIN(I, done)(&it); d++)
+        JOIN(I, next)(&it);
+    return d;
+}
+
+// Sorted position, O(n).
+static inline size_t JOIN(I, index)(I *iter)
+{
+    I begin = JOIN(A, begin)(iter->container);
+    return (size_t)JOIN(I, distance)(&begin, iter);
 }
 
 static inline bool JOIN(A, less)(A *self, T *left, T *right)
@@ -239,12 +326,14 @@ static inline T *JOIN(A, at)(A *self, size_t index)
 
 static inline T *JOIN(A, front)(A *self)
 {
-    return JOIN(A, at)(self, 0);
+    B *node = JOIN(B, leftmost)(self->root);
+    return node ? &node->keys[0] : NULL;
 }
 
 static inline T *JOIN(A, back)(A *self)
 {
-    return self->size ? JOIN(A, at)(self, self->size - 1) : NULL;
+    B *node = JOIN(B, rightmost)(self->root);
+    return node ? &node->keys[node->count - 1] : NULL;
 }
 
 static inline A JOIN(A, init_from)(A *source);
@@ -314,12 +403,16 @@ static inline void JOIN(B, split_child)(B *parent, size_t index)
 {
     B *left = parent->children[index];
     B *right = JOIN(B, init)(left->leaf);
+    right->parent = parent;
     right->count = BTSET_MIN_KEYS;
     for (size_t i = 0; i < BTSET_MIN_KEYS; i++)
         right->keys[i] = left->keys[i + BTSET_MIN_KEYS + 1];
     if (!left->leaf)
         for (size_t i = 0; i <= BTSET_MIN_KEYS; i++)
+        {
             right->children[i] = left->children[i + BTSET_MIN_KEYS + 1];
+            right->children[i]->parent = right;
+        }
 
     left->count = BTSET_MIN_KEYS;
     for (size_t i = parent->count + 1; i > index + 1; i--)
@@ -387,6 +480,7 @@ static inline T *JOIN(A, insert)(A *self, T key)
         if (!root)
             return NULL;
         root->children[0] = self->root;
+        self->root->parent = root;
         JOIN(B, split_child)(root, 0);
         self->root = root;
     }
@@ -482,72 +576,64 @@ static inline A JOIN(A, merge)(A *a, A *b)
     A self = JOIN(A, copy)(a);
     if (a == b)
         return self;
-    for (size_t i = 0; i < b->size; i++)
-        JOIN(A, insert)(&self, self.copy(JOIN(A, at)(b, i)));
+    foreach (A, b, it)
+        JOIN(A, insert)(&self, self.copy(it.ref));
     return self;
 }
 
-static inline size_t JOIN(B, size)(B *node)
+// First value not less than key, or greater than key if upper. O(log n).
+static inline I JOIN(A, _bound)(A *self, T *key, bool upper)
 {
-    if (!node)
-        return 0;
-    size_t size = node->count;
-    for (size_t i = 0; i <= node->count && !node->leaf; i++)
-        size += JOIN(B, size)(node->children[i]);
-    return size;
-}
-
-// Index of the first value not less than key, or greater than key if upper.
-static inline size_t JOIN(A, _bound_i)(A *self, T *key, bool upper)
-{
-    size_t result = 0;
+    B *found = NULL;
+    size_t slot = 0;
     B *node = self->root;
     while (node)
     {
         size_t index = 0;
         while (index < node->count && (upper ? !JOIN(A, less)(self, key, &node->keys[index])
                                              : JOIN(A, less)(self, &node->keys[index], key)))
-        {
-            if (!node->leaf)
-                result += JOIN(B, size)(node->children[index]);
-            result++;
             index++;
+        if (index < node->count)
+        {
+            found = node;
+            slot = index;
         }
         node = node->leaf ? NULL : node->children[index];
     }
-    return result;
+    return JOIN(I, iter)(self, found, slot);
 }
 
 // Lookups borrow the key; they never free it.
 static inline I JOIN(A, lower_bound)(A *self, T key)
 {
     CTL_ASSERT_COMPARE
-    return JOIN(I, iter)(self, JOIN(A, _bound_i)(self, &key, false));
+    return JOIN(A, _bound)(self, &key, false);
 }
 
 static inline I JOIN(A, upper_bound)(A *self, T key)
 {
     CTL_ASSERT_COMPARE
-    return JOIN(I, iter)(self, JOIN(A, _bound_i)(self, &key, true));
+    return JOIN(A, _bound)(self, &key, true);
 }
 
 // Returns the iterator to the value equivalent to key, or end. Key is borrowed.
 static inline I JOIN(A, find)(A *self, T key)
 {
     CTL_ASSERT_COMPARE
-    size_t lo = JOIN(A, _bound_i)(self, &key, false);
-    T *value = JOIN(A, at)(self, lo);
-    return JOIN(I, iter)(self, value && JOIN(A, equivalent)(self, value, &key) ? lo : self->size);
+    I it = JOIN(A, _bound)(self, &key, false);
+    if (it.ref && !JOIN(A, equivalent)(self, it.ref, &key))
+        JOIN(I, set_node)(&it, NULL, 0);
+    return it;
 }
 
 // Fills lower/upper with the [first,last) range equivalent to key.
 static inline void JOIN(A, equal_range)(A *self, T key, I *lower, I *upper)
 {
     CTL_ASSERT_COMPARE
-    size_t lo = JOIN(A, _bound_i)(self, &key, false);
-    T *value = JOIN(A, at)(self, lo);
-    *lower = JOIN(I, iter)(self, lo);
-    *upper = JOIN(I, iter)(self, value && JOIN(A, equivalent)(self, value, &key) ? lo + 1 : lo);
+    *lower = JOIN(A, _bound)(self, &key, false);
+    *upper = *lower;
+    if (lower->ref && JOIN(A, equivalent)(self, lower->ref, &key))
+        JOIN(I, next)(upper);
 }
 
 // Takes ownership of *value. Returns the iterator to the stored value.
@@ -556,7 +642,7 @@ static inline I JOIN(A, emplace)(A *self, T *value)
     T *stored = JOIN(A, insert)(self, *value);
     if (!stored)
         return JOIN(A, end)(self);
-    return JOIN(I, iter)(self, JOIN(A, _bound_i)(self, stored, false));
+    return JOIN(A, _bound)(self, stored, false);
 }
 
 // The hint is ignored.
@@ -570,16 +656,16 @@ static inline void JOIN(A, insert_range)(A *self, I *range)
 {
     if (range->container == self)
         return;
-    A *source = range->container;
-    for (size_t i = range->index; i < range->end; i++)
-        JOIN(A, insert)(self, self->copy(JOIN(A, at)(source, i)));
+    I it = *range;
+    for (; it.node && !JOIN(I, done)(&it); JOIN(I, next)(&it))
+        JOIN(A, insert)(self, self->copy(it.ref));
 }
 
 static inline A JOIN(A, copy)(A *self)
 {
     A result = JOIN(A, init_from)(self);
-    for (size_t i = 0; i < self->size; i++)
-        JOIN(A, insert)(&result, self->copy(JOIN(A, at)(self, i)));
+    foreach (A, self, it)
+        JOIN(A, insert)(&result, self->copy(it.ref));
     return result;
 }
 

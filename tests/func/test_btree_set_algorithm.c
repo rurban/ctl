@@ -27,11 +27,12 @@ int main(void)
     for (int i = 1; i < 10; i += 3)
         btset_int_insert(&b, i);
 
-    assert(btset_int_lower_bound(&a, 5).index == 3);
-    assert(btset_int_upper_bound(&a, 6).index == 4);
-    btset_int_it lo, hi;
+    btset_int_it lo = btset_int_lower_bound(&a, 5);
+    assert(btset_int_it_index(&lo) == 3);
+    btset_int_it hi = btset_int_upper_bound(&a, 6);
+    assert(btset_int_it_index(&hi) == 4);
     btset_int_equal_range(&a, 8, &lo, &hi);
-    assert(lo.index == 4 && hi.index == 5);
+    assert(btset_int_it_index(&lo) == 4 && btset_int_it_index(&hi) == 5);
 
     btset_int m = btset_int_merge(&a, &b);
     assert(m.size == a.size + b.size - 1); // 4 is in both
