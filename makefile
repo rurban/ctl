@@ -103,7 +103,7 @@ CFLAGS += -DSRAND -DSEED=${SEED}
 
 CXXFLAGS += ${CFLAGS}
 
-H        = ${wildcard ctl/*.h} 
+H        = ${wildcard ctl/*.h} ${wildcard ctl/bits/*.h}
 COMMON_H = ctl/ctl.h ctl/algorithm.h ${wildcard ctl/bits/*.h}
 TESTS = \
 	tests/func/test_vector \
