@@ -87,6 +87,7 @@ position to the top in each access, such as find and contains, not only insert.
 #endif
 
 #include <stdbool.h>
+#include <string.h>
 #include <ctl/bits/prime.h>
 
 #define CTL_USET

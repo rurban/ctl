@@ -32,7 +32,8 @@ static inline I JOIN(A, insert_or_assign)(A *self, T value)
     B *node;
     if ((node = JOIN(A, find_node)(self, value)))
     {
-        FREE_VALUE(self, value);
+        FREE_VALUE(self, node->value);
+        node->value = value;
         return JOIN(I, iter)(self, node);
     }
     else
@@ -47,7 +48,8 @@ static inline I JOIN(A, insert_or_assign_found)(A *self, T value, int *foundp)
     B *node;
     if ((node = JOIN(A, find_node)(self, value)))
     {
-        FREE_VALUE(self, value);
+        FREE_VALUE(self, node->value);
+        node->value = value;
         *foundp = 1;
         return JOIN(I, iter)(self, node);
     }

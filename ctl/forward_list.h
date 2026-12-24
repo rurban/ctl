@@ -891,9 +891,10 @@ static inline void JOIN(A, sort_range)(I *range)
 static inline void JOIN(A, unique)(A *self)
 {
     CTL_ASSERT_EQUAL
-    foreach (A, self, it)
-        if (it.node->next && JOIN(A, _equal)(self, it.ref, &it.node->next->value))
-            JOIN(A, erase_after)(self, it.node);
+    // erase all following equal nodes before moving on, for runs of 3+
+    for (B *node = self->head; node; node = node->next)
+        while (node->next && JOIN(A, _equal)(self, &node->value, &node->next->value))
+            JOIN(A, erase_after)(self, node);
 }
 
 static inline I JOIN(A, find)(A *self, T key)

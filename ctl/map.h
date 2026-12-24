@@ -36,8 +36,13 @@ static inline I JOIN(A, insert_or_assign)(A *self, T key)
             int diff = self->compare(&key, &node->value);
             if (diff == 0)
             {
-                JOIN(A, free_node)(self, node);
-                *node = *insert;
+                // replace the value only; keep the node and its links
+#ifndef POD
+                if (self->free)
+                    self->free(&node->value);
+#endif
+                node->value = insert->value;
+                free(insert);
                 return JOIN(I, iter)(self, node);
             }
             else if (diff < 0)
