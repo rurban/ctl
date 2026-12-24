@@ -276,6 +276,9 @@ ${srcv} : ${srcv}.c tests/verify/verify.h .cflags ${H}
 
 verify: ${VERIFY}
 
+verify-coverage: api.lst
+	perl tests/verify/coverage.pl
+
 cppcheck:
 	cppcheck -j4 -I. --check-level=exhaustive tests/func/
 

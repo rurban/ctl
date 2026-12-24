@@ -5,7 +5,7 @@ VERSION := $(shell grep 'define CTL_VERSION' ctl/ctl.h | cut -f3 -d' ')
 VERSION ?= 202610
 
 .SUFFIXES: .cc .c .i .ii .o .md .3
-.PHONY: all check man install clean doc images perf examples verify cppcheck asan \
+.PHONY: all check man install clean doc images perf examples verify verify-coverage cppcheck asan \
         debug stress stress-long ALWAYS
 
 TRY_CXX26 := $(shell $(CXX) -std=c++26 -I. tests/perf/lst/perf_list_push_back.cc -o /dev/null)
@@ -284,6 +284,9 @@ tests/verify/% : tests/verify/%.c tests/verify/verify.h $(H)
 
 verify: $(VERIFY)
 	@echo "verified with $(VERIFIER)"
+
+verify-coverage: api.lst
+	perl tests/verify/coverage.pl
 
 cppcheck:
 	cppcheck -j4 -I. --check-level=exhaustive tests/func/

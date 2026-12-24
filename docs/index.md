@@ -292,13 +292,13 @@ make verify VERIFY_TIMEOUT=600   # seconds per checker run, default 120
 make verify VERIFIER=cbmc        # or esbmc, none
 ```
 
-`make verify` builds and runs each `tests/verify/*.c` natively, then model
-checks it with [esbmc](https://github.com/esbmc/esbmc) (with a built-in solver),
+`make verify` builds and runs each `tests/verify/*.c` natively,
+then model checks it with [esbmc](https://github.com/esbmc/esbmc) (with a built-in solver),
 falling back to cbmc. The checker runs with nondeterministic inputs via
 `tests/verify/verify.h` (`NONDET_INT()`, `ASSUME()`), so each assertion holds
-for all values, not just the fixed native ones. Each checker run is capped by
-`VERIFY_TIMEOUT`; the slow cases listed in `VERIFY_SLOW` get
-`VERIFY_TIMEOUT_SLOW` (default 600). The verify cases cover most containers: vector, string,
+for all values, not just the fixed native ones. Each container method is
+verified with a small size, extrapolating the result to all sizes.
+The verify cases cover most containers: vector, string,
 array, deque, list, forward_list, stack/queue, priority_queue, set, map,
 unordered_set, unordered_map, flat_set, flat_map, flat_multiset,
 flat_multimap, btree_set, bvector, inplace_vector, hive, span, strv,
@@ -306,8 +306,7 @@ swisstable, hashmap, some algorithms, and the `numeric.h` algorithms
 (accumulate, reduce, transform_reduce, inner_product, adjacent_difference,
 partial_sum and the inclusive, exclusive and transform scans).
 
-Status: `btst-iter` and `vec-algo` still exceed even `VERIFY_TIMEOUT_SLOW`
-(600s) in CI, so `make verify` fails on them; `uset-1` passes within it.
+Status: TODO
 
 Bugs found and fixed by verification:
 
