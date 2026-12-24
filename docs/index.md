@@ -308,29 +308,37 @@ partial_sum and the inclusive, exclusive and transform scans).
 
 #### Status / TODO
 
-Slow cases listed in `VERIFY_SLOW` get `VERIFY_TIMEOUT_SLOW` (default 600s)
-instead of `VERIFY_TIMEOUT`.
-
 `make verify-coverage` (`tests/verify/coverage.pl`, `-v` lists the unverified
-methods) counts the public methods per header (from `api.lst`, without `_`
+methods, `-md` prints this table) counts the public methods per header (from `api.lst`, without `_`
 helpers; the common `bits/container.h` methods are not counted) that a
 `tests/verify/*.c` case calls. **181 of 682 methods are verified: 27%.**
 
-| header | verified | % | header | verified | % |
-|---|---:|---:|---|---:|---:|
-| unordered_set.h | 6/47 | 13% | deque.h | 12/41 | 29% |
-| hive.h | 5/32 | 16% | vector.h | 14/39 | 36% |
-| array.h | 6/34 | 18% | span.h | 4/11 | 36% |
-| bvector.h | 8/42 | 19% | btree_set.h | 14/28 | 50% |
-| forward_list.h | 12/62 | 19% | flat_set.h | 8/16 | 50% |
-| algorithm.h | 14/68 | 21% | priority_queue.h | 3/6 | 50% |
-| set.h | 11/50 | 22% | numeric.h | 13/22 | 59% |
-| string.h | 5/21 | 24% | flat_map.h | 2/3 | 67% |
-| list.h | 12/50 | 24% | map.h | 2/3 | 67% |
-| swisstable.h | 5/20 | 25% | unordered_map.h | 3/3 | 100% |
-| inplace_vector.h | 10/39 | 26% | | | |
-| strv.h | 6/23 | 26% | | | |
-| hashmap.h | 6/22 | 27% | | | |
+| header             | verified |  public |       % |
+|--------------------|---------:|--------:|--------:|
+| `unordered_set.h`  |        6 |      47 |     13% |
+| `hive.h`           |        5 |      32 |     16% |
+| `array.h`          |        6 |      34 |     18% |
+| `bvector.h`        |        8 |      42 |     19% |
+| `forward_list.h`   |       12 |      62 |     19% |
+| `algorithm.h`      |       14 |      68 |     21% |
+| `set.h`            |       11 |      50 |     22% |
+| `string.h`         |        5 |      21 |     24% |
+| `list.h`           |       12 |      50 |     24% |
+| `swisstable.h`     |        5 |      20 |     25% |
+| `inplace_vector.h` |       10 |      39 |     26% |
+| `strv.h`           |        6 |      23 |     26% |
+| `hashmap.h`        |        6 |      22 |     27% |
+| `deque.h`          |       12 |      41 |     29% |
+| `vector.h`         |       14 |      39 |     36% |
+| `span.h`           |        4 |      11 |     36% |
+| `btree_set.h`      |       14 |      28 |     50% |
+| `flat_set.h`       |        8 |      16 |     50% |
+| `priority_queue.h` |        3 |       6 |     50% |
+| `numeric.h`        |       13 |      22 |     59% |
+| `flat_map.h`       |        2 |       3 |     67% |
+| `map.h`            |        2 |       3 |     67% |
+| `unordered_map.h`  |        3 |       3 |    100% |
+| **total**          |  **181** | **682** | **27%** |
 
 TODO:
 

@@ -91,9 +91,12 @@ for my $h (sort keys %methods) {
     push @rows, [$h, $cov, $total, 100 * $cov / $total];
 }
 if ($md) {
-    print "| header | verified | public | % |\n|---|---:|---:|---:|\n";
-    printf "| %s | %d | %d | %.0f%% |\n", @$_ for sort { $a->[3] <=> $b->[3] } @rows;
-    printf "| **total** | %d | %d | %.0f%% |\n", $tc, $tt, 100 * $tc / $tt;
+    my $fmt = "| %-18s | %8s | %7s | %7s |\n";
+    printf $fmt, 'header', 'verified', 'public', '%';
+    print "|--------------------|---------:|--------:|--------:|\n";
+    printf $fmt, "`$_->[0]`", $_->[1], $_->[2], sprintf('%.0f%%', $_->[3])
+        for sort { $a->[3] <=> $b->[3] or $a->[0] cmp $b->[0] } @rows;
+    printf $fmt, '**total**', "**$tc**", "**$tt**", sprintf('**%.0f%%**', 100 * $tc / $tt);
 }
 else {
     printf "%-18s %4d/%-4d %5.1f%%\n", @$_ for sort { $a->[3] <=> $b->[3] } @rows;
