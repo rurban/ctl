@@ -239,7 +239,8 @@ Using a mix of 3way and 2way comparators may lead to **endless loops** with cert
 sequences only. The STL does nothing against it, we try to detect this at least in the
 set core methods.
 
-The CTL is **formally verified** via cbmc and satabs models for most core functions, the
+The CTL is **formally verified** via bounded model checking with esbmc (or cbmc)
+for most core functions of all containers (`make verify`, see `tests/verify/`), the
 STL not. Several STL bugs and limitations have been found by our extensive test suite. See
 also [cprover.org/stl/](http://www.cprover.org/stl/) for <vector> and <list> verifications.
 

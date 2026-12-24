@@ -248,24 +248,23 @@ ${srccc} : ${srccc}.cc .cflags ${H}
 
 VERIFY = ${subst .c,, ${wildcard tests/verify/*.c}}
 
-tests/verify/set-erase tests/verify/set-find : tests/verify/set-erase.c \
-	                                       tests/verify/set-find.c .cflags ${H}
-	${CC} ${CFLAGS} -o $@ $@.c && ./$@
-	-cbmc --unwind 6 -I. $@.c
+ESBMC ?= esbmc
+VERIFY_UNWIND ?= 6
+VERIFY_TIMEOUT ?= 600
+ESBMC_CHECKS = --force-malloc-success --force-realloc-success \
+  --memory-leak-check --overflow-check --no-unwinding-assertions \
+  --smt-during-symex --smt-symex-guard \
+  --unwind ${VERIFY_UNWIND} --timeout ${VERIFY_TIMEOUT}s
 
-.for srcc1 in ${subst .c,, ${wildcard tests/verify/*-1.c}}
-${srcc1} : ${srcc1}.c .cflags ${H}
+# see GNUmakefile: native run, then esbmc (with a solver), else cbmc
+.for srcv in ${VERIFY}
+${srcv} : ${srcv}.c tests/verify/verify.h .cflags ${H}
 	${CC} ${CFLAGS} -o $@ $@.c && ./$@
-	-cbmc --unwind 4 -I. $@.c
-.endfor
-.for srcc2 in ${subst .c,, ${wildcard tests/verify/*-2.c}}
-${srcc2} : ${srcc2}.c .cflags ${H}
-	${CC} ${CFLAGS} -o $@ $@.c && ./$@
-	-cbmc --unwind 6 -I. $@.c
-	-for c in `tests/verify/all_claims.sh $@.c`; do \
-	     echo satabs --claim "$$c" -I. $@.c; \
-             timeout 5m satabs --concurrency --max-threads 4 --iterations 24 --claim "$$c" -I. $@.c; \
-         done
+	if ${ESBMC} --list-solvers 2>&1 | grep -qE 'z3|boolector|bitwuzla|cvc5'; then \
+	  ${ESBMC} ${ESBMC_CHECKS} --quiet -I. -DVERIFY_NONDET $@.c; \
+	elif command -v cbmc >/dev/null 2>&1; then \
+	  cbmc --unwind ${VERIFY_UNWIND} --compact-trace -I. -DVERIFY_NONDET $@.c; \
+	fi
 .endfor
 
 verify: ${VERIFY}

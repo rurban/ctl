@@ -243,29 +243,42 @@ compile_commands.json : $(H) GNUmakefile
 
 examples: $(EXAMPLES)
 
+# Each tests/verify/*.c is compiled and run natively with fixed values, then
+# model checked with nondeterministic values (-DVERIFY_NONDET, see
+# tests/verify/verify.h). Prefers esbmc (needs a build with a solver, e.g.
+# the release binary), falls back to cbmc, else only runs natively.
+# Override with VERIFIER=esbmc|cbmc|none, ESBMC=/path/to/esbmc.
 VERIFY = $(patsubst %.c,%, $(wildcard tests/verify/*.c))
+ESBMC ?= esbmc
+VERIFY_UNWIND ?= 6
+VERIFY_TIMEOUT ?= 600
+ESBMC_CHECKS = --force-malloc-success --force-realloc-success           \
+  --memory-leak-check --overflow-check --no-unwinding-assertions        \
+  --smt-during-symex --smt-symex-guard                                  \
+  --unwind $(VERIFY_UNWIND) --timeout $(VERIFY_TIMEOUT)s
 CBMC_CHECKS=--bounds-check --pointer-check --memory-leak-check            \
   --div-by-zero-check --signed-overflow-check --unsigned-overflow-check   \
   --pointer-overflow-check --conversion-check --undefined-shift-check     \
-  --float-overflow-check --nan-check --enum-range-check
-  # cbmc 5.12.1: --pointer-primitive-check
+  --float-overflow-check --nan-check --enum-range-check                   \
+  --depth 6 --unwind $(VERIFY_UNWIND)
+# detected lazily, once, only when a verify target needs it
+VERIFIER_DETECT = $(shell \
+  if $(ESBMC) --list-solvers 2>&1 | grep -qE 'z3|boolector|bitwuzla|cvc5'; then echo esbmc; \
+  elif command -v cbmc >/dev/null 2>&1; then echo cbmc; else echo none; fi)
+VERIFIER ?= $(eval VERIFIER := $(VERIFIER_DETECT))$(VERIFIER)
 
-tests/verify/% : tests/verify/%.c $(H)
+tests/verify/% : tests/verify/%.c tests/verify/verify.h $(H)
 	$(CC) $(CFLAGS) $@.c -o $@ && ./$@
-	if which cbmc; then \
-          cbmc $(CBMC_CHECKS) --compact-trace --depth 6  --unwind 6 -I. $@.c; \
-        else true; fi
-tests/verify/%-2 : tests/verify/%-2.c $(H)
-	$(CC) $(CFLAGS) $@.c -o $@ && ./$@
-	if which cbmc; then \
-          cbmc $(CBMC_CHECKS) --compact-trace --depth 6 --unwind 6 -I. $@.c; \
-        else true; fi
-	#if which satabs; then for c in `tests/verify/all_claims.sh $@.c`; do \
-        #    echo satabs --claim "$$c" -I. $@.c; \
-        #    timeout 5m satabs --concurrency --max-threads 4 --iterations 24 --claim "$$c" -I. $@.c; \
-        #  done; else true; fi
+	@case "$(VERIFIER)" in \
+	  esbmc) echo $(ESBMC) $(ESBMC_CHECKS) --quiet -I. -DVERIFY_NONDET $@.c; \
+	         $(ESBMC) $(ESBMC_CHECKS) --quiet -I. -DVERIFY_NONDET $@.c ;; \
+	  cbmc)  echo cbmc $(CBMC_CHECKS) --compact-trace -I. -DVERIFY_NONDET $@.c; \
+	         cbmc $(CBMC_CHECKS) --compact-trace -I. -DVERIFY_NONDET $@.c ;; \
+	  *)     echo "no esbmc (with a solver) or cbmc found: $@ only run natively" ;; \
+	esac
 
 verify: $(VERIFY)
+	@echo "verified with $(VERIFIER)"
 
 cppcheck:
 	cppcheck -j4 -I. --check-level=exhaustive tests/func/

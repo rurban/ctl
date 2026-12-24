@@ -1,7 +1,5 @@
-/*
-  cbmc --trace --unwind 12 -I. tests/verify/vector-1.c
-*/
-#include <assert.h>
+/* make tests/verify/vector-2 */
+#include "verify.h"
 
 #define POD
 #define T int

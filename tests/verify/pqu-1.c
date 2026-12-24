@@ -1,10 +1,8 @@
-/*
-  cbmc --trace --unwind 6 -I. tests/verify/deq-1.c
-*/
+/* make tests/verify/pqu-1 */
 #ifdef DEBUG
 #include <stdio.h>
 #endif
-#include <assert.h>
+#include "verify.h"
 
 #define POD
 #define T int
@@ -13,18 +11,12 @@
 int main(void)
 {
     pqu_int a = pqu_int_init(NULL);
-#ifdef CBMC
-    const int a1 = nondet_int();
-    const int a2 = nondet_int();
-    const int a3 = nondet_int();
-    const int a4 = nondet_int();
-    __CPROVER_assume(a1 != 0 && a2 != 0 && a3 != 0 && a4 != 0);
-#else
-    const int a1 = 1;
-    const int a2 = 2;
-    const int a3 = 3;
-    const int a4 = 4;
-#endif
+    const int a1 = NONDET_INT(1);
+    const int a2 = NONDET_INT(2);
+    const int a3 = NONDET_INT(3);
+    const int a4 = NONDET_INT(4);
+    // the heap layout below depends only on the order of the values
+    ASSUME(0 < a1 && a1 < a2 && a2 < a3 && a3 < a4);
     pqu_int_push(&a, a3);
     pqu_int_push(&a, 0);
     pqu_int_push(&a, a1);

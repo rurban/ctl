@@ -72,3 +72,7 @@ a.out
 /perf.data*
 # generate via make clean; bear make
 /compile_commands.json
+/tests/verify/*
+!/tests/verify/*.c
+!/tests/verify/*.h
+!/tests/verify/*.cbmc-*

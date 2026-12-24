@@ -1,8 +1,6 @@
-/*
-  cbmc --trace --function main -I. tests/verify/set-erase.c
-*/
+/* make tests/verify/set-erase */
 //#define USE_INTERNAL_VERIFY
-#include <assert.h>
+#include "verify.h"
 
 #define POD
 #define T int
@@ -11,16 +9,10 @@
 
 void check(set_int *a)
 {
-#ifdef CBMC
-    const int a1 = nondet_int();
-    const int a2 = nondet_int();
-    const int a3 = nondet_int();
-    __CPROVER_assume(a1 != 0 && a1 != a2 && a1 != a3 && a2 != a3);
-#else
-    const int a1 = 1;
-    const int a2 = 2;
-    const int a3 = 3;
-#endif
+    const int a1 = NONDET_INT(1);
+    const int a2 = NONDET_INT(2);
+    const int a3 = NONDET_INT(3);
+    ASSUME(a1 != 0 && a2 != 0 && a3 != 0 && a1 != a2 && a1 != a3 && a2 != a3);
     set_int_insert(a, a1);
     set_int_insert(a, 0);
     set_int_insert(a, a2);

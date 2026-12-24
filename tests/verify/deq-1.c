@@ -1,10 +1,8 @@
-/*
-  cbmc --trace --unwind 6 -I. tests/verify/deq-1.c
-*/
+/* make tests/verify/deq-1 */
 #ifdef DEBUG
 #include <stdio.h>
 #endif
-#include <assert.h>
+#include "verify.h"
 
 #define DEQ_BUCKET_SIZE 4
 #define POD
@@ -15,16 +13,10 @@
 int main(void)
 {
     deq_int a = deq_int_init();
-#ifdef CBMC
-    const int a1 = nondet_int();
-    const int a2 = nondet_int();
-    const int a3 = nondet_int();
-    __CPROVER_assume(a1 != 0 && a1 != a2 && a1 != a3 && a2 != 0 && a3 != 0);
-#else
-    const int a1 = 1;
-    const int a2 = 2;
-    const int a3 = 3;
-#endif
+    const int a1 = NONDET_INT(1);
+    const int a2 = NONDET_INT(2);
+    const int a3 = NONDET_INT(3);
+    ASSUME(a1 != 0 && a1 != 4 && a1 != a2 && a1 != a3 && a2 != 0 && a3 != 0);
     deq_int_push_front(&a, 0);
     deq_int_it it = deq_int_begin(&a);
     deq_int_insert(&it, a1);

@@ -1,10 +1,8 @@
-/*
-  cbmc --trace --unwind 12 -I. tests/verify/list-1.c
-*/
+/* make tests/verify/list-1 */
 #ifdef DEBUG
 #include <stdio.h>
 #endif
-#include <assert.h>
+#include "verify.h"
 
 #define POD
 #define T int
@@ -14,18 +12,11 @@
 int main(void)
 {
     list_int a = list_int_init();
-#ifdef CBMC
-    const int a1 = nondet_int();
-    const int a2 = nondet_int();
-    const int a3 = nondet_int();
-    const int a4 = nondet_int();
-    __CPROVER_assume(a1 != 0 && a2 != 0 && a3 != 0 && a4 != 0);
-#else
-    const int a1 = 1;
-    const int a2 = 2;
-    const int a3 = 3;
-    const int a4 = 4;
-#endif
+    const int a1 = NONDET_INT(1);
+    const int a2 = NONDET_INT(2);
+    const int a3 = NONDET_INT(3);
+    const int a4 = NONDET_INT(4);
+    ASSUME(a1 != 0 && a2 != 0 && a3 != 0 && a4 != 0);
     list_int_push_back(&a, a1);
     list_int_push_back(&a, a2);
     list_int_push_back(&a, a3);

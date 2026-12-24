@@ -1,8 +1,6 @@
-/*
-  cbmc --compact-trace --depth 6 --unwind 6 --function main -I. tests/verify/set-find.c
-*/
+/* make tests/verify/set-find */
 //#define USE_INTERNAL_VERIFY
-#include <assert.h>
+#include "verify.h"
 
 #define POD
 #define T int

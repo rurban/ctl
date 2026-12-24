@@ -1,10 +1,8 @@
-/*
-  cbmc --trace --unwind 6 -I. tests/verify/array-1.c
-*/
+/* make tests/verify/array-2 */
 #ifdef DEBUG
 #include <stdio.h>
 #endif
-#include <assert.h>
+#include "verify.h"
 
 #define POD
 #define T int
