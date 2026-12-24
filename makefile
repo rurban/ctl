@@ -254,13 +254,17 @@ VERIFY_UNWIND ?= 6
 VERIFY_TIMEOUT ?= 120
 # tests known to need more than VERIFY_TIMEOUT per checker run
 VERIFY_TIMEOUT_SLOW ?= 600
-VERIFY_TIMEOUT_btst-iter = ${VERIFY_TIMEOUT_SLOW}
 VERIFY_TIMEOUT_uset-1 = ${VERIFY_TIMEOUT_SLOW}
-VERIFY_TIMEOUT_vec-algo = ${VERIFY_TIMEOUT_SLOW}
+.for s in btst-iter btst-iter-prev btst-iter-pos btst-iter-adv btst-iter-dist \
+  btst-iter-range btst-iter-range2
+VERIFY_TIMEOUT_${s} = ${VERIFY_TIMEOUT_SLOW}
+.endfor
+# sorting 3 values recurses at most 3 deep: unwind 4 is complete (checked
+# with unwinding assertions), the default 6 does not finish in 20 minutes
+VERIFY_UNWIND_vec-sort = 4
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success \
   --memory-leak-check --overflow-check --no-unwinding-assertions \
-  --smt-during-symex --smt-symex-guard \
-  --unwind ${VERIFY_UNWIND}
+  --smt-during-symex --smt-symex-guard
 
 # see GNUmakefile: native run, then esbmc (with a solver), else cbmc
 .for srcv in ${VERIFY}
@@ -268,9 +272,12 @@ ${srcv} : ${srcv}.c tests/verify/verify.h .cflags ${H}
 	${CC} ${CFLAGS} -o $@ $@.c && ./$@
 	if ${ESBMC} --list-solvers 2>&1 | grep -qE 'z3|boolector|bitwuzla|cvc5'; then \
 	  timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}} ${ESBMC} ${ESBMC_CHECKS} \
+	    --unwind ${VERIFY_UNWIND_${srcv:T}:U${VERIFY_UNWIND}} \
 	    --quiet -I. -DVERIFY_NONDET $@.c; \
 	elif command -v cbmc >/dev/null 2>&1; then \
-	  timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}} cbmc --unwind ${VERIFY_UNWIND} --compact-trace -I. -DVERIFY_NONDET $@.c; \
+	  timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}} cbmc \
+	    --unwind ${VERIFY_UNWIND_${srcv:T}:U${VERIFY_UNWIND}} \
+	    --compact-trace -I. -DVERIFY_NONDET $@.c; \
 	fi
 .endfor
 
@@ -279,7 +286,7 @@ verify: ${VERIFY}
 # fails below VERIFY_COVERAGE_MIN percent of the public methods verified
 VERIFY_COVERAGE_MIN ?= 98
 # cases that time out even with VERIFY_TIMEOUT_SLOW: not counted as verified
-VERIFY_TIMEDOUT = btst-iter vec-algo
+VERIFY_TIMEDOUT =
 verify-coverage: api.lst
 	perl tests/verify/coverage.pl --min=${VERIFY_COVERAGE_MIN} --exclude="${VERIFY_TIMEDOUT}"
 

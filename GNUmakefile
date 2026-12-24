@@ -255,9 +255,13 @@ VERIFY_UNWIND ?= 6
 # seconds per model checker run, enforced by timeout(1): exit code 124
 VERIFY_TIMEOUT ?= 120
 # tests known to need more than VERIFY_TIMEOUT per checker run
-VERIFY_SLOW = tests/verify/btst-iter tests/verify/uset-1 tests/verify/vec-algo
+VERIFY_SLOW = $(addprefix tests/verify/, uset-1 btst-iter btst-iter-prev \
+  btst-iter-pos btst-iter-adv btst-iter-dist btst-iter-range btst-iter-range2)
 VERIFY_TIMEOUT_SLOW ?= 600
 $(VERIFY_SLOW): VERIFY_TIMEOUT = $(VERIFY_TIMEOUT_SLOW)
+# sorting 3 values recurses at most 3 deep: unwind 4 is complete (checked
+# with unwinding assertions), the default 6 does not finish in 20 minutes
+tests/verify/vec-sort: VERIFY_UNWIND = 4
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success           \
   --memory-leak-check --overflow-check --no-unwinding-assertions        \
   --smt-during-symex --smt-symex-guard                                  \
@@ -292,7 +296,7 @@ verify: $(VERIFY)
 # fails below VERIFY_COVERAGE_MIN percent of the public methods verified
 VERIFY_COVERAGE_MIN ?= 98
 # cases that time out even with VERIFY_TIMEOUT_SLOW: not counted as verified
-VERIFY_TIMEDOUT = btst-iter vec-algo
+VERIFY_TIMEDOUT =
 verify-coverage: api.lst
 	perl tests/verify/coverage.pl --min=$(VERIFY_COVERAGE_MIN) --exclude="$(VERIFY_TIMEDOUT)"
 

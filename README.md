@@ -311,9 +311,11 @@ swisstable and hashmap, plus all `algorithm.h` and `numeric.h` algorithms.
 methods, `-md` prints this table) counts the public methods per header (from
 `api.lst`, without `_` helpers; the common `bits/container.h` methods are not
 counted) that a `tests/verify/*.c` case calls, and fails below
-`VERIFY_COVERAGE_MIN` (98%). Cases that time out (`VERIFY_TIMEDOUT`:
-btst-iter, vec-algo) are not counted, so only actually verified methods
-count. CI runs it in the verify job.
+`VERIFY_COVERAGE_MIN` (98%). Cases listed in `VERIFY_TIMEDOUT` (those that
+time out) would not be counted; currently every case finishes. The slower
+cases (`VERIFY_SLOW`: uset-1 and the btst-iter* cases) get
+`VERIFY_TIMEOUT_SLOW` (600s), and vec-sort runs with `--unwind 4`, which is
+complete for sorting 3 values. CI runs it in the verify job.
 **All 682 public methods are verified: 100%.**
 
 | header             | verified |  public |       % |
@@ -345,8 +347,10 @@ count. CI runs it in the verify job.
 
 TODO:
 
-* `btst-iter` and `vec-algo` exceed even `VERIFY_TIMEOUT_SLOW` (600s) in CI;
-  timeouts are reported as warnings there. Split them into smaller cases.
+* The btree_set iterator cases use a fixed tree of 4 values (3 1 4 2, which
+  splits the root); all insert orders of 4 values are only checked for the
+  tree shape and front/back (btst-ins4). Traversing a tree built from
+  unconstrained values exceeds 20 minutes.
 * deque `sort` and `sort_range` are only verified with fixed values: with
   unconstrained values the recursive quicksort exceeds 600s.
 
