@@ -284,6 +284,40 @@ The full CI suite is run via: (1-2 hrs)
 ./ci-all.sh
 ```
 
+### Formal verification
+
+```shell
+make verify
+make verify VERIFY_TIMEOUT=600   # seconds per checker run, default 120
+make verify VERIFIER=cbmc        # or esbmc, none
+```
+
+`make verify` builds and runs each `tests/verify/*.c` natively, then model
+checks it with [esbmc](https://github.com/esbmc/esbmc) (with a built-in solver),
+falling back to cbmc. The checker runs with nondeterministic inputs via
+`tests/verify/verify.h` (`NONDET_INT()`, `ASSUME()`), so each assertion holds
+for all values, not just the fixed native ones. Each checker run is capped by
+`VERIFY_TIMEOUT`. The verify cases cover most containers: vector, string,
+array, deque, list, forward_list, stack/queue, priority_queue, set, map,
+unordered_set, unordered_map, flat_set, flat_map, flat_multiset,
+flat_multimap, btree_set, bvector, inplace_vector, hive, span, strv,
+swisstable, hashmap and some algorithms.
+
+Bugs found and fixed by verification:
+
+* map `insert_or_assign` on an existing key freed the tree node and kept
+  using it (use-after-free).
+* unordered_map `insert_or_assign` and `insert_or_assign_found` kept the old
+  value instead of assigning the new one.
+* forward_list `unique` left runs of three or more equal elements.
+* `unordered_set.h` and `vector.h` lacked `#include <string.h>`.
+
+esbmc 8.9 reports a false memory leak for memory from `realloc(p, n)` with a
+NULL-valued pointer variable `p` that is later freed
+([esbmc/esbmc#13181](https://github.com/esbmc/esbmc/issues/13181)).
+`verify.h` works around it under esbmc by calling `malloc` when the pointer
+is NULL.
+
 To generate the manpages or run `make install` install the `ronn` gem.
 
 For maintaining CTL, a container templated to type `int` can be
