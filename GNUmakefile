@@ -286,8 +286,10 @@ tests/verify/% : tests/verify/%.c tests/verify/verify.h $(H)
 verify: $(VERIFY)
 	@echo "verified with $(VERIFIER)"
 
+# fails below VERIFY_COVERAGE_MIN percent of the public methods verified
+VERIFY_COVERAGE_MIN ?= 75
 verify-coverage: api.lst
-	perl tests/verify/coverage.pl
+	perl tests/verify/coverage.pl --min=$(VERIFY_COVERAGE_MIN)
 
 cppcheck:
 	cppcheck -j4 -I. --check-level=exhaustive tests/func/

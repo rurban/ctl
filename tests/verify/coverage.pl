@@ -5,12 +5,15 @@
 # A method of header H counts as verified when a verify test calls it through
 # a container prefix instantiating H (e.g. stack_int_push_back covers deque.h
 # push_back). algorithm.h and numeric.h methods count for any container.
-# Usage: perl tests/verify/coverage.pl [-v] [-md]   (-v: list unverified methods)
+# Usage: perl tests/verify/coverage.pl [-v] [-md] [--min=PCT]
+#   -v: list unverified methods, -md: markdown table,
+#   --min=PCT: exit 1 when the total coverage is below PCT percent.
 use strict;
 use warnings;
 
 my $verbose = grep { $_ eq '-v' } @ARGV;
 my $md      = grep { $_ eq '-md' } @ARGV;
+my ($min)   = map { /^--min=(\d+(?:\.\d+)?)$/ ? $1 : () } @ARGV;
 
 # header => container prefixes (regex) whose calls can reach its methods
 my %prefixes = (
@@ -107,4 +110,8 @@ if ($verbose) {
         my @miss = sort grep { !$covered{$h}{$_} } keys %{ $methods{$h} };
         print "$h: @miss\n" if @miss;
     }
+}
+if (defined $min && 100 * $tc / $tt < $min) {
+    printf STDERR "verify coverage %.1f%% is below the minimum %s%%\n", 100 * $tc / $tt, $min;
+    exit 1;
 }

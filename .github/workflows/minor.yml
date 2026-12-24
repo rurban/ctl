@@ -79,6 +79,12 @@ jobs:
         if [ "$status" -ne 0 ] && [ -z "$errors" ]; then
           exit "$status"
         fi
+    - name: verify coverage
+      # runs even when make verify failed; low coverage is a hard failure
+      if: ${{ !cancelled() }}
+      run: |
+        make api.lst
+        make verify-coverage VERIFY_COVERAGE_MIN=75
   windows:
     runs-on: windows-latest
     steps:
