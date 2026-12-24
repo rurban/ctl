@@ -121,6 +121,7 @@ TESTS = \
 	tests/func/test_unordered_set_sleep \
 	tests/func/test_double_array \
 	tests/func/test_int_vector \
+	tests/func/test_numeric \
 	tests/func/test_vec_capacity \
 	tests/func/test_str_capacity \
 	tests/func/test_integral \
@@ -349,6 +350,9 @@ tests/func/test_double_array:   .cflags ${COMMON_H} tests/test.h ctl/array.h \
 	${CXX} ${CXXFLAGS} -o $@ $@.cc
 tests/func/test_int_vector: .cflags ${COMMON_H} tests/test.h ctl/vector.h \
                           tests/func/test_int_vector.cc
+	${CXX} ${CXXFLAGS} -o $@ $@.cc
+tests/func/test_numeric: .cflags ${COMMON_H} tests/test.h ctl/vector.h ctl/list.h ctl/numeric.h \
+                          tests/func/test_numeric.cc
 	${CXX} ${CXXFLAGS} -o $@ $@.cc
 
 compile_commands.json : $(H) makefile

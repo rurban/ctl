@@ -104,6 +104,26 @@ OLD_MAIN
     TEST(REVERSE_RANGE)                                                                                                \
     TEST(IOTA)                                                                                                         \
     TEST(IOTA_RANGE)                                                                                                   \
+    TEST(ACCUMULATE)                                                                                                   \
+    TEST(ACCUMULATE_RANGE)                                                                                             \
+    TEST(REDUCE)                                                                                                       \
+    TEST(REDUCE_RANGE)                                                                                                 \
+    TEST(TRANSFORM_REDUCE)                                                                                             \
+    TEST(TRANSFORM_REDUCE_RANGE)                                                                                       \
+    TEST(INNER_PRODUCT)                                                                                                \
+    TEST(INNER_PRODUCT_RANGE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE_RANGE)                                                                                    \
+    TEST(PARTIAL_SUM)                                                                                                  \
+    TEST(PARTIAL_SUM_RANGE)                                                                                            \
+    TEST(INCLUSIVE_SCAN)                                                                                               \
+    TEST(INCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(EXCLUSIVE_SCAN)                                                                                               \
+    TEST(EXCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(TRANSFORM_INCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_INCLUSIVE_SCAN_RANGE)                                                                               \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN_RANGE)                                                                               \
     TEST(SHUFFLE)                                                                                                      \
     TEST(SHUFFLE_RANGE)                                                                                                \
     TEST(ASSIGN_RANGE)                                                                                                 \
@@ -278,6 +298,52 @@ char STR_bintrans(const char &s1, const char &s2)
 {
     return s1 ^ s2;
 }
+
+// Wrapping char arithmetic, computed in unsigned char.
+static char wplus(char *a, char *b)
+{
+    return (char)(unsigned char)((unsigned char)*a + (unsigned char)*b);
+}
+static char wminus(char *a, char *b)
+{
+    return (char)(unsigned char)((unsigned char)*a - (unsigned char)*b);
+}
+static char wmult(char *a, char *b)
+{
+    return (char)(unsigned char)((unsigned char)*a * (unsigned char)*b);
+}
+static char half(char *a)
+{
+    return (char)((unsigned char)*a >> 1);
+}
+static char Wplus(char a, char b)
+{
+    return wplus(&a, &b);
+}
+static char Wminus(char a, char b)
+{
+    return wminus(&a, &b);
+}
+static char Wmult(char a, char b)
+{
+    return wmult(&a, &b);
+}
+static char Half(char a)
+{
+    return half(&a);
+}
+#if __cplusplus < 201703L
+// C++17 exclusive scans for older standards
+template <class It, class F, class G> static void ex_scan(It first, It last, char init, F op, G tr)
+{
+    for (; first != last; ++first)
+    {
+        char t = tr(*first);
+        *first = init;
+        init = op(init, t);
+    }
+}
+#endif
 
 static void gen_strings(str *a, std::string &b, size_t size)
 {
@@ -1156,6 +1222,185 @@ int main(void)
                 LOG("\"%.*s\"\n", (int)(last_b1 - first_b1), range_a1.ref);
                 std::iota(first_b1, last_b1, 'a');
                 LOG("%s\n", b.c_str());
+                CHECK(a, b);
+                break;
+            }
+            case TEST_ACCUMULATE: {
+                assert(str_accumulate(&a, value, NULL) == std::accumulate(b.begin(), b.end(), value));
+                assert(str_accumulate(&a, value, wplus) == std::accumulate(b.begin(), b.end(), value, Wplus));
+                assert(str_accumulate(&a, value, wminus) == std::accumulate(b.begin(), b.end(), value, Wminus));
+                break;
+            }
+            case TEST_ACCUMULATE_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                assert(str_accumulate_range(&range_a1, value, wminus) ==
+                       std::accumulate(first_b1, last_b1, value, Wminus));
+                assert(str_accumulate_range(&range_a1, value, NULL) == std::accumulate(first_b1, last_b1, value));
+                break;
+            }
+            case TEST_REDUCE: {
+                // only associative and commutative ops give a defined result
+                assert(str_reduce(&a, value, wplus) == std::accumulate(b.begin(), b.end(), value, Wplus));
+                assert(str_reduce(&a, value, NULL) == std::accumulate(b.begin(), b.end(), value));
+                break;
+            }
+            case TEST_REDUCE_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                assert(str_reduce_range(&range_a1, value, wmult) == std::accumulate(first_b1, last_b1, value, Wmult));
+                break;
+            }
+            case TEST_TRANSFORM_REDUCE: {
+                char r =
+                    std::accumulate(b.begin(), b.end(), value, [](char acc, char x) { return Wplus(acc, Half(x)); });
+                assert(str_transform_reduce(&a, value, wplus, half) == r);
+                break;
+            }
+            case TEST_TRANSFORM_REDUCE_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                char r =
+                    std::accumulate(first_b1, last_b1, value, [](char acc, char x) { return Wplus(acc, Half(x)); });
+                assert(str_transform_reduce_range(&range_a1, value, wplus, half) == r);
+                break;
+            }
+            case TEST_INNER_PRODUCT: {
+                gen_strings(&aa, bb, TEST_RAND(TEST_MAX_SIZE));
+                assert(str_inner_product(&a, &aa, value, wplus, wmult) ==
+                       std::inner_product(b.begin(), b.begin() + (MIN(b.size(), bb.size())), bb.begin(), value, Wplus,
+                                          Wmult));
+                assert(str_inner_product(&a, &aa, value, wminus, wplus) ==
+                       std::inner_product(b.begin(), b.begin() + (MIN(b.size(), bb.size())), bb.begin(), value, Wminus,
+                                          Wplus));
+                assert(str_inner_product(&a, &aa, value, NULL, NULL) ==
+                       std::inner_product(b.begin(), b.begin() + (MIN(b.size(), bb.size())), bb.begin(), value));
+                str_free(&aa);
+                break;
+            }
+            case TEST_INNER_PRODUCT_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                gen_strings(&aa, bb, a.size);
+                str_it r2 = str_it_begin(&aa);
+                assert(str_inner_product_range(&range_a1, &r2, value, wminus, wmult) ==
+                       std::inner_product(first_b1, last_b1, bb.begin(), value, Wminus, Wmult));
+                str_free(&aa);
+                break;
+            }
+            case TEST_ADJACENT_DIFFERENCE: {
+                str_adjacent_difference(&a, wminus);
+                std::adjacent_difference(b.begin(), b.end(), b.begin(), Wminus);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_ADJACENT_DIFFERENCE_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                str_adjacent_difference_range(&range_a1, wminus);
+                std::adjacent_difference(first_b1, last_b1, first_b1, Wminus);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_PARTIAL_SUM: {
+                if (TEST_RAND(2))
+                {
+                    str_partial_sum(&a, NULL);
+                    std::partial_sum(b.begin(), b.end(), b.begin());
+                }
+                else
+                {
+                    str_partial_sum(&a, wplus);
+                    std::partial_sum(b.begin(), b.end(), b.begin(), Wplus);
+                }
+                CHECK(a, b);
+                break;
+            }
+            case TEST_PARTIAL_SUM_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                str_partial_sum_range(&range_a1, wminus);
+                std::partial_sum(first_b1, last_b1, first_b1, Wminus);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_INCLUSIVE_SCAN: {
+                str_inclusive_scan(&a, wminus);
+#if __cplusplus >= 201703L
+                std::inclusive_scan(b.begin(), b.end(), b.begin(), Wminus);
+#else
+                std::partial_sum(b.begin(), b.end(), b.begin(), Wminus);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_INCLUSIVE_SCAN_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                str_inclusive_scan_range(&range_a1, wmult);
+#if __cplusplus >= 201703L
+                std::inclusive_scan(first_b1, last_b1, first_b1, Wmult);
+#else
+                std::partial_sum(first_b1, last_b1, first_b1, Wmult);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_EXCLUSIVE_SCAN: {
+                str_exclusive_scan(&a, value, wminus);
+#if __cplusplus >= 201703L
+                std::exclusive_scan(b.begin(), b.end(), b.begin(), value, Wminus);
+#else
+                ex_scan(b.begin(), b.end(), value, Wminus, [](char x) { return x; });
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_EXCLUSIVE_SCAN_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                str_exclusive_scan_range(&range_a1, value, wmult);
+#if __cplusplus >= 201703L
+                std::exclusive_scan(first_b1, last_b1, first_b1, value, Wmult);
+#else
+                ex_scan(first_b1, last_b1, value, Wmult, [](char x) { return x; });
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_INCLUSIVE_SCAN: {
+                str_transform_inclusive_scan(&a, wminus, half);
+#if __cplusplus >= 201703L
+                std::transform_inclusive_scan(b.begin(), b.end(), b.begin(), Wminus, Half);
+#else
+                std::transform(b.begin(), b.end(), b.begin(), Half);
+                std::partial_sum(b.begin(), b.end(), b.begin(), Wminus);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_INCLUSIVE_SCAN_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                str_transform_inclusive_scan_range(&range_a1, wmult, half);
+#if __cplusplus >= 201703L
+                std::transform_inclusive_scan(first_b1, last_b1, first_b1, Wmult, Half);
+#else
+                std::transform(first_b1, last_b1, first_b1, Half);
+                std::partial_sum(first_b1, last_b1, first_b1, Wmult);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_EXCLUSIVE_SCAN: {
+                str_transform_exclusive_scan(&a, value, wminus, half);
+#if __cplusplus >= 201703L
+                std::transform_exclusive_scan(b.begin(), b.end(), b.begin(), value, Wminus, Half);
+#else
+                ex_scan(b.begin(), b.end(), value, Wminus, Half);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_EXCLUSIVE_SCAN_RANGE: {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                str_transform_exclusive_scan_range(&range_a1, value, wplus, half);
+#if __cplusplus >= 201703L
+                std::transform_exclusive_scan(first_b1, last_b1, first_b1, value, Wplus, Half);
+#else
+                ex_scan(first_b1, last_b1, value, Wplus, Half);
+#endif
                 CHECK(a, b);
                 break;
             }

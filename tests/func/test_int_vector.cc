@@ -71,6 +71,26 @@ OLD_MAIN
     TEST(TRANSFORM_IT)                                                                                                 \
     TEST(IOTA)                                                                                                         \
     TEST(IOTA_RANGE)                                                                                                   \
+    TEST(ACCUMULATE)                                                                                                   \
+    TEST(ACCUMULATE_RANGE)                                                                                             \
+    TEST(REDUCE)                                                                                                       \
+    TEST(REDUCE_RANGE)                                                                                                 \
+    TEST(TRANSFORM_REDUCE)                                                                                             \
+    TEST(TRANSFORM_REDUCE_RANGE)                                                                                       \
+    TEST(INNER_PRODUCT)                                                                                                \
+    TEST(INNER_PRODUCT_RANGE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE_RANGE)                                                                                    \
+    TEST(PARTIAL_SUM)                                                                                                  \
+    TEST(PARTIAL_SUM_RANGE)                                                                                            \
+    TEST(INCLUSIVE_SCAN)                                                                                               \
+    TEST(INCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(EXCLUSIVE_SCAN)                                                                                               \
+    TEST(EXCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(TRANSFORM_INCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_INCLUSIVE_SCAN_RANGE)                                                                               \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN_RANGE)                                                                               \
     TEST(MISMATCH)                                                                                                     \
     TEST(SEARCH)                                                                                                       \
     TEST(SEARCH_RANGE)                                                                                                 \
@@ -331,6 +351,50 @@ int pick_random(vec_int *a)
     }                                                                                                                  \
     else                                                                                                               \
         assert(_iter == b_end)
+
+// Wrapping (unsigned) arithmetic: the values go up to INT_MAX.
+static int wplus(int *a, int *b)
+{
+    return (int)((unsigned)*a + (unsigned)*b);
+}
+static int wminus(int *a, int *b)
+{
+    return (int)((unsigned)*a - (unsigned)*b);
+}
+static int wmult(int *a, int *b)
+{
+    return (int)((unsigned)*a * (unsigned)*b);
+}
+static int half(int *a)
+{
+    return *a / 2;
+}
+static int Wplus(int a, int b)
+{
+    return wplus(&a, &b);
+}
+static int Wminus(int a, int b)
+{
+    return wminus(&a, &b);
+}
+static int Wmult(int a, int b)
+{
+    return wmult(&a, &b);
+}
+static int Half(int a)
+{
+    return a / 2;
+}
+// C++17 exclusive scans for older standards
+template <class It, class F, class G> static void ex_scan(It first, It last, int init, F op, G tr)
+{
+    for (; first != last; ++first)
+    {
+        int t = tr(*first);
+        *first = init;
+        init = op(init, t);
+    }
+}
 
 static void gen_vectors(vec_int *a, std::vector<int> &b, size_t size)
 {
@@ -1129,6 +1193,188 @@ int main(void)
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
                 vec_int_iota_range(&range_a1, 0);
                 std::iota(first_b1, last_b1, 0);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_ACCUMULATE:
+            {
+                assert(vec_int_accumulate(&a, value, wplus) == std::accumulate(b.begin(), b.end(), value, Wplus));
+                assert(vec_int_accumulate(&a, value, wminus) == std::accumulate(b.begin(), b.end(), value, Wminus));
+                break;
+            }
+            case TEST_ACCUMULATE_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                assert(vec_int_accumulate_range(&range_a1, value, wminus) ==
+                       std::accumulate(first_b1, last_b1, value, Wminus));
+                break;
+            }
+            case TEST_REDUCE:
+            {
+                // only associative and commutative ops give a defined result
+                assert(vec_int_reduce(&a, value, wplus) == std::accumulate(b.begin(), b.end(), value, Wplus));
+                break;
+            }
+            case TEST_REDUCE_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                assert(vec_int_reduce_range(&range_a1, value, wmult) ==
+                       std::accumulate(first_b1, last_b1, value, Wmult));
+                break;
+            }
+            case TEST_TRANSFORM_REDUCE:
+            {
+                int r = std::accumulate(b.begin(), b.end(), value, [](int acc, int x) { return Wplus(acc, Half(x)); });
+                assert(vec_int_transform_reduce(&a, value, wplus, half) == r);
+                break;
+            }
+            case TEST_TRANSFORM_REDUCE_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                int r = std::accumulate(first_b1, last_b1, value, [](int acc, int x) { return Wplus(acc, Half(x)); });
+                assert(vec_int_transform_reduce_range(&range_a1, value, wplus, half) == r);
+                break;
+            }
+            case TEST_INNER_PRODUCT:
+            {
+                gen_vectors(&aa, bb, TEST_RAND(TEST_MAX_SIZE));
+                assert(vec_int_inner_product(&a, &aa, value, wplus, wmult) ==
+                       std::inner_product(b.begin(), b.begin() + (MIN(b.size(), bb.size())), bb.begin(), value, Wplus,
+                                          Wmult));
+                assert(vec_int_inner_product(&a, &aa, value, wminus, wplus) ==
+                       std::inner_product(b.begin(), b.begin() + (MIN(b.size(), bb.size())), bb.begin(), value, Wminus,
+                                          Wplus));
+                vec_int_free(&aa);
+                break;
+            }
+            case TEST_INNER_PRODUCT_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                gen_vectors(&aa, bb, a.size);
+                vec_int_it r2 = vec_int_begin(&aa);
+                assert(vec_int_inner_product_range(&range_a1, &r2, value, wminus, wmult) ==
+                       std::inner_product(first_b1, last_b1, bb.begin(), value, Wminus, Wmult));
+                vec_int_free(&aa);
+                break;
+            }
+            case TEST_ADJACENT_DIFFERENCE:
+            {
+                vec_int_adjacent_difference(&a, wminus);
+                std::adjacent_difference(b.begin(), b.end(), b.begin(), Wminus);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_ADJACENT_DIFFERENCE_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                vec_int_adjacent_difference_range(&range_a1, wminus);
+                std::adjacent_difference(first_b1, last_b1, first_b1, Wminus);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_PARTIAL_SUM:
+            {
+                vec_int_partial_sum(&a, wplus);
+                std::partial_sum(b.begin(), b.end(), b.begin(), Wplus);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_PARTIAL_SUM_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                vec_int_partial_sum_range(&range_a1, wminus);
+                std::partial_sum(first_b1, last_b1, first_b1, Wminus);
+                CHECK(a, b);
+                break;
+            }
+            case TEST_INCLUSIVE_SCAN:
+            {
+                vec_int_inclusive_scan(&a, wplus);
+#if __cplusplus >= 201703L
+                std::inclusive_scan(b.begin(), b.end(), b.begin(), Wplus);
+#else
+                std::partial_sum(b.begin(), b.end(), b.begin(), Wplus);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_INCLUSIVE_SCAN_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                vec_int_inclusive_scan_range(&range_a1, wmult);
+#if __cplusplus >= 201703L
+                std::inclusive_scan(first_b1, last_b1, first_b1, Wmult);
+#else
+                std::partial_sum(first_b1, last_b1, first_b1, Wmult);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_EXCLUSIVE_SCAN:
+            {
+                vec_int_exclusive_scan(&a, value, wplus);
+#if __cplusplus >= 201703L
+                std::exclusive_scan(b.begin(), b.end(), b.begin(), value, Wplus);
+#else
+                ex_scan(b.begin(), b.end(), value, Wplus, [](int x) { return x; });
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_EXCLUSIVE_SCAN_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                vec_int_exclusive_scan_range(&range_a1, value, wmult);
+#if __cplusplus >= 201703L
+                std::exclusive_scan(first_b1, last_b1, first_b1, value, Wmult);
+#else
+                ex_scan(first_b1, last_b1, value, Wmult, [](int x) { return x; });
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_INCLUSIVE_SCAN:
+            {
+                vec_int_transform_inclusive_scan(&a, wplus, half);
+#if __cplusplus >= 201703L
+                std::transform_inclusive_scan(b.begin(), b.end(), b.begin(), Wplus, Half);
+#else
+                std::transform(b.begin(), b.end(), b.begin(), Half);
+                std::partial_sum(b.begin(), b.end(), b.begin(), Wplus);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_INCLUSIVE_SCAN_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                vec_int_transform_inclusive_scan_range(&range_a1, wmult, half);
+#if __cplusplus >= 201703L
+                std::transform_inclusive_scan(first_b1, last_b1, first_b1, Wmult, Half);
+#else
+                std::transform(first_b1, last_b1, first_b1, Half);
+                std::partial_sum(first_b1, last_b1, first_b1, Wmult);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_EXCLUSIVE_SCAN:
+            {
+                vec_int_transform_exclusive_scan(&a, value, wplus, half);
+#if __cplusplus >= 201703L
+                std::transform_exclusive_scan(b.begin(), b.end(), b.begin(), value, Wplus, Half);
+#else
+                ex_scan(b.begin(), b.end(), value, Wplus, Half);
+#endif
+                CHECK(a, b);
+                break;
+            }
+            case TEST_TRANSFORM_EXCLUSIVE_SCAN_RANGE:
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                vec_int_transform_exclusive_scan_range(&range_a1, value, wminus, half);
+                // minus is not associative: std::transform_exclusive_scan may reorder
+                ex_scan(first_b1, last_b1, value, Wminus, Half);
                 CHECK(a, b);
                 break;
             }
