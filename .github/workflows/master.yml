@@ -60,7 +60,7 @@ jobs:
       timeout-minutes: 30
     - if: ${{ contains(matrix.MAKE, 'O0=1 SANITIZE=1 LONG=1') }}
       name: make verify
-      run:  ${{ matrix.MAKE }} verify
+      run:  make -j4 verify
   windows:
     runs-on: windows-latest
     steps:

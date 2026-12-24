@@ -56,7 +56,7 @@ jobs:
     - run:  ${{ matrix.MAKE }}
     - if: ${{ contains(matrix.MAKE, 'SANITIZE=1 O0=1') }}
       name: make verify
-      run:  ${{ matrix.MAKE }} verify
+      run:  make -j4 verify
   windows:
     runs-on: windows-latest
     steps:
