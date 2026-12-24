@@ -1152,6 +1152,11 @@ static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(T *))
     return erases;
 }
 
+static inline size_t JOIN(A, remove_if)(A *self, int (*_match)(T *))
+{
+    return JOIN(A, erase_if)(self, _match);
+}
+
 static inline A JOIN(A, copy)(A *self)
 {
     // LOG ("copy\norig size: %lu\n", self->size);

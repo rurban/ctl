@@ -158,8 +158,10 @@ static inline I *JOIN(I, advance)(I *iter, long i)
 // advance end only (*_n algos)
 static inline void JOIN(I, advance_end)(I *iter, long n)
 {
-    if (iter->ref + n <= iter->end && iter->ref + n >= JOIN(A, front)(iter->container))
-        iter->end += n;
+    // the new end must stay within [ref, container end]
+    T *end = iter->end + n;
+    if (end >= iter->ref && end <= &iter->container->vector[N])
+        iter->end = end;
 }
 
 static inline long JOIN(I, distance)(I *iter, I *other)
@@ -336,11 +338,10 @@ static inline void JOIN(A, free)(A *self)
     if (self->free)
         for (size_t i = 0; i < N; i++)
         {
+            // copy_if leaves zero holes: skip them, don't stop
             T *ref = &self->vector[i];
             if (!JOIN(A, zero)(ref))
                 self->free(ref);
-            else
-                break;
         }
 #endif
         // for security reasons?

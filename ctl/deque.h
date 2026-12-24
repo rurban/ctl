@@ -421,7 +421,11 @@ static inline size_t JOIN(A, erase_index)(A *self, size_t index)
 
 static inline I *JOIN(A, erase)(I *pos)
 {
-    pos->index = JOIN(A, erase_index)(pos->container, pos->index);
+    A *self = pos->container;
+    pos->index = JOIN(A, erase_index)(self, pos->index);
+    // elements shifted (and buckets may be freed): refresh the ref
+    if (pos->index < self->size)
+        pos->ref = JOIN(A, at)(self, pos->index);
     return pos;
 }
 
@@ -757,13 +761,16 @@ static inline void JOIN(A, insert_generic)(I *pos, GI *range)
     T* (*ref)(struct I*) = range->vtable.ref;
     int (*done)(struct I*) = range->vtable.done;
 
+    A *self = pos->container;
     while (!done(range))
     {
-        JOIN(A, insert)(pos, *ref(range));
+        JOIN(A, insert)(pos, self->copy(ref(range)));
         pos->index++;
-        //pos->end++;
+        pos->end++;
         next(range);
     }
+    if (pos->index < self->size)
+        pos->ref = JOIN(A, at)(self, pos->index);
 }
 
 #undef T

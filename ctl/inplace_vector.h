@@ -164,7 +164,10 @@ static inline I *JOIN(I, advance)(I *iter, long i)
 
 static inline void JOIN(I, advance_end)(I *iter, long n)
 {
-    if (iter->ref + n <= iter->end && iter->ref + n >= JOIN(A, front)(iter->container))
+    // the new end must stay within [ref, container end]
+    // compare offsets, not pointers: end + n may be outside the array
+    long pos = iter->end - iter->container->vector;
+    if (pos + n >= iter->ref - iter->container->vector && pos + n <= (long)iter->container->size)
         iter->end += n;
 }
 

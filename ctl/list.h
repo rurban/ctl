@@ -141,13 +141,30 @@ static inline I *JOIN(I, advance)(I *iter, long i)
     return iter;
 }
 
-// set end node
+// move the range end by n nodes. Unchanged if the new end would leave
+// [node, list end] (end NULL is the list end).
 static inline void JOIN(I, advance_end)(I *iter, long n)
 {
-    B *node = iter->node;
-    for (long i = 0; i < n && iter->node != iter->end; i++)
-        node = node->next;
-    iter->end = iter->node;
+    B *end = iter->end;
+    if (n >= 0)
+    {
+        for (long i = 0; i < n; i++)
+        {
+            if (!end)
+                return;
+            end = end->next;
+        }
+    }
+    else
+    {
+        for (long i = 0; i < -n; i++)
+        {
+            if (end == iter->node)
+                return;
+            end = end ? end->prev : iter->container->tail;
+        }
+    }
+    iter->end = end;
 }
 
 static inline long JOIN(I, distance)(I *iter, I *other)
@@ -634,7 +651,8 @@ static inline void JOIN(A, erase_generic)(A* self, GI *range)
         return;
     while (!done(range))
     {
-        JOIN(A, remove)(self, *ref(range));
+        // remove() consumes its value: pass a copy, the range is not ours
+        JOIN(A, remove)(self, self->copy(ref(range)));
         next(range);
     }
 }

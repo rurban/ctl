@@ -107,13 +107,13 @@ OLD_MAIN
     TEST(INTERSECTION_RANGE)                                                                                           \
     TEST(ASSIGN_RANGE)                                                                                                 \
     TEST(ASSIGN_GENERIC)                                                                                               \
-    TEST(DATA)
-
-#define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(GENERATE_N_RANGE) /* 58 */                                                                                    \
+    TEST(DATA)                                                                                                         \
+    TEST(GENERATE_N_RANGE)                                                                                             \
     TEST(TRANSFORM_RANGE)                                                                                              \
     TEST(COPY_IF)                                                                                                      \
     TEST(COPY_IF_RANGE)
+
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -199,7 +199,7 @@ void print_array(std::array<DIGI, 100> &b)
 
 int middle(arr100_digi *a)
 {
-    return (*arr100_digi_front(a)->value - *arr100_digi_back(a)->value) / 2;
+    return (int)(((long)*arr100_digi_front(a)->value - *arr100_digi_back(a)->value) / 2);
 }
 
 int median(arr100_digi *a)
@@ -1070,64 +1070,77 @@ int main(void)
             CHECK(a, b);
             break;
         }
-#ifdef DEBUG
-        case TEST_GENERATE_N_RANGE: // TEST=32
-        {
+        case TEST_GENERATE_N_RANGE: {
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
             size_t off = first_b1 - b.begin();
-            size_t count = TEST_RAND(20 - off);
+            size_t count = TEST_RAND(N - off);
+            LOG("generate_n_range %zu at %zu\n", count, off);
             digi_generate_reset();
             arr100_digi_generate_n_range(&range_a1, count, digi_generate);
             digi_generate_reset();
-            std::generate_n(first_b1, count, DIGI_generate);
+            // the CTL range end limits count
+            std::generate_n(first_b1, MIN(count, (size_t)(last_b1 - first_b1)), DIGI_generate);
+            // advance_end stays within [ref, container end]
+            it = range_a1;
+            it.end = it.ref;
+            arr100_digi_it_advance_end(&it, -1);
+            assert(it.end == it.ref);
+            arr100_digi_it_advance_end(&it, (long)(N - off + 1));
+            assert(it.end == it.ref);
+            arr100_digi_it_advance_end(&it, (long)(N - off));
+            assert(it.end == &a.vector[N]);
             CHECK(a, b);
             break;
         }
         case TEST_TRANSFORM_RANGE: {
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-            aa = arr100_digi_init_from(&a);
+            aa = arr100_digi_copy(&a);
+            bb = b;
             range_a2 = arr100_digi_begin(&aa);
             it = arr100_digi_transform_range(&range_a1, range_a2, digi_untrans);
-            iter = std::transform(first_b1, last_b1, b.begin() + 1, bb.begin(), DIGI_bintrans);
-            CHECK_RANGE(it, iter, last_b1);
-            // CHECK_ITER(it, bb, iter);
+            iter = std::transform(first_b1, last_b1, bb.begin(), DIGI_untrans);
+            assert(it.ref - &aa.vector[0] == iter - bb.begin());
             CHECK(aa, bb);
-            // heap use-after-free
             CHECK(a, b);
             arr100_digi_free(&aa);
             break;
         }
-        case TEST_COPY_IF: {
-            aa = arr100_digi_copy_if(&a, digi_is_odd);
-            bb = b;
-            size_t i = 0;
-            for (auto &d : b)
-            {
-                if (DIGI_is_odd(d))
-                    bb[i] = d;
-                i++;
-            }
-            CHECK(aa, bb);
-            arr100_digi_free(&aa);
-            CHECK(a, b);
-            break;
-        }
+        case TEST_COPY_IF:
         case TEST_COPY_IF_RANGE: {
-            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-            aa = arr100_digi_copy_if_range(&range_a1, digi_is_odd);
-            size_t i = arr100_digi_it_index(&range_a1);
-            bb = b;
-            for (auto &d : b)
+            size_t i1 = 0, i2 = N;
+            if (which == TEST_COPY_IF)
             {
-                if (DIGI_is_odd(d))
-                    bb[i] = d;
-                i++;
+                aa = arr100_digi_copy_if(&a, digi_is_odd);
+                first_b1 = b.begin();
+                last_b1 = b.end();
             }
+            else
+            {
+                get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                i1 = first_b1 - b.begin();
+                i2 = last_b1 - b.begin();
+                aa = arr100_digi_copy_if_range(&range_a1, digi_is_odd);
+            }
+            // CTL keeps the matches at their positions, the rest stays empty
+            std::vector<DIGI> out;
+            std::copy_if(first_b1, last_b1, std::back_inserter(out), DIGI_is_odd);
+            size_t k = 0;
+            for (size_t i = 0; i < N; i++)
+            {
+                if (i >= i1 && i < i2 && DIGI_is_odd(b[i]))
+                {
+                    assert(aa.vector[i].value);
+                    assert(k < out.size());
+                    assert(*aa.vector[i].value == *out[k].value);
+                    k++;
+                }
+                else
+                    assert(!aa.vector[i].value);
+            }
+            assert(k == out.size());
             arr100_digi_free(&aa);
-            CHECK(a, b);
             break;
         }
-#endif // DEBUG
         case TEST_MISMATCH: {
             aa = arr100_digi_init_from(&a);
             gen_arrays(&aa, bb);

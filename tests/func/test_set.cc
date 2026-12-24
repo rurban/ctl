@@ -93,11 +93,11 @@ OLD_MAIN
     TEST(EMPLACE)                                                                                                      \
     TEST(EMPLACE_HINT)                                                                                                 \
     TEST(EQUAL_RANGE)                                                                                                  \
-    TEST(EXTRACT)
-
-#define FOREACH_DEBUG(TEST)                                                                                            \
+    TEST(EXTRACT)                                                                                                      \
     TEST(INTERSECTION_RANGE)                                                                                           \
     TEST(GENERATE_RANGE)
+
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -869,7 +869,6 @@ int main(void)
             CHECK(a, b);
             break;
         }
-#ifdef DEBUG
         case TEST_GENERATE_RANGE: {
             print_set(&a);
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
@@ -890,7 +889,6 @@ int main(void)
             CHECK(a, b);
             break;
         }
-#endif
         case TEST_UNION_RANGE: {
             setup_sets(&aa, bb);
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
@@ -917,7 +915,6 @@ int main(void)
             set_digi_free(&aa);
             break;
         }
-#ifdef DEBUG
         case TEST_INTERSECTION_RANGE: {
             setup_sets(&aa, bb);
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
@@ -945,7 +942,6 @@ int main(void)
             set_digi_free(&aa);
             break;
         }
-#endif
         case TEST_DIFFERENCE_RANGE: {
             setup_sets(&aa, bb);
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);

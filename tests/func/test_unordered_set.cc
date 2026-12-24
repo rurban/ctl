@@ -52,11 +52,11 @@ OLD_MAIN
     TEST(MERGE_RANGE)                                                                                                  \
     TEST(EXTRACT)                                                                                                      \
     TEST(EQUAL_RANGE)                                                                                                  \
-    TEST(INSERT_RANGE)
-
-#define FOREACH_DEBUG(TEST)                                                                                            \
+    TEST(INSERT_RANGE)                                                                                                 \
     TEST(INSERT_GENERIC)                                                                                               \
     TEST(REMOVE_IF)
+
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -377,10 +377,9 @@ int main(void)
             uset_digi_free(&aa);
             break;
         }
-#ifdef DEBUG
         case TEST_INSERT_GENERIC: {
             setup_sets(&aa, bb);
-            first = uset_digi_begin(&a);
+            first = uset_digi_begin(&aa);
             uset_digi_insert_generic(&a, &first);
             b.insert(bb.begin(), bb.end());
             print_uset(&a);
@@ -389,7 +388,6 @@ int main(void)
             uset_digi_free(&aa);
             break;
         }
-#endif
         case TEST_UNION: {
             setup_sets(&aa, bb);
             aaa = uset_digi_union(&a, &aa);
@@ -742,11 +740,22 @@ int main(void)
             uset_digi_free(&aa);
             break;
         }
-#if 0
-        case TEST_REMOVE_IF:
-            printf("nyi\n");
+        case TEST_REMOVE_IF: {
+            num_a = uset_digi_remove_if(&a, digi_is_odd);
+            num_b = 0;
+            for (iter = b.begin(); iter != b.end();)
+            {
+                if ((int)*iter->value % 2)
+                {
+                    iter = b.erase(iter);
+                    num_b += 1;
+                }
+                else
+                    iter++;
+            }
+            assert(num_a == num_b);
             break;
-#endif
+        }
         default:
 #ifdef DEBUG
             printf("unhandled testcase %d %s\n", which, test_names[which]);

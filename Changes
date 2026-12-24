@@ -1,5 +1,38 @@
 Revision history for CTL, the C Container Template library
 
+4.1 (202612) 2026-12-24
+
+  Every method in the README grid now has a test against the STL (no x
+  cells left).
+
+  Fixes:
+  - advance_end in forward_list, list, array, vector and inplace_vector
+    could move the range end outside the container or before the start of
+    the range; it now refuses such moves (list and forward_list did not move
+    the end at all).
+  - list: erase_generic freed values it did not own (double free).
+  - deque: insert_generic inserted the source element itself (double free);
+    erase left the iterator pointing at shifted or freed memory.
+  - algorithm: unique_range on deque used a stale previous element.
+  - array: free stopped at the first empty slot and leaked the elements
+    after it (e.g. after copy_if).
+  - set: intersection_range ignored the bounds of the first range;
+    generate_range gave a different size than the STL for duplicate values.
+
+  New:
+  - unordered_set remove_if, forward_list transform_it.
+
+  Tests:
+  - STL-comparison tests for all remaining x cells of vector, string,
+    array, deque, list, forward_list, inplace_vector, set, unordered_set
+    and hashmap (init_with); the FOREACH_DEBUG lists are empty.
+  - forward_list tests use random list sizes instead of 2 elements.
+  - verify cases for the new methods (slist-cov13, uset-cov12): all 684
+    public methods are formally verified.
+  - Fixed key leaks in the test helper strint_copy (test_unordered_map
+    EXTRACT and AT) and in test_map.
+  - README Status updated.
+
 4.0 (202612) 2026-12-24
 
   Complete, fully tested and formally verified. The version 202103 and the

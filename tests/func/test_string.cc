@@ -128,13 +128,13 @@ OLD_MAIN
     TEST(SHUFFLE_RANGE)                                                                                                \
     TEST(ASSIGN_RANGE)                                                                                                 \
     TEST(CAPACITY)                                                                                                     \
-    TEST(ERASE_IF)
-
-#define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(GENERATE_N_RANGE) /* 83 */                                                                                    \
-    TEST(TRANSFORM_RANGE)                                                                                              \
-    TEST(UNIQUE)                                                                                                       \
+    TEST(ERASE_IF)                                                                                                   \
+    TEST(GENERATE_N_RANGE)                                                                                           \
+    TEST(TRANSFORM_RANGE)                                                                                            \
+    TEST(UNIQUE)                                                                                                     \
     TEST(UNIQUE_RANGE)
+
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -1437,20 +1437,17 @@ int main(void)
                 CHECK(a, b);
                 break;
             }
-#ifdef DEBUG
             case TEST_TRANSFORM_RANGE: {
                 if (a.size < 2)
                     break;
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+                // dest is a same-sized copy, overwritten from its start
                 aa = str_init(a.vector);
+                bb = b;
                 it = str_it_begin(&aa);
-                /*str_it it = */
                 str_transform_range(&range_a1, it, str_untrans);
-                bb.resize(last_b1 - first_b1);
-                /*auto iter = */
-                std::transform(first_b1, last_b1, b.begin() + 1, bb.begin(), STR_bintrans);
+                std::transform(first_b1, last_b1, bb.begin(), STR_untrans);
                 ADJUST_CAP("transform_range", aa, bb);
-                // CHECK_ITER(it, bb, iter);
                 CHECK(aa, bb);
                 CHECK(a, b);
                 str_free(&aa);
@@ -1458,8 +1455,8 @@ int main(void)
             }
             case TEST_GENERATE_N_RANGE: {
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-                size_t off = first_b1 - b.begin();
-                size_t count = TEST_RAND(20 - off);
+                // count stays inside the range: CTL clamps generate_n_range to the range end
+                size_t count = TEST_RAND(last_b1 - first_b1 + 1);
                 str_generate_reset();
                 str_generate_n_range(&range_a1, count, str_generate);
                 str_generate_reset();
@@ -1467,7 +1464,6 @@ int main(void)
                 CHECK(a, b);
                 break;
             }
-#endif // DEBUG
             case TEST_COPY_IF: {
                 aa = str_copy_if(&a, is_upper);
 #ifndef _MSC_VER // fails to compile
@@ -1616,45 +1612,33 @@ int main(void)
                 LOG("found %s\n", str_it_done(pos) ? "no" : "yes");
                 break;
             }
-#ifdef DEBUG
             case TEST_UNIQUE: {
                 // print_str(&a);
+                // CTL erases the duplicates in place and returns the new end
                 it = str_unique(&a);
-                found_a = !str_it_done(&it);
                 index = str_it_index(&it);
-                // print_str(&a);
-                // C++ is special here with its move hack
                 iter = unique(b.begin(), b.end());
-                found_b = iter != b.end();
                 long dist = std::distance(b.begin(), iter);
                 b.resize(dist);
-                LOG("found %s at %zu of \"%s\" ", found_a ? "yes" : "no", index, a.vector);
-                LOG("vs found %s at %ld of \"%s\"\n", found_b ? "yes" : "no", dist, b.c_str());
-                // print_string(b);
-                assert(found_a == found_b);
+                LOG("unique at %zu of \"%s\" vs %ld of \"%s\"\n", index, a.vector, dist, b.c_str());
                 assert((long)index == dist);
+                CHECK(a, b);
                 break;
             }
             case TEST_UNIQUE_RANGE: {
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
                 LOG("\"%.*s\" of \"%s\"\n", (int)(range_a1.end - range_a1.ref), range_a1.ref, a.vector);
+                // CTL erases the duplicates in place and returns the new range end
                 it = str_unique_range(&range_a1);
-                found_a = !str_it_done(&it);
                 index = str_it_index(&it);
                 iter = unique(first_b1, last_b1);
-                found_b = iter != last_b1;
                 long dist = std::distance(b.begin(), iter);
-                if (found_b)
-                    b.erase(iter, last_b1);
-                LOG("found %s at %zu => \"%.*s\" ", found_a ? "yes" : "no", index, (int)(range_a1.end - range_a1.ref),
-                    range_a1.ref);
-                LOG("vs found %s at %ld => \"%.*s\"\n", found_b ? "yes" : "no", dist, (int)(last_b1 - first_b1),
-                    &(*first_b1));
-                assert(found_a == found_b);
+                b.erase(iter, last_b1);
+                LOG("unique_range at %zu \"%s\" vs %ld \"%s\"\n", index, a.vector, dist, b.c_str());
                 assert((long)index == dist);
+                CHECK(a, b);
                 break;
             }
-#endif // DEBUG
             case TEST_LOWER_BOUND: {
                 str_sort(&a);
                 std::sort(b.begin(), b.end());

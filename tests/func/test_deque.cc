@@ -133,12 +133,12 @@ OLD_MAIN
     TEST(IS_SORTED_UNTIL)                        \
     TEST(REVERSE)                                \
     TEST(REVERSE_RANGE)                          \
-    TEST(ASSIGN_GENERIC)
-
-#define FOREACH_DEBUG(TEST)                      \
+    TEST(ASSIGN_GENERIC)                         \
     TEST(UNIQUE)                                 \
     TEST(UNIQUE_RANGE)                           \
     TEST(INSERT_GENERIC)
+
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -860,7 +860,6 @@ int main(void)
                 deq_digi_free(&aa);
                 break;
             }
-#ifdef DEBUG
             case TEST_INSERT_GENERIC:
             {
                 aa = deq_digi_init_from(&a);
@@ -882,7 +881,6 @@ int main(void)
                 deq_digi_free(&aa);
                 break;
             }
-#endif
             case TEST_ERASE_RANGE: {
                 if (a.size < 4)
                 {
@@ -2066,11 +2064,11 @@ int main(void)
                 deq_digi_free(&aa);
                 break;
             }
-#ifdef DEBUG
             case TEST_UNIQUE: {
                 print_deq(&a);
+                size_t orig_size = a.size;
                 it = deq_digi_unique(&a);
-                found_a = it.end < a.size;
+                found_a = a.size < orig_size;
                 size_t idx = deq_digi_it_index(&it);
                 print_deq(&a);
                 // C++ is special here with its move hack
@@ -2105,7 +2103,6 @@ int main(void)
                 assert((long)idx == dist);
                 break;
             }
-#endif // DEBUG
             case TEST_LOWER_BOUND: {
                 deq_digi_sort(&a);
                 std::sort(b.begin(), b.end());

@@ -1079,19 +1079,24 @@ static inline A JOIN(A, intersection)(A *a, A *b)
 
 static inline A JOIN(A, intersection_range)(I *r1, GI *r2)
 {
-    A *a = r1->container;
-    A self = JOIN(A, init_from)(a);
+    A self = JOIN(A, init_from)(r1->container);
+    A other = JOIN(A, init_from)(r1->container);
     void (*next2)(struct I*) = r2->vtable.next;
     T* (*ref2)(struct I*) = r2->vtable.ref;
     int (*done2)(struct I*) = r2->vtable.done;
 
-    // works only with full r1. which is basically ok.
-    while(!done2(r2))
+    // r2 may be any generic range: collect it into a set first.
+    while (!done2(r2))
     {
-        if (JOIN(A, find_node)(a, *ref2(r2)))
-            JOIN(A, insert)(&self, self.copy(ref2(r2)));
+        JOIN(A, insert)(&other, other.copy(ref2(r2)));
         next2(r2);
     }
+    for (B *node = r1->node; node != r1->end; node = JOIN(B, next)(node))
+    {
+        if (JOIN(A, find_node)(&other, node->value))
+            JOIN(A, insert)(&self, self.copy(&node->value));
+    }
+    JOIN(A, free)(&other);
     return self;
 }
 
@@ -1211,15 +1216,14 @@ static inline void JOIN(A, generate)(A *self, T _gen(void))
 
 static inline void JOIN(A, generate_range)(I *range, T _gen(void))
 {
+    // Like std: replace the range by count generated values.
     A *self = range->container;
-    B *node = range->node;
-    while (node != range->end)
-    {
-        B *next = JOIN(B, next)(node);
-        T tmp = _gen();
-        JOIN(A, _inserter)(self, node, &tmp);
-        node = next;
-    }
+    size_t count = 0;
+    for (B *node = range->node; node != range->end; node = JOIN(B, next)(node))
+        count++;
+    JOIN(A, erase_range)(range);
+    for (size_t i = 0; i < count; i++)
+        JOIN(A, insert)(self, _gen());
 }
 
 // These just insert in-place

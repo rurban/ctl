@@ -107,26 +107,26 @@ OLD_MAIN
     TEST(UPPER_BOUND_RANGE)                                                                                            \
     TEST(BINARY_SEARCH)                                                                                                \
     TEST(BINARY_SEARCH_RANGE)                                                                                          \
-    TEST(SHUFFLE) /* not in the STL*/
+    TEST(SHUFFLE) /* not in the STL*/ \
+    TEST(SORT_RANGE) \
+    TEST(INSERT_RANGE) \
+    TEST(SEARCH) \
+    TEST(TRANSFORM) \
+    TEST(UNION) \
+    TEST(INTERSECTION) \
+    TEST(DIFFERENCE) \
+    TEST(SYMMETRIC_DIFFERENCE) \
+    TEST(UNION_RANGE) \
+    TEST(DIFFERENCE_RANGE) \
+    TEST(SYMMETRIC_DIFFERENCE_RANGE) \
+    TEST(UNIQUE_RANGE) \
+    TEST(GENERATE_N) \
+    TEST(GENERATE_N_RANGE) \
+    TEST(TRANSFORM_IT) \
+    TEST(TRANSFORM_RANGE) \
+    TEST(REVERSE_RANGE)
 
-#define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(SORT_RANGE)                                                                                                   \
-    TEST(INSERT_RANGE)                                                                                                 \
-    TEST(SEARCH)                                                                                                       \
-    TEST(TRANSFORM)                                                                                                    \
-    TEST(UNION)                                                                                                        \
-    TEST(INTERSECTION)                                                                                                 \
-    TEST(DIFFERENCE)                                                                                                   \
-    TEST(SYMMETRIC_DIFFERENCE)                                                                                         \
-    TEST(UNION_RANGE)                                                                                                  \
-    TEST(DIFFERENCE_RANGE)                                                                                             \
-    TEST(SYMMETRIC_DIFFERENCE_RANGE)                                                                                   \
-    TEST(UNIQUE_RANGE)                                                                                                 \
-    TEST(GENERATE_N)                                                                                                   \
-    TEST(GENERATE_N_RANGE)                                                                                             \
-    TEST(TRANSFORM_IT)                                                                                                 \
-    TEST(TRANSFORM_RANGE)                                                                                              \
-    TEST(REVERSE_RANGE) /* 81 */
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -338,7 +338,7 @@ main(void)
 #endif
 
         int max_value = 0;
-        setup_lists(&a, b, 2/*size*/, &max_value);
+        setup_lists(&a, b, size, &max_value);
 
         u16 which;
         if (tests.size)
@@ -671,23 +671,16 @@ main(void)
             found_b = std::none_of(b.begin(), b.end(), DIGI_is_odd);
             assert(found_a == found_b);
             break;
-#ifdef DEBUG
-        case TEST_SORT_RANGE:
+        case TEST_SORT_RANGE: {
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-            print_slist_range(range_a1);
-            // FIXME misses the last range elem
             slist_digi_sort_range(&range_a1);
-            print_slist(&a);
-#if 0
-            // yet unsupported by the STL
-            std::sort(first_b1, last_b1);
+            // not in the STL: sort a copy of the range and copy it back
+            std::vector<DIGI> v(first_b1, last_b1);
+            std::sort(v.begin(), v.end());
+            std::copy(v.begin(), v.end(), first_b1);
             CHECK(a, b);
-#else
-            slist_digi_clear(&a);
-            b.clear();
-#endif
             break;
-#endif
+        }
         case TEST_FIND_RANGE: {
             value = pick_random(&a);
             digi key = digi_init(value);
@@ -812,42 +805,37 @@ main(void)
             print_slist_range(range_a1);
             CHECK(a, b);
             break;
-#ifdef DEBUG
         // algorithms + ranges
         case TEST_INSERT_RANGE: {
-            size_t size2 = TEST_RAND(TEST_MAX_SIZE);
-            aa = slist_digi_init_from(&a);
-            for (size_t pushes = 0; pushes < size2; pushes++)
-            {
-                const int v = TEST_RAND(TEST_MAX_VALUE);
-                slist_digi_push_front(&aa, digi_init(v));
-                bb.push_front(DIGI{v});
-            }
+            setup_lists(&aa, bb, TEST_RAND(TEST_MAX_SIZE), NULL);
             get_random_iters(&aa, &range_a2, bb, first_b2, last_b2);
             it = slist_digi_begin(&a);
-            slist_digi_it_advance(&it, index);
-            iter = b.begin();
-            advance(iter, index);
+            const size_t len = slist_digi_size(&a);
+            const size_t at = TEST_RAND(len);
+            if (len)
+            {
+                slist_digi_it_advance(&it, at);
+                iter = b.begin();
+                std::advance(iter, at);
+            }
+            else
+                iter = b.before_begin();
             b.insert_after(iter, first_b2, last_b2);
-            print_slist_range(it);
-            print_slist_range(range_a2);
             slist_digi_insert_range(&it, &range_a2);
-            print_slist(&a);
-            print_fwlist(b);
             CHECK(a, b);
+            CHECK(aa, bb);
             slist_digi_free(&aa);
             break;
         }
         case TEST_TRANSFORM: {
             aa = slist_digi_transform(&a, digi_untrans);
-            //bb.resize(b.size());
+            bb = b;
             std::transform(b.begin(), b.end(), bb.begin(), DIGI_untrans);
             CHECK(aa, bb);
             CHECK(a, b);
             slist_digi_free(&aa);
             break;
         }
-#endif // DEBUG
         case TEST_COPY_IF:
             aa = slist_digi_copy_if(&a, digi_is_odd);
 #if __cplusplus >= 201103L && !defined(_MSC_VER)
@@ -915,7 +903,6 @@ main(void)
             CHECK(aa, bb);
             slist_digi_free(&aa);
             break;
-#ifdef DEBUG
         case TEST_UNION: // 48
             setup_lists(&aa, bb, TEST_RAND(TEST_MAX_SIZE), NULL);
             slist_digi_sort(&a);
@@ -925,6 +912,7 @@ main(void)
             aaa = slist_digi_union(&a, &aa);
 #ifndef _MSC_VER
             std::set_union(b.begin(), b.end(), bb.begin(), bb.end(), std::front_inserter(bbb));
+            bbb.reverse();
             print_fwlist(b);
             print_fwlist(bb);
             print_fwlist(bbb);
@@ -943,6 +931,7 @@ main(void)
             aaa = slist_digi_intersection(&a, &aa);
 #ifndef _MSC_VER
             std::set_intersection(b.begin(), b.end(), bb.begin(), bb.end(), std::front_inserter(bbb));
+            bbb.reverse();
             CHECK(aa, bb);
             CHECK(aaa, bbb);
 #endif
@@ -958,6 +947,7 @@ main(void)
             aaa = slist_digi_symmetric_difference(&a, &aa);
 #ifndef _MSC_VER
             std::set_symmetric_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::front_inserter(bbb));
+            bbb.reverse();
             CHECK(aa, bb);
             CHECK(aaa, bbb);
 #endif
@@ -974,6 +964,7 @@ main(void)
             aaa = slist_digi_difference(&a, &aa);
 #ifndef _MSC_VER
             std::set_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::front_inserter(bbb));
+            bbb.reverse();
             CHECK(aaa, bbb);
 #endif
             CHECK(aa, bb);
@@ -1001,6 +992,7 @@ main(void)
             print_fwlist(bb);
 #ifndef _MSC_VER
             std::set_union(first_b1, last_b1, first_b2, last_b2, std::front_inserter(bbb));
+            bbb.reverse();
             LOG("STL => bbb\n");
             print_fwlist(bbb);
             CHECK(aa, bb);
@@ -1009,7 +1001,6 @@ main(void)
             slist_digi_free(&aaa);
             slist_digi_free(&aa);
             break;
-#endif // DEBUG
         case TEST_INTERSECTION_RANGE:
             setup_lists(&aa, bb, TEST_RAND(TEST_MAX_SIZE), NULL);
             slist_digi_sort(&a);
@@ -1031,6 +1022,7 @@ main(void)
             print_fwlist(bb);
 #ifndef _MSC_VER
             std::set_intersection(first_b1, last_b1, first_b2, last_b2, std::front_inserter(bbb));
+            bbb.reverse();
             LOG("STL => bbb\n");
             print_fwlist(bbb);
             CHECK(aa, bb);
@@ -1039,7 +1031,6 @@ main(void)
             slist_digi_free(&aaa);
             slist_digi_free(&aa);
             break;
-#ifdef DEBUG
         case TEST_DIFFERENCE_RANGE:
             setup_lists(&aa, bb, TEST_RAND(TEST_MAX_SIZE), NULL);
             slist_digi_sort(&a);
@@ -1060,6 +1051,7 @@ main(void)
             print_fwlist(bb);
 #ifndef _MSC_VER
             std::set_difference(first_b1, last_b1, first_b2, last_b2, std::front_inserter(bbb));
+            bbb.reverse();
             LOG("STL => bbb\n");
             print_fwlist(bbb);
             CHECK(aa, bb);
@@ -1088,6 +1080,7 @@ main(void)
             print_fwlist(bb);
 #ifndef _MSC_VER
             std::set_symmetric_difference(first_b1, last_b1, first_b2, last_b2, std::front_inserter(bbb));
+            bbb.reverse();
             LOG("STL => bbb\n");
             print_fwlist(bbb);
             CHECK(aa, bb);
@@ -1096,7 +1089,6 @@ main(void)
             slist_digi_free(&aaa);
             slist_digi_free(&aa);
             break;
-#endif
         case TEST_EQUAL_VALUE:
             //size_t size1 = MIN(TEST_RAND(size), 5);
             //slist_digi_resize(&a, size1, digi_init(0));
@@ -1393,58 +1385,42 @@ main(void)
             CHECK(a, b);
             break;
         }
-#ifdef DEBUG
-        case TEST_GENERATE_N: // TEST=63
-        {
+        case TEST_GENERATE_N: {
             size_t count = TEST_RAND(20);
-#ifndef _MSC_VER
+            size_t n = MIN(count, slist_digi_size(&a));
             digi_generate_reset();
             slist_digi_generate_n(&a, count, digi_generate);
             digi_generate_reset();
-            /*
-            std::generate_n(b.begin(), count, DIGI_generate);
-            */
-            // FIXME The STL is arguably broken here. Or we should use a
-            // different generate_n.
-            int n = MIN(count, size);
-            auto end = b.begin();
-            std::advance(end, n);
-            b.erase_after(b.begin(), end);
-            std::generate_n(std::front_inserter(b), n, DIGI_generate);
-            print_fwlist(b);
+            std::generate_n(b.begin(), n, DIGI_generate);
             CHECK(a, b);
-#endif
             break;
         }
         case TEST_GENERATE_N_RANGE: {
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
             size_t off = std::distance(b.begin(), first_b1);
-            size_t len = std::distance(first_b1, last_b1);
-            size_t count = TEST_RAND(20 - off);
-            LOG("generate_n_range %zu\n", count);
-#ifndef _MSC_VER
+            size_t count = TEST_RAND(20);
+            // like std::generate_n, the range end is ignored, only the list end
+            size_t n = MIN(count, slist_digi_size(&a) - off);
             digi_generate_reset();
             slist_digi_generate_n_range(&range_a1, count, digi_generate);
-            print_slist(&a);
             digi_generate_reset();
-            int n = MIN(MIN(count, size), len);
-            last_b1 = first_b1;
-            std::advance(last_b1, n);
-            b.erase_after(first_b1, last_b1);
-            first_b1 = b.begin();
-            std::advance(first_b1, off);
-            std::generate_n(std::front_inserter(b), n, DIGI_generate);
-            print_fwlist(b);
+            std::generate_n(first_b1, n, DIGI_generate);
             CHECK(a, b);
-#endif
             break;
         }
         case TEST_TRANSFORM_IT: {
             it = slist_digi_begin(&a);
-            slist_digi_it_advance(&it, 1);
-            // aa = slist_digi_transform_it(&a, &it, digi_bintrans);
-            // bb.resize(b.size());
-            std::transform(b.begin(), b.end(), ++b.begin(), bb.begin(), DIGI_bintrans);
+            size_t n = 0;
+            const size_t len = slist_digi_size(&a);
+            if (len)
+            {
+                slist_digi_it_advance(&it, 1);
+                n = len - 1;
+            }
+            aa = slist_digi_transform_it(&a, &it, digi_bintrans);
+            bb.resize(n);
+            if (n)
+                std::transform(b.begin(), std::next(b.begin(), n), std::next(b.begin()), bb.begin(), DIGI_bintrans);
             CHECK(aa, bb);
             CHECK(a, b);
             slist_digi_free(&aa);
@@ -1452,21 +1428,16 @@ main(void)
         }
         case TEST_TRANSFORM_RANGE: {
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-            aa = slist_digi_init();
-            //size_t dist = std::distance(first_b1, last_b1);
-            //slist_digi_resize(&aa, dist, digi_init(0));
-            range_a2 = slist_digi_begin(&aa);
-            it = slist_digi_transform_range(&range_a1, range_a2, digi_untrans);
-            //bb.resize(dist);
-            iter = std::transform(first_b1, last_b1, b.begin()++, bb.begin(), DIGI_bintrans);
-            CHECK_RANGE(it, iter, last_b1);
+            aa = slist_digi_copy(&a);
+            bb = b;
+            it = slist_digi_transform_range(&range_a1, slist_digi_begin(&aa), digi_untrans);
+            iter = std::transform(first_b1, last_b1, bb.begin(), DIGI_untrans);
+            CHECK_RANGE(it, iter, bb.end());
             CHECK(aa, bb);
-            // heap use-after-free
             CHECK(a, b);
             slist_digi_free(&aa);
             break;
         }
-#endif // DEBUG
         case TEST_MISMATCH: {
             if (size < 2)
                 break;
@@ -1483,6 +1454,18 @@ main(void)
                     break;
                 last_b2++;
                 slist_digi_it_advance_end(&range_a2, 1);
+                assert(slist_digi_it_distance_range(&range_a2) == 1);
+            }
+            {
+                // advance_end stays within [node, list end]
+                slist_digi_it r = range_a2;
+                slist_digi_it_advance_end(&r, -1);
+                assert(r.end == range_a2.end);
+                long tail = std::distance(last_b2, bb.end());
+                slist_digi_it_advance_end(&r, tail + 1);
+                assert(r.end == range_a2.end);
+                slist_digi_it_advance_end(&r, tail);
+                assert(r.end == NULL);
             }
             /*found_a = */ slist_digi_mismatch(&range_a1, &range_a2);
 #if __cpp_lib_robust_nonmodifying_seq_ops >= 201304L
@@ -1505,7 +1488,6 @@ main(void)
             slist_digi_free(&aa);
             break;
         }
-#ifdef DEBUG            
         // fails with iter 0 ..
         case TEST_SEARCH: // 33
         {
@@ -1514,16 +1496,11 @@ main(void)
             aa = slist_digi_copy(&a);
             bb = b;
             get_random_iters(&aa, &range_a2, bb, first_b2, last_b2);
-            if (size && TEST_RAND(2))
-            { // 50% unsuccessful
-                if (range_a2.node)
-                {
-                    digi_free(range_a2.ref);
-                    range_a2.node->value = digi_init(0);
-                    iter = first_b2;
-                    iter++;
-                    *iter = DIGI{0};
-                }
+            if (!slist_digi_it_done(&range_a2) && TEST_RAND(2))
+            { // 50% likely unsuccessful: change the first needle element in both
+                digi_free(range_a2.ref);
+                range_a2.node->value = digi_init(0);
+                *first_b2 = DIGI{0};
             }
             print_slist_range(range_a2);
             it = slist_digi_search(&a, &range_a2);
@@ -1534,19 +1511,15 @@ main(void)
             slist_digi_free(&aa);
             break;
         }
-#endif // DEBUG
         case TEST_SEARCH_RANGE: {
             aa = slist_digi_copy(&a);
             bb = b;
             get_random_iters(&aa, &range_a2, bb, first_b2, last_b2);
-            if (size && TEST_RAND(2))
-            {   // 50% unsuccessful
-                if (range_a2.node)
-                {
-                    digi_free(range_a2.ref);
-                    range_a2.node->value = digi_init(0);
-                    *first_b2 = DIGI{0};
-                }
+            if (!slist_digi_it_done(&range_a2) && TEST_RAND(2))
+            { // 50% likely unsuccessful: change the first needle element in both
+                digi_free(range_a2.ref);
+                range_a2.node->value = digi_init(0);
+                *first_b2 = DIGI{0};
             }
             print_slist_range(range_a2);
             range_a1 = slist_digi_begin(&a);
@@ -1666,27 +1639,29 @@ main(void)
 #endif
             slist_digi_free(&aa);
             break;
-#ifdef DEBUG
         case TEST_UNIQUE_RANGE: {
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-            print_slist_range(range_a1);
+            size_t o1 = std::distance(b.begin(), first_b1);
+            size_t o2 = std::distance(b.begin(), last_b1);
             it = slist_digi_unique_range(&range_a1);
-            found_a = !slist_digi_it_done(&it);
-            index = slist_digi_it_index(&it);
-            iter = unique(first_b1, last_b1);
-            found_b = iter != last_b1;
-            long dist = std::distance(b.begin(), iter);
-            if (found_b)
-                b.erase_after(iter, last_b1);
-            print_slist_range(range_a1);
-            print_fwlist(b);
-            LOG("found %s at %zu, ", found_a ? "yes" : "no", index);
-            LOG("vs found %s at %ld\n", found_b ? "yes" : "no", dist);
-            assert(found_a == found_b);
-            assert((long)index == dist); // FIXME
+            // forward_list has no erase(first, last); emulate via a vector
+            std::vector<DIGI> v(b.begin(), b.end());
+            const size_t len = v.size();
+            auto e = std::unique(v.begin() + o1, v.begin() + o2);
+            long e_idx = e - v.begin();
+            v.erase(e, v.begin() + o2);
+            b.assign(v.begin(), v.end());
+            if (o2 == len)
+                assert(slist_digi_it_done(&it));
+            else
+            {
+                assert(!slist_digi_it_done(&it));
+                assert((long)slist_digi_it_index(&it) == e_idx);
+                assert(*it.ref->value == *v[e_idx].value);
+            }
+            CHECK(a, b);
             break;
         }
-#endif // DEBUG
         case TEST_LOWER_BOUND: // 73
             slist_digi_sort(&a);
             b.sort();
@@ -1787,29 +1762,16 @@ main(void)
                 !slist_digi_it_done(pos) ? *pos->ref->value : -1, first_b1 != last_b1 ? *first_b1->value : -1);
             CHECK_RANGE(*pos, first_b1, last_b1);
             break;
-#ifdef DEBUG
         case TEST_REVERSE_RANGE: {
-            aa = slist_digi_copy(&a);
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-            print_slist_range(range_a1);
             slist_digi_reverse_range(&range_a1);
-            print_slist(&a);
-#if 0
-            // STL limitation:
-            b.reverse(first_b1, last_b1); // __reverse missing
-#else
-            for(int i = 0; i < std::distance(first_b1, last_b1) / 2; i++)
-            {
-                auto f = first_b1; std::advance(f, i);
-                auto l = last_b1; std::advance(l, -(i + 1));
-                std::iter_swap(f, l);
-            }
-#endif
-            print_fwlist(b);
-            //a = slist_digi_copy(&aa);
+            // std::reverse needs bidirectional iterators
+            std::vector<DIGI> v(first_b1, last_b1);
+            std::reverse(v.begin(), v.end());
+            std::copy(v.begin(), v.end(), first_b1);
+            CHECK(a, b);
             break;
         }
-#endif // DEBUG
 
         default:
 #ifdef DEBUG

@@ -131,12 +131,12 @@ OLD_MAIN
     TEST(REVERSE_RANGE)                                                                                                \
     TEST(EMPLACE)                                                                                                      \
     TEST(CAPACITY)                                                                                                     \
-    TEST(DATA)
-
-#define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(INSERT_GENERIC)                                                                                               \
-    TEST(GENERATE_N_RANGE)                                                                                             \
+    TEST(DATA)                                                                                                       \
+    TEST(INSERT_GENERIC)                                                                                             \
+    TEST(GENERATE_N_RANGE)                                                                                           \
     TEST(TRANSFORM_IT_RANGE)
+
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -640,24 +640,17 @@ int main(void)
                 vec_digi_free(&aa);
                 break;
             }
-#ifdef DEBUG
             case TEST_INSERT_GENERIC: {
-                print_vec(&a);
-                aa = vec_digi_init_from(&a);
                 gen_vectors(&aa, bb, TEST_RAND(a.size));
-                print_vec(&aa);
                 it = vec_digi_begin(&a);
                 range_a2 = vec_digi_begin(&aa);
                 vec_digi_insert_generic(&it, &range_a2);
                 b.insert(b.begin(), bb.begin(), bb.end());
                 ADJUST_CAP("insert", a, b);
-                print_vec(&a);
-                //print_vector(b);
                 CHECK(a, b);
                 vec_digi_free(&aa);
                 break;
             }
-#endif
             case TEST_RESIZE: {
                 const size_t resize = 3 * index + 1;
                 b.resize(resize);
@@ -1650,19 +1643,30 @@ int main(void)
                 CHECK(a, b);
                 break;
             }
-#ifdef DEBUG
             case TEST_GENERATE_N_RANGE: {
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
-                size_t off = first_b1 - b.begin();
-                size_t count = TEST_RAND(20 - off);
+                // count stays inside the range: CTL clamps generate_n_range to the range end
+                size_t count = TEST_RAND(last_b1 - first_b1 + 1);
                 digi_generate_reset();
                 vec_digi_generate_n_range(&range_a1, count, digi_generate);
+                {
+                    // advance_end keeps the end within [ref, container end]
+                    vec_digi_it r = range_a1;
+                    size_t len = last_b1 - first_b1, tail = b.end() - last_b1;
+                    vec_digi_it_advance_end(&r, (long)tail + 1);
+                    assert(r.end == range_a1.end);
+                    vec_digi_it_advance_end(&r, -(long)len - 1);
+                    assert(r.end == range_a1.end);
+                    vec_digi_it_advance_end(&r, (long)tail);
+                    assert(r.end == &a.vector[a.size]);
+                    vec_digi_it_advance_end(&r, -(long)(len + tail));
+                    assert(r.end == r.ref);
+                }
                 digi_generate_reset();
                 std::generate_n(first_b1, count, DIGI_generate);
                 CHECK(a, b);
                 break;
             }
-#endif // DEBUG
             case TEST_TRANSFORM_IT: {
                 print_vec(&a);
                 if (a.size < 2)
@@ -1702,7 +1706,6 @@ int main(void)
                 vec_digi_free(&aa);
                 break;
             }
-#ifdef DEBUG
             case TEST_TRANSFORM_IT_RANGE: {
                 if (a.size < 2)
                     break;
@@ -1715,18 +1718,20 @@ int main(void)
                 vec_digi_transform_it_range(&range_a1, &it, range_a2, digi_bintrans);
                 iter = b.begin();
                 std::advance(iter, 1);
-#ifndef _MSC_VER
-                bb.reserve(last_b1 - first_b1 - 1);
-                std::transform(first_b1, last_b1 - 1, iter, std::back_inserter(bb), DIGI_bintrans);
+                {
+                    // CTL stops when the range, pos or dest is exhausted; untouched dest stays 0
+                    size_t n = last_b1 - first_b1;
+                    size_t m = std::min(n, b.size() - 1);
+                    bb.resize(n);
+                    std::transform(first_b1, first_b1 + m, iter, bb.begin(), DIGI_bintrans);
+                }
                 ADJUST_CAP("transform_it_range", aa, bb);
                 CHECK(aa, bb);
-#endif
                 // heap use-after-free?
                 CHECK(a, b);
                 vec_digi_free(&aa);
                 break;
             }
-#endif // DEBUG
             case TEST_COPY_IF: {
                 aa = vec_digi_copy_if(&a, digi_is_odd);
 /*

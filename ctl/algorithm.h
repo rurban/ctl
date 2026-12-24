@@ -1364,6 +1364,10 @@ static inline I JOIN(A, unique_range)(I *range)
         {
             JOIN(A, erase)(range);
             range->end--;
+#ifdef CTL_DEQ
+            // deque erase may shift the elements before it
+            prev.ref = JOIN(A, at)(self, prev.index);
+#endif
         }
         else
         {

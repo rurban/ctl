@@ -216,6 +216,11 @@ randomly shuffles the list elements. Not in the STL. O(2.5n)
 
 swaps iter2 with the element after iter1.
 
+    A transform_it (A* self, I* pos, T binop(T*, T*))
+
+returns a new list with `binop(self[i], pos[i])`, stopping when either
+`self` or `pos` runs out, like the two-input `std::transform`.
+
 ## Non-member functions
 
     I find (A* self, T value)

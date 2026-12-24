@@ -14,6 +14,18 @@ typedef char *charp;
 #define T int
 #include <ctl/hashmap.h>
 
+// init_with: few hash values (many collisions), keys equal modulo 100
+// (equal keys must hash equally)
+static size_t mod7_hash(int *key)
+{
+    return (size_t)(*key % 100 % 7);
+}
+
+static int mod100_equal(int *a, int *b)
+{
+    return *a % 100 == *b % 100;
+}
+
 static int odd_key(int *key, int *value)
 {
     (void)value;
@@ -166,6 +178,21 @@ int main(void)
 
     hmap_int_int_free(&a);
     hmap_int_int_free(&b);
+
+    // custom hash and equal: colliding hashes, and 5 and 105 are the same key
+    hmap_int_int w = hmap_int_int_init_with(mod7_hash, mod100_equal);
+    for (int i = 0; i < 100; i++)
+        assert(hmap_int_int_insert(&w, i, i));
+    assert(w.size == 100);
+    assert(!hmap_int_int_insert(&w, 105, 7)); // assigns key 5
+    assert(w.size == 100);
+    assert(*hmap_int_int_find(&w, 5) == 7);
+    assert(*hmap_int_int_find(&w, 205) == 7);
+    for (int i = 0; i < 100; i++)
+        assert(*hmap_int_int_find(&w, i + 300) == (i == 5 ? 7 : i));
+    assert(hmap_int_int_erase(&w, 342));
+    assert(!hmap_int_int_contains(&w, 42) && w.size == 99);
+    hmap_int_int_free(&w);
 
     // string key: defaults to wyhash + strcmp.
     hmap_charp_int smap = hmap_charp_int_init();

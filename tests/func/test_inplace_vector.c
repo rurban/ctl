@@ -168,6 +168,61 @@ static void test_cxx26(void)
     inplace_vec8_int_free(&b);
 }
 
+static void test_iter(void)
+{
+    int src[] = {10, 11, 12, 13, 14, 15};
+    inplace_vec8_int a = inplace_vec8_int_init();
+    inplace_vec8_int_assign_range(&a, src, src + 6);
+    inplace_vec8_int_it first = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it last = inplace_vec8_int_end(&a);
+    /* distance */
+    assert(inplace_vec8_int_it_distance(&first, &last) == 6);
+    assert(inplace_vec8_int_it_distance(&last, &first) == -6);
+    /* advance: forward, backward, past the end */
+    assert(inplace_vec8_int_it_advance(&first, 2) == &first);
+    assert(*first.ref == 12 && inplace_vec8_int_it_distance(&first, &last) == 4);
+    inplace_vec8_int_it_advance(&first, -1);
+    assert(*first.ref == 11);
+    inplace_vec8_int_it_advance(&first, 5);
+    assert(inplace_vec8_int_it_done(&first));
+    first = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&first, 7);
+    assert(inplace_vec8_int_it_done(&first));
+    first = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&first, -1);
+    assert(inplace_vec8_int_it_done(&first));
+    /* range [1,4) */
+    first = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&first, 1);
+    last = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance(&last, 4);
+    inplace_vec8_int_it_range(&first, &last);
+    assert(inplace_vec8_int_it_distance_range(&first) == 3);
+    int sum = 0, n = 0;
+    for (inplace_vec8_int_it i = first; !inplace_vec8_int_it_done(&i); inplace_vec8_int_it_next(&i), n++)
+        sum += *i.ref;
+    assert(n == 3 && sum == 11 + 12 + 13);
+    /* advance_end: grow, shrink, and rejected outside [ref, size] */
+    inplace_vec8_int_it_advance_end(&first, 2);
+    assert(inplace_vec8_int_it_distance_range(&first) == 5);
+    inplace_vec8_int_it_advance_end(&first, 1);
+    assert(inplace_vec8_int_it_distance_range(&first) == 5);
+    inplace_vec8_int_it_advance_end(&first, -4);
+    assert(inplace_vec8_int_it_distance_range(&first) == 1);
+    inplace_vec8_int_it_advance_end(&first, -2);
+    assert(inplace_vec8_int_it_distance_range(&first) == 1);
+    inplace_vec8_int_it_advance(&first, 1);
+    assert(inplace_vec8_int_it_done(&first));
+    /* advance_end on an empty container: nothing to move to */
+    inplace_vec8_int_clear(&a);
+    first = inplace_vec8_int_begin(&a);
+    inplace_vec8_int_it_advance_end(&first, 3);
+    assert(inplace_vec8_int_it_distance_range(&first) == 0);
+    inplace_vec8_int_it_advance_end(&first, -3);
+    assert(inplace_vec8_int_it_distance_range(&first) == 0 && inplace_vec8_int_it_done(&first));
+    inplace_vec8_int_free(&a);
+}
+
 static void test_own(void)
 {
     inplace_vec4_own a = inplace_vec4_own_init();
@@ -215,6 +270,7 @@ int main(void)
 {
     test_pod();
     test_cxx26();
+    test_iter();
     test_own();
     printf("%s: PASS\n", __FILE__);
     return 0;

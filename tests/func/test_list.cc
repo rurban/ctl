@@ -85,6 +85,11 @@ OLD_MAIN
     TEST(GENERATE_RANGE)                                                                                               \
     TEST(GENERATE_N)                                                                                                   \
     TEST(TRANSFORM)                                                                                                    \
+    TEST(TRANSFORM_IT)                                                                                                 \
+    TEST(TRANSFORM_RANGE)                                                                                              \
+    TEST(GENERATE_N_RANGE)                                                                                             \
+    TEST(ERASE_GENERIC)                                                                                                \
+    TEST(ADVANCE_END)                                                                                                  \
     TEST(IOTA)                                                                                                         \
     TEST(IOTA_RANGE)                                                                                                   \
     TEST(ACCUMULATE)                                                                                                   \
@@ -133,11 +138,7 @@ OLD_MAIN
     TEST(REVERSE_RANGE)                                                                                                \
     TEST(SHUFFLE) /* not in the STL*/
 
-#define FOREACH_DEBUG(TEST)                                                                                            \
-    TEST(ERASE_GENERIC)                                                                                                \
-    TEST(GENERATE_N_RANGE) /* 88 */                                                                                    \
-    TEST(TRANSFORM_IT)                                                                                                 \
-    TEST(TRANSFORM_RANGE)
+#define FOREACH_DEBUG(TEST)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -986,21 +987,35 @@ int main(void)
             list_digi_free(&aa);
             break;
         }
-#ifdef DEBUG
-        case TEST_ERASE_GENERIC:
-            if (a.size)
-            {
-                print_lst(&a);
-                setup_lists(&aa, bb, TEST_RAND(TEST_MAX_SIZE), NULL);
-                first_a2 = list_digi_begin(&aa);
-                b.erase(bb.begin(), bb.end());
-                list_digi_erase_generic(&a, &first_a2);
-                print_lst(&a);
-                print_list(b);
-                CHECK(a, b);
-            }
+        case TEST_ERASE_GENERIC: {
+            setup_lists(&aa, bb, TEST_RAND(TEST_MAX_SIZE), NULL);
+            first_a2 = list_digi_begin(&aa);
+            list_digi_erase_generic(&a, &first_a2);
+            for (auto &d : bb)
+                b.remove(d);
+            CHECK(a, b);
+            CHECK(aa, bb);
+            list_digi_free(&aa);
             break;
-#endif
+        }
+        case TEST_ADVANCE_END: {
+            get_random_iters(&a, &first_a1, b, first_b1, last_b1);
+            long dist = (long)std::distance(first_b1, last_b1);
+            long rest = (long)std::distance(last_b1, b.end());
+            // also out of range by one on both sides: end stays unchanged
+            long n = (long)TEST_RAND(dist + rest + 3) - dist - 1;
+            list_digi_it_advance_end(&first_a1, n);
+            if (n >= -dist && n <= rest)
+                std::advance(last_b1, n);
+            assert((long)list_digi_it_distance_range(&first_a1) == std::distance(first_b1, last_b1));
+            for (list_digi_it i = first_a1; !list_digi_it_done(&i); list_digi_it_next(&i))
+            {
+                assert(*i.ref->value == *first_b1->value);
+                first_b1++;
+            }
+            assert(first_b1 == last_b1);
+            break;
+        }
         case TEST_GENERATE: {
             digi_generate_reset();
             list_digi_generate(&a, digi_generate);
@@ -1604,36 +1619,26 @@ int main(void)
 #endif
             break;
         }
-#ifdef DEBUG
         case TEST_GENERATE_N_RANGE: {
             get_random_iters(&a, &first_a1, b, first_b1, last_b1);
-            size_t off = std::distance(b.begin(), first_b1);
-            size_t len = std::distance(first_b1, last_b1);
-            size_t count = TEST_RAND(20 - off);
-            LOG("generate_n_range %zu\n", count);
-#ifndef _MSC_VER
+            // generate_n writes count elements from first, which must stay inside the container
+            size_t count = TEST_RAND(std::distance(first_b1, b.end()) + 1);
             digi_generate_reset();
             list_digi_generate_n_range(&first_a1, count, digi_generate);
-            print_lst(&a);
             digi_generate_reset();
-            int n = MIN(MIN(count, b.size()), len);
-            last_b1 = first_b1;
-            std::advance(last_b1, n);
-            b.erase(first_b1, last_b1);
-            first_b1 = b.begin();
-            std::advance(first_b1, off);
-            std::generate_n(std::inserter(b, first_b1), n, DIGI_generate);
-            print_list(b);
+            std::generate_n(first_b1, count, DIGI_generate);
             CHECK(a, b);
-#endif
             break;
         }
         case TEST_TRANSFORM_IT: {
             it = list_digi_begin(&a);
             list_digi_it_advance(&it, 1);
             aa = list_digi_transform_it(&a, &it, digi_bintrans);
-            // bb.resize(b.size());
-            std::transform(b.begin(), b.end(), ++b.begin(), bb.begin(), DIGI_bintrans);
+            if (b.size() > 1)
+            {
+                std::transform(++b.begin(), b.end(), b.begin(), std::back_inserter(bb),
+                               [](const DIGI &x, const DIGI &y) { return DIGI_bintrans(y, x); });
+            }
             CHECK(aa, bb);
             CHECK(a, b);
             list_digi_free(&aa);
@@ -1641,21 +1646,23 @@ int main(void)
         }
         case TEST_TRANSFORM_RANGE: {
             get_random_iters(&a, &first_a1, b, first_b1, last_b1);
-            aa = list_digi_init();
             size_t dist = std::distance(first_b1, last_b1);
-            list_digi_resize(&aa, dist, digi_init(0));
+            size_t dsize = TEST_RAND(dist + 2);
+            aa = list_digi_init();
+            list_digi_resize(&aa, dsize, digi_init(0));
+            bb.resize(dsize, DIGI{0});
             list_digi_it dest = list_digi_begin(&aa);
             it = list_digi_transform_range(&first_a1, dest, digi_untrans);
-            // bb.resize(dist);
-            iter = std::transform(first_b1, last_b1, b.begin()++, bb.begin(), DIGI_bintrans);
-            CHECK_RANGE(it, iter, last_b1);
+            size_t n = MIN(dist, dsize);
+            last_b1 = first_b1;
+            std::advance(last_b1, n);
+            iter = std::transform(first_b1, last_b1, bb.begin(), DIGI_untrans);
+            CHECK_RANGE(it, iter, bb.end());
             CHECK(aa, bb);
-            // heap use-after-free
             CHECK(a, b);
             list_digi_free(&aa);
             break;
         }
-#endif // DEBUG
         case TEST_MISMATCH: {
             if (a.size < 2)
                 break;
@@ -1780,7 +1787,9 @@ int main(void)
             first_a2 = list_digi_begin(&aa);
             if (list_digi_it_index(&first_a2) + 5 < aa.size)
             {
-                list_digi_it_advance_end(&first_a2, 5);
+                list_digi_it last_a2 = first_a2;
+                list_digi_it_advance(&last_a2, 5);
+                list_digi_it_set_end(&first_a2, &last_a2);
                 last_b2 = bb.begin();
                 std::advance(last_b2, 5);
             }

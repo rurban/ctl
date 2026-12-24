@@ -140,14 +140,20 @@ static inline I *JOIN(I, advance)(I *iter, long i)
     return iter;
 }
 
-// set end node
+// move the range end forward by n nodes. Unchanged if n < 0 (singly linked)
+// or if the new end would leave the list (end NULL is the list end).
 static inline void JOIN(I, advance_end)(I *iter, long n)
 {
-    B *node = iter->node;
-    if (node)
-        for (long i = 0; i < n && node != iter->end; i++)
-            node = node->next;
-    iter->end = iter->node;
+    B *end = iter->end;
+    if (n < 0)
+        return;
+    for (long i = 0; i < n; i++)
+    {
+        if (!end)
+            return;
+        end = end->next;
+    }
+    iter->end = end;
 }
 
 static inline long JOIN(I, distance)(I *iter, I *other)
@@ -1147,6 +1153,21 @@ static inline A JOIN(A, difference_range)(I *r1, GI *r2)
     }
     JOIN(A, reverse)(&self);
     return self;
+}
+
+// result[i] = _binop(self[i], pos[i]), as long as both have elements
+static inline A JOIN(A, transform_it)(A *self, I *pos, T _binop(T *, T *))
+{
+    A other = JOIN(A, init_from)(self);
+    foreach (A, self, i)
+    {
+        if (JOIN(I, done)(pos))
+            break;
+        JOIN(A, push_front)(&other, _binop(i.ref, pos->ref));
+        JOIN(I, next)(pos);
+    }
+    JOIN(A, reverse)(&other);
+    return other;
 }
 
 static inline A JOIN(A, difference)(A *a, A *b)
