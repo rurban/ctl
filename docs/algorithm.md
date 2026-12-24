@@ -82,7 +82,9 @@ returns the number of elements satisfying specific criteria.
 
     bool mismatch (I* range1, GI* range2)
  
-finds if and the first position where two ranges differ.
+finds if and the first position where two ranges differ. Returns true if they
+differ in a value or in their length, and leaves `range1` and `range2` at the
+first difference (or their end).
 
     I find (A* self, T* value)
     I find_if (A* self, int _match(T*))

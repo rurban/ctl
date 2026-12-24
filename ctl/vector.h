@@ -129,8 +129,10 @@ static inline void JOIN(I, set_end)(I *iter, I *last)
 
 static inline I *JOIN(I, advance)(I *iter, long i)
 {
-    // error case: overflow => end or NULL?
-    if (iter->ref + i > iter->end || iter->ref + i < JOIN(A, front)(iter->container))
+    // out of range => end. compare offsets, not pointers: ref + i may be
+    // outside the array (or NULL + i for an empty vector)
+    long pos = iter->ref - iter->container->vector;
+    if (pos + i > iter->end - iter->container->vector || pos + i < 0)
         iter->ref = iter->end;
     else
         iter->ref += i;
@@ -163,6 +165,7 @@ static inline A JOIN(A, init_from)(A *copy);
 static inline A JOIN(A, copy)(A *self);
 static inline void JOIN(A, push_back)(A *self, T value);
 static inline void JOIN(A, shrink_to_fit)(A *self);
+static inline void JOIN(A, reserve)(A *self, const size_t n);
 #ifndef CTL_STR
 static inline I JOIN(A, find)(A *self, T key);
 static inline void JOIN(A, fit)(A *self, size_t capacity);
@@ -208,6 +211,14 @@ static inline A JOIN(A, init_from)(A *copy)
     self.copy = copy->copy;
     self.compare = copy->compare;
     self.equal = copy->equal;
+#ifdef CTL_STR
+    // a str always holds a C string, as with str_init("")
+#ifndef _LIBCPP_STD_VER
+    JOIN(A, reserve)(&self, 15);
+#else
+    JOIN(A, reserve)(&self, 22);
+#endif
+#endif
     return self;
 }
 
@@ -275,12 +286,12 @@ static inline void JOIN(A, clear)(A *self)
 static inline void JOIN(A, free)(A *self)
 {
     JOIN(A, clear)(self);
-    JOIN(A, compare_fn) *compare = &self->compare;
-    JOIN(A, compare_fn) *equal = &self->equal;
+    JOIN(A, compare_fn) compare = self->compare;
+    JOIN(A, compare_fn) equal = self->equal;
     free(self->vector);
     *self = JOIN(A, init)();
-    self->compare = *compare;
-    self->equal = *equal;
+    self->compare = compare;
+    self->equal = equal;
 }
 
 static inline void JOIN(A, reserve)(A *self, const size_t n)
@@ -413,10 +424,10 @@ static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
     {
         if (i >= orig_size) // grow
             JOIN(A, push_back)(self, self->copy(from));
-        else
+        else if (from != &self->vector[i]) // from may point into self
         {
             T *ref = &self->vector[i];
-            if (self->free && i < orig_size)
+            if (self->free)
                 self->free(ref);
             *ref = self->copy(from);
         }
@@ -571,7 +582,8 @@ static inline void JOIN(A, insert)(I *pos, T value)
             self->vector[i] = self->vector[i - 1];
         self->vector[index] = value;
         pos->ref = &self->vector[index];
-        pos->end = &self->vector[end];
+        // the range [pos, end) grew by the inserted value
+        pos->end = &self->vector[end + 1];
     }
     else
     {
@@ -606,26 +618,25 @@ static inline void JOIN(A, insert_count)(I *pos, size_t count, T value)
 static inline void JOIN(A, insert_range)(I *pos, I *range2)
 {
     A *self = pos->container;
+    A *other = range2->container;
     size_t index = pos->ref - self->vector;
-    size_t f2 = range2->ref - range2->container->vector;
-    size_t l2 = range2->end - range2->container->vector;
-    // only if not overlapping, and resize does no realloc
+    const int at_end = JOIN(I, done)(pos);
+    size_t f2 = range2->ref - other->vector;
+    size_t l2 = range2->end - other->vector;
+    // range2 may come from self: index the source, as reserve may realloc
     if (f2 < l2)
-    {
         JOIN(A, reserve)(self, self->size + (l2 - f2));
-        if (self == range2->container)
-        {
-            range2->ref = &range2->container->vector[f2];
-            range2->end = &range2->container->vector[l2];
-        }
-    }
-    if (!JOIN(I, done)(pos))
+    for (size_t k = 0; f2 + k < l2; k++)
     {
-        foreach_range_(A, it, range2) if (it.ref) JOIN(A, insert_index)(self, index++, self->copy(it.ref));
-    }
-    else
-    {
-        foreach_range_(A, it, range2) if (it.ref) JOIN(A, push_back)(self, self->copy(it.ref));
+        size_t s = f2 + k;
+        // in-place: sources at or after index were shifted by the k inserted
+        if (other == self && !at_end && s >= index)
+            s += k;
+        T value = self->copy(&other->vector[s]);
+        if (at_end)
+            JOIN(A, push_back)(self, value);
+        else
+            JOIN(A, insert_index)(self, index + k, value);
     }
 #if defined CTL_STR
     JOIN(A, reserve)(self, self->size);

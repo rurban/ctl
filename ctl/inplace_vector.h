@@ -461,6 +461,20 @@ static inline void JOIN(A, emplace)(I *pos, T *value)
         JOIN(A, emplace_back)(self, value);
 }
 
+// insert count copies of value before pos
+static inline void JOIN(A, insert_count)(I *pos, size_t count, T value)
+{
+    A *self = pos->container;
+    size_t index = JOIN(I, done)(pos) ? self->size : (size_t)(pos->ref - self->vector);
+    ASSERT(self->size + count <= N || !"inplace_vector capacity exceeded");
+    if (self->size + count > N)
+        count = N - self->size;
+    for (size_t k = 0; k < count; k++)
+        JOIN(A, insert_index)(self, index + k, self->copy(&value));
+    if (self->free)
+        self->free(&value);
+}
+
 // insert copies of range2 before pos. range2 may come from self.
 static inline void JOIN(A, insert_range)(I *pos, I *range2)
 {

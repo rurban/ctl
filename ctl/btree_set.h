@@ -491,10 +491,12 @@ static inline T *JOIN(A, insert)(A *self, T key)
 }
 
 // Moves every value of node into keep, or removes it when selected.
-// Selection: equivalent to key if key, else _match if _match, else not contained in target.
+// Selection: equivalent to *key if key (only once: *key is then set to NULL,
+// as it may alias the removed value), else _match if _match, else not
+// contained in target.
 // Removed values go into target if target, else into *out if out, else are freed.
 // Frees the nodes, not the moved values.
-static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T *key, int (*_match)(T *), A *target, T *out)
+static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_match)(T *), A *target, T *out)
 {
     size_t removed = 0;
     if (!node)
@@ -506,7 +508,7 @@ static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T *key, int (*_ma
         if (i == node->count)
             break;
         T *value = &node->keys[i];
-        bool remove = key ? JOIN(A, equivalent)(self, value, key)
+        bool remove = key ? *key && JOIN(A, equivalent)(self, value, *key)
                     : _match ? _match(value) != 0
                              : !JOIN(A, contains)(target, *value);
         if (!remove)
@@ -514,6 +516,8 @@ static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T *key, int (*_ma
         else
         {
             removed++;
+            if (key)
+                *key = NULL;
             if (target)
                 JOIN(A, insert)(target, *value);
             else if (out)
@@ -534,7 +538,7 @@ static inline size_t JOIN(A, _rebuild)(A *self, T *key, int (*_match)(T *), A *t
     A replacement = JOIN(A, init_from)(self);
     replacement.free = self->free;
     replacement.copy = self->copy;
-    size_t removed = JOIN(B, drain)(self, self->root, &replacement, key, _match, target, out);
+    size_t removed = JOIN(B, drain)(self, self->root, &replacement, key ? &key : NULL, _match, target, out);
     *self = replacement;
     return removed;
 }
@@ -674,6 +678,81 @@ static inline void JOIN(A, swap)(A *left, A *right)
     A temporary = *left;
     *left = *right;
     *right = temporary;
+}
+
+// Sorted variants of the algorithm.h generate/transform family: values are
+// inserted, never written in place. Generated and transformed values are owned.
+
+// Replaces all values by self->size generated values.
+static inline void JOIN(A, generate)(A *self, T _gen(void))
+{
+    size_t count = self->size;
+    JOIN(A, clear)(self);
+    for (size_t i = 0; i < count; i++)
+        JOIN(A, insert)(self, _gen());
+}
+
+// Replaces the values of range by as many generated values.
+static inline void JOIN(A, generate_range)(I *range, T _gen(void))
+{
+    A *self = range->container;
+    size_t count = JOIN(I, distance_range)(range);
+    if (!count)
+        return;
+    // collect the remaining values, the range removed
+    A keep = JOIN(A, init_from)(self);
+    keep.free = self->free;
+    keep.copy = self->copy;
+    size_t index = 0, first = JOIN(I, index)(range);
+    foreach (A, self, it)
+    {
+        if (index < first || index >= first + count)
+            JOIN(A, insert)(&keep, self->copy(it.ref));
+        index++;
+    }
+    JOIN(A, clear)(self);
+    *self = keep;
+    for (size_t i = 0; i < count; i++)
+        JOIN(A, insert)(self, _gen());
+}
+
+// Inserts count generated values.
+static inline void JOIN(A, generate_n)(A *self, size_t count, T _gen(void))
+{
+    for (size_t i = 0; i < count; i++)
+        JOIN(A, insert)(self, _gen());
+}
+
+static inline void JOIN(A, generate_n_range)(I *range, size_t count, T _gen(void))
+{
+    JOIN(A, generate_n)(range->container, count, _gen);
+}
+
+// Returns a new set of the transformed values; self is unchanged.
+static inline A JOIN(A, transform)(A *self, T _unop(T *))
+{
+    A other = JOIN(A, init_from)(self);
+    foreach (A, self, it)
+        JOIN(A, insert)(&other, _unop(it.ref));
+    return other;
+}
+
+// Inserts the transformed values of range into dest's container.
+static inline I JOIN(A, transform_range)(I *range, I dest, T _unop(T *))
+{
+    for (I it = *range; it.node && !JOIN(I, done)(&it); JOIN(I, next)(&it))
+        JOIN(A, insert)(dest.container, _unop(it.ref));
+    return dest;
+}
+
+static inline I JOIN(A, transform_it_range)(I *range, I *pos, I dest, T _binop(T *, T *))
+{
+    for (I it = *range; it.node && !JOIN(I, done)(&it) && !JOIN(I, done)(pos); JOIN(I, next)(&it))
+    {
+        JOIN(A, insert)(dest.container, _binop(it.ref, pos->ref));
+        JOIN(I, next)(pos);
+    }
+    return dest;
 }
 
 #ifdef INCLUDE_ALGORITHM

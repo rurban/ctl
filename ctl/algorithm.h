@@ -503,6 +503,7 @@ static inline bool JOIN(A, is_sorted)(I *range)
     return JOIN(I, done)(JOIN(A, is_sorted_until)(range, &end));
 }
 
+#ifndef CTL_BTSET // btset has its own sorted generate/transform
 static inline void JOIN(A, generate)(A *self, T _gen(void))
 {
     foreach (A, self, i)
@@ -546,6 +547,7 @@ static inline A JOIN(A, transform)(A *self, T _unop(T *))
     }
     return other;
 }
+#endif // BTSET
 
 #if !defined(CTL_ARR) && !defined(CTL_SLIST)
 static inline A JOIN(A, transform_it)(A *self, I *pos, T _binop(T *, T *))
@@ -570,10 +572,13 @@ static inline A JOIN(A, transform_it)(A *self, I *pos, T _binop(T *, T *))
 }
 #endif // ARR,SLIST
 
+#ifndef CTL_BTSET // btset has its own sorted generate/transform
 // std::deque has a different idea
+// count is clamped to the size: advancing an iterator past the end is undefined
 static inline void JOIN(A, generate_n)(A *self, size_t count, T _gen(void))
 {
-    foreach_n(A, self, i, count)
+    I i = JOIN(A, begin)(self);
+    for (size_t k = 0; k < count && !JOIN(I, done)(&i); k++, JOIN(I, next)(&i))
     {
 #ifndef POD
         if (self->free)
@@ -589,7 +594,13 @@ static inline void JOIN(A, generate_n_range)(I *first, size_t count, T _gen(void
 #ifndef POD
     A *self = first->container;
 #endif
-    foreach_n_range(A, first, i, count)
+    I i = *first;
+#if defined CTL_LIST || defined CTL_SLIST
+    // lists ignore the range end, like std::generate_n: only the list end counts
+    I e = JOIN(A, end)(first->container);
+    JOIN(I, set_end)(&i, &e);
+#endif // else the range end limits count
+    for (size_t k = 0; k < count && !JOIN(I, done)(&i); k++, JOIN(I, next)(&i))
     {
 #ifndef POD
         if (self->free)
@@ -606,11 +617,13 @@ static inline I JOIN(A, transform_range)(I *range, I dest, T _unop(T *))
     {
         if (JOIN(I, done)(&dest))
             break;
+        // compute first: dest may alias the source
+        T tmp = _unop(i.ref);
 #ifndef POD
         if (dest.container->free)
             dest.container->free(dest.ref);
 #endif
-        *dest.ref = _unop(i.ref);
+        *dest.ref = tmp;
         JOIN(I, next)(&dest);
     }
     return dest;
@@ -623,16 +636,19 @@ static inline I JOIN(A, transform_it_range)(I *range, I *pos, I dest, T _binop(T
     {
         if (JOIN(I, done)(pos) || JOIN(I, done)(&dest))
             break;
+        // compute first: dest may alias the source or pos
+        T tmp = _binop(i.ref, pos->ref);
 #ifndef POD
         if (dest.container->free)
             dest.container->free(dest.ref);
 #endif
-        *dest.ref = _binop(i.ref, pos->ref);
+        *dest.ref = tmp;
         JOIN(JOIN(A, it), next)(pos);
         JOIN(JOIN(A, it), next)(&dest);
     }
     return dest;
 }
+#endif // BTSET
 
 #if defined CTL_ARR || defined CTL_VEC || defined CTL_DEQ
 
@@ -813,20 +829,13 @@ static inline bool JOIN(A, mismatch)(I *range1, GI *range2)
     T* (*ref2)(struct I*) = range2->vtable.ref;
     int (*done2)(struct I*) = range2->vtable.done;
 
-    int done1 = JOIN(I, done)(range1);
-    if (!done2(range2))
-        while (!done1 && JOIN(A, _equal)(self, range1->ref, ref2(range2)))
-        {
-            JOIN(I, next)(range1);
-            next2(range2);
-            done1 = JOIN(I, done)(range1);
-            if (done2(range2))
-            {
-                done1 = 1;
-                break;
-            }
-        }
-    return done1 ? false : true;
+    while (!JOIN(I, done)(range1) && !done2(range2) && JOIN(A, _equal)(self, range1->ref, ref2(range2)))
+    {
+        JOIN(I, next)(range1);
+        next2(range2);
+    }
+    // the ranges differ, in a value or in their length
+    return !JOIN(I, done)(range1) || !done2(range2);
 }
 
 static inline bool JOIN(A, lexicographical_compare)(I *range1, GI *range2)
@@ -901,7 +910,10 @@ static inline bool JOIN(A, find_first_of_range)(I *range1, GI *range2)
     int (*done2)(struct I*) = range2->vtable.done;
 
     if (JOIN(I, done)(range1) || done2(range2))
+    {
+        JOIN(I, set_done)(range1);
         return false;
+    }
     A *self = range1->container;
     // TODO: sort range2 and binary_search
     while (1)
@@ -943,20 +955,7 @@ static inline bool JOIN(A, search_range)(I *range1, GI *range2)
         return false;
     if (done2(range2))
         return true;
-#ifdef CTL_STR
-    // Note: strstr is easily beatable. See
-    // http://0x80.pl/articles/simd-strfind.html
-    if ((range1->ref = strstr(range1->ref, ref2(range2)))
-        && range1->ref < range1->end)
-    {
-        return true;
-    }
-    else
-    {
-        range1->ref = range1->end;
-        return false;
-    }
-#else
+    // generic for str too: strstr ignores the ends of both ranges
     A *self = range1->container;
     void (*next2)(struct I*) = range2->vtable.next;
     for (;; JOIN(I, next)(range1))
@@ -979,7 +978,6 @@ static inline bool JOIN(A, search_range)(I *range1, GI *range2)
         }
     }
     return false;
-#endif
 }
 
 // Returns iterator to the found pointer or end
@@ -1395,17 +1393,18 @@ static inline I JOIN(A, unique)(A *self)
 #if !defined(CTL_SLIST)
 static inline void JOIN(A, reverse_range)(I *first)
 {
+    // not via prev from the done position: a list range ending at the list
+    // end has no node there to step back from.
+    size_t n = JOIN(I, distance_range)(first);
+    if (n < 2)
+        return;
     I last = *first;
-    JOIN(I, set_done)(&last);
-    while (!JOIN(I, done)(first))
+    JOIN(I, advance)(&last, (long)(n - 1));
+    for (size_t k = 0; k < n / 2; k++)
     {
-        JOIN(I, prev)(&last);
-        if (JOIN(I, ref)(first) == JOIN(I, ref)(&last))
-            break;
         JOIN(I, iter_swap)(first, &last);
         JOIN(I, next)(first);
-        if (JOIN(I, ref)(first) == JOIN(I, ref)(&last))
-            break;
+        JOIN(I, prev)(&last);
     }
 }
 

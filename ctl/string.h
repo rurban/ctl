@@ -153,7 +153,10 @@ static inline bool str_find_first_of_range(str_it *range1, str_it *range2)
 {
 
     if (str_it_done(range1) || str_it_done(range2))
+    {
+        str_it_set_done(range1); // not found: range1 at its end
         return false;
+    }
     str *self = range1->container;
     str *other = range2->container;
     // temp. set \0 at range1->end and range2->end.
@@ -245,8 +248,11 @@ static inline size_t str_find_last_not_of(str *self, const char *s)
 static inline str str_substr(str *self, size_t index, size_t size)
 {
     str substr = str_init("");
-#ifndef _LIBCPP_STD_VER // gcc shrinks, llvm not
-#endif
+    ASSERT(index <= self->size || !"out of range");
+    if (index > self->size)
+        index = self->size;
+    if (size > self->size - index) // as std::string::substr, up to the end
+        size = self->size - index;
     str_resize(&substr, size, '\0');
     for (size_t i = 0; i < size; i++)
         substr.vector[i] = self->vector[index + i];

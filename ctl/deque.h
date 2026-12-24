@@ -192,13 +192,12 @@ static inline I *JOIN(I, advance)(I *iter, long i)
     return iter;
 }
 
+// advance end only (*_n algos). The new end must stay within [index, size]
 static inline void JOIN(I, advance_end)(I *iter, long i)
 {
-    // error case: overflow => end or NULL?
-    if (!(iter->index + i >= iter->end || iter->index + i >= iter->container->size || (long)iter->index + i < 0))
-    {
-        iter->end += i;
-    }
+    const long e = (long)iter->end + i;
+    if (e >= (long)iter->index && e <= (long)iter->container->size)
+        iter->end = (uintptr_t)e;
     ASSERT(iter->end >= iter->index);
 }
 
@@ -491,7 +490,7 @@ static inline void JOIN(A, free)(A *self)
 
 static inline A JOIN(A, copy)(A *self)
 {
-    A other = JOIN(A, init)();
+    A other = JOIN(A, init_from)(self);
     while (other.size < self->size)
     {
         T *value = JOIN(A, at)(self, other.size);

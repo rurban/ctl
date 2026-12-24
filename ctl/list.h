@@ -85,14 +85,12 @@ static inline void JOIN(I, next)(I *iter)
     }
 }
 
+// from end() (NULL) to the last element
 static inline void JOIN(I, prev)(I *iter)
 {
-    if (LIKELY(iter->node))
-    {
-        iter->node = iter->node->prev;
-        if (iter->node)
-            iter->ref = &iter->node->value;
-    }
+    iter->node = LIKELY(iter->node) ? iter->node->prev : iter->container->tail;
+    if (iter->node)
+        iter->ref = &iter->node->value;
 }
 
 static inline void JOIN(I, range)(I *first, I *last)
@@ -129,9 +127,16 @@ static inline I *JOIN(I, advance)(I *iter, long i)
     B *node = iter->node;
     if (UNLIKELY(i < 0))
     {
-        if ((size_t)-i > a->size)
-            return NULL;
-        return JOIN(I, advance)(iter, a->size + i);
+        // move back from the node (from end() if NULL). NULL before begin
+        for (long j = 0; j < -i; j++)
+        {
+            node = node ? node->prev : a->tail;
+            if (!node)
+                return NULL;
+        }
+        iter->node = node;
+        iter->ref = &node->value;
+        return iter;
     }
     for (long j = 0; node != NULL && j < i; j++)
         node = node->next;
@@ -369,12 +374,12 @@ static inline void JOIN(A, clear)(A *self)
 
 static inline void JOIN(A, free)(A *self)
 {
-    JOIN(A, compare_fn) *compare = &self->compare;
-    JOIN(A, compare_fn) *equal = &self->equal;
+    JOIN(A, compare_fn) compare = self->compare;
+    JOIN(A, compare_fn) equal = self->equal;
     JOIN(A, clear)(self);
     *self = JOIN(A, init)();
-    self->compare = *compare;
-    self->equal = *equal;
+    self->compare = compare;
+    self->equal = equal;
 }
 
 static inline void JOIN(A, connect_after)(A *self, B *position, B *node)
@@ -509,7 +514,9 @@ static inline I *JOIN(A, emplace)(I *pos, T *value)
     A *self = pos->container;
     B *node = JOIN(B, init)(self->copy(value));
     JOIN(A, connect_before)(self, pos->node, node);
-    JOIN(I, next)(pos);
+    // like insert: pos points to the new element
+    pos->node = node;
+    pos->ref = &node->value;
     return pos;
 }
 
@@ -532,21 +539,24 @@ static inline B *JOIN(A, emplace_back)(A *self, T *value)
 static inline I *JOIN(A, insert_count)(I *pos, size_t count, T value)
 {
     A *self = pos->container;
-    B *node = NULL;
+    B *first = NULL;
     for (size_t i = 0; i < count; i++)
     {
-        node = JOIN(B, init)(self->copy(&value));
+        B *node = JOIN(B, init)(self->copy(&value));
         if (pos->node)
             JOIN(A, connect_before)(self, pos->node, node);
         else
             JOIN(A, connect_after)(self, self->tail, node);
+        if (!first)
+            first = node;
     }
     if (self->free)
         self->free(&value);
-    if (LIKELY(count && node))
+    // pos points to the first inserted element, or stays if none
+    if (first)
     {
-        pos->node = node;
-        pos->ref = &node->value;
+        pos->node = first;
+        pos->ref = &first->value;
     }
     return pos;
 }
@@ -555,24 +565,23 @@ static inline I *JOIN(A, insert_range)(I *pos, I *range)
 {
     B *node = range->node;
     A *self = pos->container;
-    if (!pos->node)
+    B *first = NULL;
+    while (node != range->end)
     {
-        while (node != range->end)
-        {
-            JOIN(A, connect_after)(self, self->tail, JOIN(B, init)(self->copy(&node->value)));
-            node = node->next;
-        }
+        B *copy = JOIN(B, init)(self->copy(&node->value));
+        if (pos->node)
+            JOIN(A, connect_before)(self, pos->node, copy);
+        else
+            JOIN(A, connect_after)(self, self->tail, copy);
+        if (!first)
+            first = copy;
+        node = node->next;
     }
-    else
-        while (node != range->end)
-        {
-            JOIN(A, connect_before)(self, pos->node, JOIN(B, init)(self->copy(&node->value)));
-            node = node->next;
-        }
-    if (node)
+    // pos points to the first inserted element, or stays if none
+    if (first)
     {
-        pos->node = node;
-        pos->ref = &node->value;
+        pos->node = first;
+        pos->ref = &first->value;
     }
     return pos;
 }
@@ -687,9 +696,7 @@ static inline void JOIN(A, splice_it)(I *pos, I *first2)
 {
     A *self = pos->container;
     A *other = first2->container;
-    if (UNLIKELY(self->size == 0 && pos->node == NULL && first2->node == other->head))
-        JOIN(A, swap)(self, other);
-    else if (LIKELY(first2->node))
+    if (LIKELY(first2->node))
         JOIN(A, transfer_before)(self, other, pos->node, first2->node);
 }
 
@@ -728,16 +735,41 @@ static inline void JOIN(A, transfer_after)(A *self, A *other, B *position, B *no
 //}
 //#endif
 
+// swaps the positions of the two nodes (in the same or in two lists).
+// The iters keep their positions, so afterwards iter1 points to node2.
 static inline void JOIN(A, iter_swap)(I *iter1, I *iter2)
 {
     A* self = iter1->container;
     A* other = iter2->container;
     B* node1 = iter1->node;
+    B* node2 = iter2->node;
     ASSERT(node1);
-    ASSERT(iter2->node);
-    JOIN(A, transfer_after)(self, other, node1->prev ? node1->prev : self->head, iter2->node);
-    iter1->node = iter2->node;
-    iter1->ref = iter2->ref;
+    ASSERT(node2);
+    if (node1 == node2)
+        return;
+    if (node1->next == node2)
+        JOIN(A, transfer_before)(self, self, node1, node2);
+    else if (node2->next == node1)
+        JOIN(A, transfer_before)(self, self, node2, node1);
+    else
+    {
+        B *prev1 = node1->prev, *next1 = node1->next;
+        B *prev2 = node2->prev, *next2 = node2->next;
+        JOIN(A, disconnect)(self, node1);
+        JOIN(A, disconnect)(other, node2);
+        if (next2)
+            JOIN(A, connect_before)(other, next2, node1);
+        else
+            JOIN(A, connect_after)(other, prev2, node1);
+        if (next1)
+            JOIN(A, connect_before)(self, next1, node2);
+        else
+            JOIN(A, connect_after)(self, prev1, node2);
+    }
+    iter1->node = node2;
+    iter1->ref = &node2->value;
+    iter2->node = node1;
+    iter2->ref = &node1->value;
 #ifdef USE_INTERNAL_VERIFY
     JOIN(A, verify)(self);
     if (self != other)
@@ -889,11 +921,8 @@ static inline void JOIN(A, shuffle)(A *self)
         {
             I iter2 = iter;
             JOIN(I, advance)(&iter2, pick);
-            if (iter2.node) // needed?
-            {
+            if (iter2.node) // iter keeps its position, now at iter2's node
                 JOIN(A, iter_swap)(&iter, &iter2);
-                iter.node = iter2.node;
-            }
         }
         n--; n--;
         iter.node = iter.node->next;

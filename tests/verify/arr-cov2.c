@@ -24,7 +24,8 @@ int main(void)
     for (size_t i = 0; i < 4; i++)
         assert(z.vector[i] == 0);
     arr4_int_assign_range(&c, &c.vector[1], &c.vector[3]);
-    assert(c.vector[1] == y && c.vector[2] == x + 1);
+    // copies [1, 3) to the front
+    assert(c.vector[0] == y && c.vector[1] == x + 1 && c.vector[2] == x + 1 && c.vector[3] == y - 1);
     arr4_int_it r = arr4_int_it_iter(&a, 1);
     r.end = &a.vector[3];
     arr4_int_assign_generic(&z, &r);

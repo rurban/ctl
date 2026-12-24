@@ -149,7 +149,7 @@ static inline size_t JOIN(A, _valid_capacity)(size_t want)
 }
 static inline bool JOIN(A, _resize)(A *self, size_t capacity)
 {
-    E *entries = calloc(capacity, sizeof(*entries));
+    E *entries = (E *)calloc(capacity, sizeof(*entries));
     if (!entries)
         return false;
     E *old = self->entries;
@@ -321,7 +321,8 @@ static inline E *JOIN(A, _insert_entry)(A *self, TK key, T value, bool assign, b
 {
     ASSERT(self->hash && self->equal);
     *inserted = false;
-    if ((float)(self->size + 1) >= (float)self->capacity * self->max_load_factor &&
+    // also keep a free slot with max_load_factor >= 1, probing ends there
+    if (((float)(self->size + 1) >= (float)self->capacity * self->max_load_factor || self->size + 1 >= self->capacity) &&
         !JOIN(A, _resize)(self, JOIN(A, _valid_capacity)((size_t)((double)self->capacity * CTL_USET_GROWTH_FACTOR))))
         return NULL;
 #ifdef CTL_USET_CACHED_HASH
@@ -521,7 +522,7 @@ static inline A JOIN(A, init_from)(A *copy)
 static inline A JOIN(A, copy)(A *self)
 {
     A other = *self;
-    other.entries = malloc(self->capacity * sizeof(E));
+    other.entries = (E *)malloc(self->capacity * sizeof(E));
     if (other.entries)
         memcpy(other.entries, self->entries, self->capacity * sizeof(E));
     return other;

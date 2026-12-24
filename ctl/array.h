@@ -274,15 +274,13 @@ static inline void JOIN(A, fill_range)(I *range, T value)
             *it.ref = value;
 #else
     A *self = range->container;
-    for (size_t i = JOIN(I, index)(range); i < n; i++)
+    const size_t first = JOIN(I, index)(range);
+    for (size_t i = first; i < first + n; i++)
         JOIN(A, set)(self, i, self->copy(&value));
-#endif
 #ifndef POD
-# ifdef NOT_INTEGRAL
-    A *self = range->container;
-# endif
     if (self->free)
         self->free(&value);
+#endif
 #endif
 }
 
@@ -302,8 +300,14 @@ static inline void JOIN(A, fill_zero)(I *range)
 
 static inline void JOIN(A, fill_n)(A *self, size_t n, T value)
 {
-    if (n >= N)
+    if (n > N)
+    {
+#ifndef POD
+        if (self->free)
+            self->free(&value);
+#endif
         return;
+    }
 #if defined(POD) && !defined(NOT_INTEGRAL)
     if (sizeof(T) <= sizeof(char))
         memset(self->vector, value, n * sizeof(T));
@@ -356,6 +360,8 @@ static inline void JOIN(A, free)(A *self)
 
 static inline void JOIN(A, assign)(A *self, size_t count, T value)
 {
+    if (count > N)
+        count = N;
     for (size_t i = 0; i < count; i++)
         JOIN(A, set)(self, i, self->copy(&value));
 #ifndef POD
@@ -364,13 +370,13 @@ static inline void JOIN(A, assign)(A *self, size_t count, T value)
 #endif
 }
 
+// replaces the first values with copies of [from, last), at most N.
+// from may point into self.
 static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
 {
-    size_t l = last - JOIN(A, front)(self);
-    if (l >= N)
-        l = N;
-    for (size_t i = from - JOIN(A, front)(self); i < l; i++)
-        JOIN(A, set)(self, i, *JOIN(A, at)(self, i));
+    for (size_t i = 0; from < last && i < N; i++, from++)
+        if (from != &self->vector[i])
+            JOIN(A, set)(self, i, self->copy(from));
 }
 
 static inline void JOIN(A, assign_generic)(A *self, GI *range)
@@ -437,6 +443,11 @@ static inline void JOIN(A, sort)(A *self)
 static inline A JOIN(A, copy)(A *self)
 {
     A other = JOIN(A, init)();
+    // keep the methods, as init_from
+    other.free = self->free;
+    other.copy = self->copy;
+    other.compare = self->compare;
+    other.equal = self->equal;
 #ifdef POD
     memcpy(other.vector, self->vector, N * sizeof(T));
 #else
@@ -457,6 +468,10 @@ static inline T *JOIN(A, find)(A *self, T key)
 static inline A JOIN(A, transform_it)(A *self, I *pos, T _binop(T *, T *))
 {
     A other = JOIN(A, init)();
+    other.free = self->free;
+    other.copy = self->copy;
+    other.compare = self->compare;
+    other.equal = self->equal;
     size_t i = 0;
     foreach (A, self, it)
     {
@@ -517,14 +532,12 @@ static inline I JOIN(A, copy_range)(I *it, GI *from)
     T* (*ref2)(struct I*) = from->vtable.ref;
     int (*done2)(struct I*) = from->vtable.done;
 
-    if (!JOIN(I, done)(it))
+    // at most up to the end of it: the array cannot grow
+    while (!done2(from) && !JOIN(I, done)(it))
     {
-        while (!done2(from))
-        {
-            *it->ref = other->copy(ref2(from));
-            JOIN(I, next)(it);
-            next2(from);
-        }
+        JOIN(A, set)(self, it->ref - &self->vector[0], other->copy(ref2(from)));
+        JOIN(I, next)(it);
+        next2(from);
     }
     //JOIN(A, fill_zero)(it);
     it->end = it->ref;
@@ -629,7 +642,8 @@ static inline I JOIN(A, symmetric_difference_range)(I *r1, GI *r2)
     self->equal = r1->container->equal;
     it = JOIN(A, begin)(self);
 
-    while (!JOIN(I, done)(r1))
+    // the result is truncated to N values
+    while (!JOIN(I, done)(r1) && !JOIN(I, done)(&it))
     {
         if (done2(r2))
             return JOIN(A, copy_range)(&it, r1);

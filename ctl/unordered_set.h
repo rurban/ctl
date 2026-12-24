@@ -957,11 +957,7 @@ static inline I JOIN(A, emplace_hint)(I *pos, T *value)
 #endif
     }
     else
-    {
-        JOIN(A, _pre_insert_grow)(self);
-        B *node = *JOIN(A, push_cached)(self, value);
-        return JOIN(I, iter)(self, node);
-    }
+        return JOIN(A, emplace)(self, value);
 }
 
 static inline void JOIN(A, clear)(A *self)
@@ -1040,6 +1036,8 @@ static inline void JOIN(A, _linked_erase)(A *self, B **bucket, B *n, B *prev, B 
 
 static inline void JOIN(A, erase)(A *self, T value)
 {
+    if (!self->size) // also no buckets yet, after init_from
+        return;
 #ifdef CTL_USET_CACHED_HASH
     size_t hash = JOIN(A, hash_value)(self, &value);
     B **buckets = JOIN(A, _bucket_hash)(self, hash);

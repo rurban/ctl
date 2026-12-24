@@ -48,9 +48,10 @@ pointer ranges.
 ## Capacity
 
     int empty (A* self)
+    size_t size (A* self)
+    size_t size_bytes (A* self)
 
-`size` and `capacity` are the `size` struct field directly; there is no
-growth, so no separate accessor is needed beyond reading `self->size`.
+the number of elements, and their size in bytes.
 
 ## Views
 

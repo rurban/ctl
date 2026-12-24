@@ -30,6 +30,16 @@ static inline int JOIN(A, empty)(A *self)
     return self->size == 0;
 }
 
+static inline size_t JOIN(A, size)(A *self)
+{
+    return self->size;
+}
+
+static inline size_t JOIN(A, size_bytes)(A *self)
+{
+    return self->size * sizeof(T);
+}
+
 static inline T *JOIN(A, data)(A *self)
 {
     return self->data;

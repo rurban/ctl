@@ -744,13 +744,13 @@ int main(void)
         case TEST_ASSIGN_RANGE: {
             aa = arr100_digi_init_from(&a);
             digi_generate_reset();
-            arr100_digi_generate(&a, digi_generate);
+            arr100_digi_generate(&aa, digi_generate);
             print_arr100(&aa);
             digi_generate_reset();
             // STL has no assign method
             std::generate(b.begin(), b.end(), DIGI_generate);
             range_a2 = arr100_digi_begin(&aa);
-            arr100_digi_assign_range(&a, &aa.vector[0], &aa.vector[N-1]);
+            arr100_digi_assign_range(&a, &aa.vector[0], &aa.vector[N]);
             CHECK(a, b);
             arr100_digi_free(&aa);
             break;

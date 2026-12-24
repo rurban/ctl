@@ -242,7 +242,8 @@ set core methods.
 The CTL is **formally verified** via bounded model checking with esbmc (or cbmc)
 for all public methods of all containers, algorithms and numerics: 100%
 verify coverage (`make verify`, `make verify-coverage`, see `tests/verify/`), the
-STL not. Several STL bugs and limitations have been found by our extensive test suite. See
+STL not. It is also **fuzzed** against the STL with libFuzzer and ASan/UBSan
+(`make fuzz`, see [Fuzzing](#fuzzing)). Several STL bugs and limitations have been found by our extensive test suite. See
 also [cprover.org/stl/](http://www.cprover.org/stl/) for <vector> and <list> verifications.
 
 Proper unicode security practices are in work. The STL and most other libraries ignore
@@ -313,16 +314,16 @@ methods, `-md` prints this table) counts the public methods per header (from
 counted) that a `tests/verify/*.c` case calls, and fails below
 `VERIFY_COVERAGE_MIN` (98%). Cases listed in `VERIFY_TIMEDOUT` (those that
 time out) would not be counted; currently every case finishes. The slower
-cases (`VERIFY_SLOW`: uset-1 and the btst-iter* cases) get
+cases (`VERIFY_SLOW`: uset-1, umap-1, ivec-cov4, btst-1, btst-cov6 and the btst-iter* cases) get
 `VERIFY_TIMEOUT_SLOW` (600s), and vec-sort runs with `--unwind 4`, which is
 complete for sorting 3 values. CI runs it in the verify job.
-**All 684 public methods are verified: 100%.**
+**All 694 public methods are verified: 100%.**
 
 | header             | verified |  public |       % |
 |--------------------|---------:|--------:|--------:|
 | `algorithm.h`      |       68 |      68 |    100% |
 | `array.h`          |       34 |      34 |    100% |
-| `btree_set.h`      |       28 |      28 |    100% |
+| `btree_set.h`      |       35 |      35 |    100% |
 | `bvector.h`        |       42 |      42 |    100% |
 | `deque.h`          |       41 |      41 |    100% |
 | `flat_map.h`       |        3 |       3 |    100% |
@@ -330,20 +331,20 @@ complete for sorting 3 values. CI runs it in the verify job.
 | `forward_list.h`   |       63 |      63 |    100% |
 | `hashmap.h`        |       22 |      22 |    100% |
 | `hive.h`           |       32 |      32 |    100% |
-| `inplace_vector.h` |       39 |      39 |    100% |
+| `inplace_vector.h` |       40 |      40 |    100% |
 | `list.h`           |       50 |      50 |    100% |
 | `map.h`            |        3 |       3 |    100% |
 | `numeric.h`        |       22 |      22 |    100% |
 | `priority_queue.h` |        6 |       6 |    100% |
 | `set.h`            |       50 |      50 |    100% |
-| `span.h`           |       11 |      11 |    100% |
+| `span.h`           |       13 |      13 |    100% |
 | `string.h`         |       21 |      21 |    100% |
 | `strv.h`           |       23 |      23 |    100% |
 | `swisstable.h`     |       20 |      20 |    100% |
 | `unordered_map.h`  |        3 |       3 |    100% |
 | `unordered_set.h`  |       48 |      48 |    100% |
 | `vector.h`         |       39 |      39 |    100% |
-| **total**          |  **684** | **684** | **100.0%** |
+| **total**          |  **694** | **694** | **100.0%** |
 
 TODO:
 
@@ -404,6 +405,23 @@ make ctl/hashmap.i
 make ctl/swisstable.i
 make tests/func/test_c11.i
 make tests/func/test_list.i
+```
+
+### Fuzzing
+
+`make fuzz` builds libFuzzer harnesses (`tests/fuzz/fuzz_*.cc`, clang with
+`-fsanitize=fuzzer,address,undefined`) for every container, plus
+`algorithm.h` and `numeric.h` on vector, deque and list. Each harness decodes
+the fuzz input into a sequence of method calls on the CTL container and the
+matching STL container (or a model, e.g. for hive), and aborts on the first
+mismatch, crash, leak or undefined behaviour. Most harnesses run with a POD
+and an owning heap element type.
+
+```sh
+make fuzz FUZZ_TIME=60    # seconds per harness, corpora in tests/fuzz/corpus/
+make fuzz-regress         # replay tests/fuzz/regress/, the inputs that found bugs
+make tests/fuzz/fuzz_list && ./tests/fuzz/fuzz_list -max_total_time=120
+FUZZ_TRACE=1 ./tests/fuzz/fuzz_list crash-input   # print each operation
 ```
 
 ## Other

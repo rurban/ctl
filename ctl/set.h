@@ -152,20 +152,21 @@ JOIN(I, prev)(I* node)
 }
 */
 
+// Moves i steps, backwards from end too. Stops at end. Returns NULL and
+// leaves iter unchanged when moving before the first value.
 static inline I *JOIN(I, advance)(I *iter, long i)
 {
-    A *a = iter->container;
-    if (i < 0)
+    B *node = iter->node;
+    for (; i < 0; i++)
     {
-        if ((size_t)-i > a->size)
+        node = node ? JOIN(B, prev)(node) : iter->container->root ? JOIN(B, max)(iter->container->root) : NULL;
+        if (!node)
             return NULL;
-        i = a->size + i;
-        iter->node = iter->container->root;
     }
-    for (long j = 0; iter->node != NULL && j < i; j++)
-        iter->node = JOIN(B, next)(iter->node);
-    if (iter->node)
-        iter->ref = &iter->node->value;
+    for (; node != NULL && i > 0; i--)
+        node = JOIN(B, next)(node);
+    iter->node = node;
+    iter->ref = node ? &node->value : NULL;
     return iter;
 }
 
@@ -189,11 +190,11 @@ static inline long JOIN(I, distance)(I *iter, I *other)
     if (n == other->node)
         return d;
     // other before iter, negative result
-    d = (long)other->container->size;
+    d = 0;
     n = other->node;
-    for (; n != NULL && n != iter->node; d--)
+    for (; n != NULL && n != iter->node; d++)
         n = JOIN(B, next)(n);
-    return n ? -d : -(long)(iter->container->size);
+    return -d;
 }
 
 static inline size_t JOIN(I, distance_range)(I *range)
@@ -379,26 +380,26 @@ static inline I JOIN(A, find)(A *self, T key)
         return JOIN(A, end)(self);
 }
 
-// FIXME requires 2-way compare
+static inline int JOIN(A, _less)(A *self, T *a, T *b);
+
+// Sets range to the value equivalent to key if it is in [range, range.end).
+// Works with 2-way and 3-way compare. The key is borrowed.
 static inline bool JOIN(A, find_range)(I *range, T key)
 {
     A *self = range->container;
-    I found = JOIN(A, find)(self, key);
-    // found and range.begin <= found
-    if (!JOIN(I, done)(&found) && !self->compare(found.ref, range->ref))
+    if (JOIN(I, done)(range))
+        return false;
+    B *node = JOIN(A, find_node)(self, key);
+    // range.begin <= found < range.end
+    if (node && !JOIN(A, _less)(self, &node->value, range->ref) &&
+        (!range->end || JOIN(A, _less)(self, &node->value, &range->end->value)))
     {
-        // no, if not found < range.end
-        if (range->end && !self->compare(found.ref, &range->end->value))
-            goto not_found;
-        *range = found;
+        range->node = node;
+        range->ref = &node->value;
         return true;
     }
-    else
-    {
-    not_found:
-        JOIN(I, set_done)(range); // FIXME needed?
-        return false;
-    }
+    JOIN(I, set_done)(range);
+    return false;
 }
 
 static inline int JOIN(A, count)(A *self, T key)

@@ -255,6 +255,10 @@ VERIFY_TIMEOUT ?= 120
 # tests known to need more than VERIFY_TIMEOUT per checker run
 VERIFY_TIMEOUT_SLOW ?= 600
 VERIFY_TIMEOUT_uset-1 = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_umap-1 = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_btst-1 = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_ivec-cov4 = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_btst-cov6 = ${VERIFY_TIMEOUT_SLOW}
 .for s in btst-iter btst-iter-prev btst-iter-pos btst-iter-adv btst-iter-dist \
   btst-iter-range btst-iter-range2
 VERIFY_TIMEOUT_${s} = ${VERIFY_TIMEOUT_SLOW}
@@ -289,6 +293,33 @@ VERIFY_COVERAGE_MIN ?= 98
 VERIFY_TIMEDOUT =
 verify-coverage: api.lst
 	perl tests/verify/coverage.pl --min=${VERIFY_COVERAGE_MIN} --exclude="${VERIFY_TIMEDOUT}"
+
+# libFuzzer harnesses, see GNUmakefile
+FUZZ != echo tests/fuzz/fuzz_*.cc | sed 's/\.cc//g'
+FUZZ_CXX ?= clang++
+FUZZ_TIME ?= 60
+FUZZ_FLAGS = -std=c++20 -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer,address,undefined \
+  -fno-sanitize-recover=undefined -I. -Itests/fuzz
+FUZZ_H != echo tests/fuzz/*.h tests/fuzz/*.hh
+
+.for srcf in ${FUZZ}
+${srcf} : ${srcf}.cc ${FUZZ_H} ${H}
+	${FUZZ_CXX} ${FUZZ_FLAGS} $@.cc -o $@
+.endfor
+
+fuzz-regress: ${FUZZ}
+	@fail=0; for r in tests/fuzz/regress/*; do n=$${r##*/}; n=$${n%-*}; \
+	  ./tests/fuzz/fuzz_$$n $$r > /dev/null 2>&1 || { fail=1; echo "$$r: FAILED"; }; done; \
+	  test $$fail = 0 && echo "fuzz-regress: all passed"; exit $$fail
+
+fuzz-build: ${FUZZ}
+fuzz: ${FUZZ}
+	@fail=0; for f in ${FUZZ}; do n=$${f#tests/fuzz/}; mkdir -p tests/fuzz/corpus/$$n; \
+	  if ./$$f -max_total_time=${FUZZ_TIME} -print_final_stats=1 \
+	      -artifact_prefix=tests/fuzz/$$n- tests/fuzz/corpus/$$n > tests/fuzz/$$n.log 2>&1; \
+	  then echo "$$n: ok $$(grep -E "DONE" tests/fuzz/$$n.log | tail -1)"; \
+	  else fail=1; echo "$$n: FAILED, see tests/fuzz/$$n.log and tests/fuzz/$$n-*"; fi; \
+	done; exit $$fail
 
 cppcheck:
 	cppcheck -j4 -I. --check-level=exhaustive tests/func/

@@ -19,6 +19,45 @@ Revision history for CTL, the C Container Template library
   - set: intersection_range ignored the bounds of the first range;
     generate_range gave a different size than the STL for duplicate values.
 
+  Fuzzing:
+  - make fuzz: libFuzzer harnesses (tests/fuzz/) for every container plus
+    algorithm.h and numeric.h, each comparing a random sequence of method
+    calls against the STL under ASan/UBSan; make fuzz-regress replays the
+    inputs that found bugs (tests/fuzz/regress/).
+  - Bugs it found and fixed:
+    - vector: it_advance pointer arithmetic before the bounds check;
+      free lost compare/equal; assign_range and insert_range from the
+      vector itself (use-after-free, shifted copies); insert left pos->end
+      stale (insert_generic appended); str init_from left a NULL buffer.
+    - string: substr did not clamp the length; find_first_of_range on an
+      empty range.
+    - array: copy and transform_it dropped compare/equal/free/copy;
+      assign_range copied onto itself; fill_range, fill_n, assign bounds;
+      copy_range and symmetric_difference_range wrote past N.
+    - span: added size and size_bytes. inplace_vector: added insert_count.
+    - deque: advance_end; copy lost compare/equal.
+    - list: free lost compare/equal; emplace, insert_count, insert_range
+      returned the wrong position; iter_swap was not a swap; advance with a
+      negative count; prev from end(); splice_it on an empty list.
+    - forward_list: erase_range looped on an empty range; copy lost
+      compare/equal; iter_swap of a node with itself made a cycle.
+    - priority_queue: down ignored a single left child (heap order).
+    - set: it_advance backwards, it_distance for reversed iterators,
+      find_range with 3-way compare.
+    - map: insert_or_assign(_found) with 2-way compare overwrote the wrong
+      pair; a second map instantiation was treated as POD.
+    - btree_set: erase/extract with a key pointing into the tree
+      (use-after-free); generate*/transform* wrote into the tree in place,
+      now with set semantics.
+    - unordered_set: erase on a set without buckets; emplace_hint at end
+      inserted duplicates.
+    - swisstable, hashmap: infinite probing with max_load_factor >= 1;
+      C++ build casts.
+    - algorithm: reverse_range, generate_n(_range) past the end,
+      find_first_of_range on an empty range, mismatch return value,
+      transform_range/transform_it_range in place (use-after-free),
+      search_range on strings ignored the range ends.
+
   New:
   - unordered_set remove_if, forward_list transform_it.
 
@@ -27,8 +66,9 @@ Revision history for CTL, the C Container Template library
     array, deque, list, forward_list, inplace_vector, set, unordered_set
     and hashmap (init_with); the FOREACH_DEBUG lists are empty.
   - forward_list tests use random list sizes instead of 2 elements.
-  - verify cases for the new methods (slist-cov13, uset-cov12): all 684
-    public methods are formally verified.
+  - verify cases for the new methods (slist-cov13, uset-cov12): all 694
+    public methods are formally verified (new: btst-cov4..6, ivec-cov4,
+    span-cov2).
   - Fixed key leaks in the test helper strint_copy (test_unordered_map
     EXTRACT and AT) and in test_map.
   - README Status updated.

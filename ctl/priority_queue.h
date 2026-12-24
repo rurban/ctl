@@ -71,31 +71,18 @@ static inline void JOIN(A, up)(A *self, size_t n)
 static inline void JOIN(A, down)(A *self, size_t n)
 {
     ASSERT(self->compare || !"compare undefined");
-    size_t min = 2;
-    if (self->size < min)
+    size_t l = 2 * n + 1;
+    size_t r = 2 * n + 2;
+    if (l >= self->size)
         return;
-    else if (self->size == min)
+    // the greater child, or the only (left) one
+    size_t index = (r < self->size && !self->compare(&self->vector[r], &self->vector[l])) ? r : l;
+    T *x = &self->vector[index];
+    T *y = &self->vector[n];
+    if (self->compare(y, x))
     {
-        T *a = &self->vector[0];
-        T *b = &self->vector[1];
-        if (self->compare(a, b))
-            SWAP(T, a, b);
-    }
-    else
-    {
-        size_t l = 2 * n + 1;
-        size_t r = 2 * n + 2;
-        if (r < self->size)
-        {
-            size_t index = self->compare(&self->vector[r], &self->vector[l]) ? l : r;
-            T *x = &self->vector[index];
-            T *y = &self->vector[n];
-            if (self->compare(y, x))
-            {
-                SWAP(T, x, y);
-                JOIN(A, down)(self, index);
-            }
-        }
+        SWAP(T, x, y);
+        JOIN(A, down)(self, index);
     }
 }
 

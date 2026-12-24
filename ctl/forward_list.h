@@ -319,8 +319,11 @@ static inline void JOIN(A, erase_range)(I* range)
 {
     A* self = range->container;
     B* node = range->node;
-    while (node != NULL && node->next != range->end) // ensure not to erase_before
-        node = JOIN(A, erase_after)(self, node);
+    // an empty range erases nothing (end == node would erase until the list end)
+    if (!node || node == range->end)
+        return;
+    while (node->next && node->next != range->end) // ensure not to erase_before
+        JOIN(A, erase_after)(self, node);
 }
 
 static inline void JOIN(A, pop_front)(A *self)
@@ -512,7 +515,7 @@ static inline void JOIN(A, reverse)(A *self)
 
 static inline A JOIN(A, copy)(A *self)
 {
-    A other = JOIN(A, init)();
+    A other = JOIN(A, init_from)(self);
 #if 0
     B *node = self->head;
     B* last;
@@ -1209,7 +1212,9 @@ static inline void JOIN(A, iter_swap)(I *iter1, I *iter2)
 {
     ASSERT(iter1->node);
     ASSERT(iter2->node);
-    JOIN(A, transfer_after)(iter1->container, iter2->container, iter1->node, iter2->node);
+    // already in place (or the same node, which would create a cycle)
+    if (iter1->node != iter2->node && iter1->node->next != iter2->node)
+        JOIN(A, transfer_after)(iter1->container, iter2->container, iter1->node, iter2->node);
     iter1->node = iter2->node;
     iter1->ref = iter2->ref;
 }

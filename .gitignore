@@ -78,3 +78,8 @@ a.out
 !/tests/verify/*.h
 !/tests/verify/*.pl
 !/tests/verify/*.cbmc-*
+/tests/fuzz/*
+!/tests/fuzz/*.cc
+!/tests/fuzz/*.h
+!/tests/fuzz/*.hh
+!/tests/fuzz/regress/

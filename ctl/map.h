@@ -25,112 +25,26 @@ static inline T *JOIN(A, at)(A *self, T key)
     return node ? &node->value : NULL;
 }
 
-static inline I JOIN(A, insert_or_assign)(A *self, T key)
-{
-    B *insert = JOIN(B, init)(key, 0);
-    if (self->root)
-    {
-        B *node = self->root;
-        while (1)
-        {
-            int diff = self->compare(&key, &node->value);
-            if (diff == 0)
-            {
-                // replace the value only; keep the node and its links
-#ifndef POD
-                if (self->free)
-                    self->free(&node->value);
-#endif
-                node->value = insert->value;
-                free(insert);
-                return JOIN(I, iter)(self, node);
-            }
-            else if (diff < 0)
-            {
-                if (node->l)
-                    node = node->l;
-                else
-                {
-                    node->l = insert;
-                    break;
-                }
-            }
-            else
-            {
-                if (node->r)
-                    node = node->r;
-                else
-                {
-                    node->r = insert;
-                    break;
-                }
-            }
-        }
-        insert->p = node;
-    }
-    else
-        self->root = insert;
-    JOIN(A, insert_1)(self, insert);
-    self->size++;
-#ifdef USE_INTERNAL_VERIFY
-    JOIN(A, verify)(self);
-#endif
-    return JOIN(I, iter)(self, insert);
-}
-
+// Inserts key, or replaces the stored pair with an equivalent key (freeing
+// it). Works with 2-way and 3-way compare. Takes ownership of key.
 static inline I JOIN(A, insert_or_assign_found)(A *self, T key, int *foundp)
 {
-    B *insert = JOIN(B, init)(key, 0);
-    if (self->root)
-    {
-        B *node = self->root;
-        while (1)
-        {
-            int diff = self->compare(&key, &node->value);
-            if (diff == 0)
-            {
-                // replace the value only; keep the node and its links
+    B *node = JOIN(A, find_node)(self, key);
+    *foundp = node != NULL;
+    if (!node)
+        return JOIN(I, iter)(self, JOIN(A, insert)(self, key));
 #ifndef POD
-                if (self->free)
-                    self->free(&node->value);
+    if (self->free)
+        self->free(&node->value);
 #endif
-                node->value = insert->value;
-                free(insert);
-                *foundp = 1;
-                return JOIN(I, iter)(self, node);
-            }
-            else if (diff < 0)
-            {
-                if (node->l)
-                    node = node->l;
-                else
-                {
-                    node->l = insert;
-                    break;
-                }
-            }
-            else
-            {
-                if (node->r)
-                    node = node->r;
-                else
-                {
-                    node->r = insert;
-                    break;
-                }
-            }
-        }
-        insert->p = node;
-    }
-    else
-        self->root = insert;
-    JOIN(A, insert_1)(self, insert);
-    self->size++;
-#ifdef USE_INTERNAL_VERIFY
-    JOIN(A, verify)(self);
-#endif
-    *foundp = 0;
-    return JOIN(I, iter)(self, insert);
+    node->value = key;
+    return JOIN(I, iter)(self, node);
+}
+
+static inline I JOIN(A, insert_or_assign)(A *self, T key)
+{
+    int found;
+    return JOIN(A, insert_or_assign_found)(self, key, &found);
 }
 
 #undef _set
@@ -141,3 +55,5 @@ static inline I JOIN(A, insert_or_assign_found)(A *self, T key, int *foundp)
 #undef I
 #undef GI
 #undef CTL_MAP
+#undef POD
+#undef NOT_INTEGRAL
