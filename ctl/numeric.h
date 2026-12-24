@@ -257,8 +257,7 @@ static inline void JOIN(A, transform_inclusive_scan)(A *self, T _binop(T *, T *)
 
 // In place: init, init op transform(x1), ... (the last value is not included).
 // _binop NULL: +
-static inline void JOIN(A, transform_exclusive_scan_range)(I *range, T init, T _binop(T *, T *),
-                                                          T _transform(T *))
+static inline void JOIN(A, transform_exclusive_scan_range)(I *range, T init, T _binop(T *, T *), T _transform(T *))
 {
     A *self = range->container;
     T acc = JOIN(A, _num_init)(self, &init);
