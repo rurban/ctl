@@ -302,7 +302,12 @@ for all values, not just the fixed native ones. Each checker run is capped by
 array, deque, list, forward_list, stack/queue, priority_queue, set, map,
 unordered_set, unordered_map, flat_set, flat_map, flat_multiset,
 flat_multimap, btree_set, bvector, inplace_vector, hive, span, strv,
-swisstable, hashmap and some algorithms.
+swisstable, hashmap, some algorithms, and the `numeric.h` algorithms
+(accumulate, reduce, transform_reduce, inner_product, adjacent_difference,
+partial_sum and the inclusive, exclusive and transform scans).
+
+Status: `btst-iter` and `vec-algo` still exceed even `VERIFY_TIMEOUT_SLOW`
+(600s) in CI, so `make verify` fails on them; `uset-1` passes within it.
 
 Bugs found and fixed by verification:
 
@@ -315,9 +320,10 @@ Bugs found and fixed by verification:
 
 esbmc 8.9 reports a false memory leak for memory from `realloc(p, n)` with a
 NULL-valued pointer variable `p` that is later freed
-([esbmc/esbmc#13181](https://github.com/esbmc/esbmc/issues/13181)).
+([esbmc/esbmc#13181](https://github.com/esbmc/esbmc/issues/13181), fixed
+upstream by [esbmc/esbmc#13194](https://github.com/esbmc/esbmc/pull/13194)).
 `verify.h` works around it under esbmc by calling `malloc` when the pointer
-is NULL.
+is NULL, until an esbmc release includes that fix.
 
 To generate the manpages or run `make install` install the `ronn` gem.
 
