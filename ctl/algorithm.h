@@ -719,27 +719,6 @@ static inline A JOIN(A, merge)(A *a, A *b)
 #endif // LIST
 #endif // USET,SLIST
 
-#if 0
-// TODO
-static inline A* JOIN(A, inplace_merge)(I *first, I *middle, I *last)
-{
-    //A* self = first->container;
-    if (JOIN(I, index)(first) == JOIN(I, index)(middle) ||
-        JOIN(I, index)(middle) == JOIN(I, index)(last))
-        return;
-    size_t len1 = JOIN(I, distance)(first, middle);
-    size_t len2 = JOIN(I, distance)(middle, last);
-    /* TODO */
-    if (JOIN(I, index)(first) == 0)
-    {
-    }
-    else
-    {
-    }
-    return NULL;
-}
-#endif
-
 static inline A JOIN(A, copy_if_range)(I *range, int _match(T*))
 {
     A out = JOIN(A, init_from)(range->container);
@@ -765,6 +744,41 @@ static inline A JOIN(A, copy_if)(A *self, int _match(T*))
     return out;
 }
 #endif // ARR
+
+#if defined CTL_VEC || defined CTL_DEQ || defined CTL_LIST || defined CTL_ARR
+// Merges the consecutive sorted ranges [first, middle) and [middle, last)
+// into one sorted range. Stable: equal values of the first range stay first.
+// Values are moved, not copied. Uses a temporary buffer of last - first values.
+static inline void JOIN(A, inplace_merge)(I *first, I *middle, I *last)
+{
+    A *self = first->container;
+    CTL_ASSERT_COMPARE
+    const long len1 = JOIN(I, distance)(first, middle);
+    const long len2 = JOIN(I, distance)(middle, last);
+    if (len1 <= 0 || len2 <= 0)
+        return;
+    const size_t n = (size_t)(len1 + len2);
+    T *buf = (T *)malloc(n * sizeof(T));
+    if (!buf)
+        return;
+    I it = *first;
+    JOIN(I, set_end)(&it, last);
+    for (size_t k = 0; k < n; k++, JOIN(I, next)(&it))
+        buf[k] = *it.ref;
+    size_t i = 0, j = (size_t)len1;
+    it = *first;
+    JOIN(I, set_end)(&it, last);
+    for (size_t k = 0; k < n; k++, JOIN(I, next)(&it))
+    {
+        // take from the second range only when strictly less
+        if (j < n && (i == (size_t)len1 || self->compare(&buf[j], &buf[i])))
+            *it.ref = buf[j++];
+        else
+            *it.ref = buf[i++];
+    }
+    free(buf);
+}
+#endif // VEC, DEQ, LIST, ARR
 
 #if !defined(CTL_USET)
 /// uset has cached_hash optims

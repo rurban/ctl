@@ -313,11 +313,11 @@ methods, `-md` prints this table) counts the public methods per header (from
 `api.lst`, without `_` helpers; the common `bits/container.h` methods are not
 counted) that a `tests/verify/*.c` case calls, and fails below
 `VERIFY_COVERAGE_MIN` (98%). CI runs it in the verify job.
-**681 of 682 methods are verified: 99.9%.**
+**All 682 public methods are verified: 100%.**
 
 | header             | verified |  public |       % |
 |--------------------|---------:|--------:|--------:|
-| `algorithm.h`      |       67 |      68 |     99% |
+| `algorithm.h`      |       68 |      68 |    100% |
 | `array.h`          |       34 |      34 |    100% |
 | `btree_set.h`      |       28 |      28 |    100% |
 | `bvector.h`        |       42 |      42 |    100% |
@@ -340,11 +340,10 @@ counted) that a `tests/verify/*.c` case calls, and fails below
 | `unordered_map.h`  |        3 |       3 |    100% |
 | `unordered_set.h`  |       47 |      47 |    100% |
 | `vector.h`         |       39 |      39 |    100% |
-| **total**          |  **681** | **682** | **99.9%** |
+| **total**          |  **682** | **682** | **100.0%** |
 
 TODO:
 
-* `algorithm.h` `inplace_merge` is not implemented (`#if 0`).
 * `btst-iter` and `vec-algo` exceed even `VERIFY_TIMEOUT_SLOW` (600s) in CI;
   timeouts are reported as warnings there. Split them into smaller cases.
 * deque `sort` and `sort_range` are only verified with fixed values: with

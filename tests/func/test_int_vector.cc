@@ -111,6 +111,7 @@ OLD_MAIN
     TEST(BINARY_SEARCH)                                                                                                \
     TEST(BINARY_SEARCH_RANGE)                                                                                          \
     TEST(MERGE)                                                                                                        \
+    TEST(INPLACE_MERGE)                                                                                                \
     TEST(MERGE_RANGE)                                                                                                  \
     TEST(LEXICOGRAPHICAL_COMPARE)                                                                                      \
     TEST(IS_SORTED)                                                                                                    \
@@ -122,8 +123,7 @@ OLD_MAIN
     TEST(EMPLACE) /* 76 */                                                                                             \
     TEST(GENERATE_N_RANGE)                                                                                             \
     TEST(TRANSFORM_RANGE)                                                                                              \
-    TEST(TRANSFORM_IT_RANGE)                                                                                           \
-    TEST(INPLACE_MERGE)
+    TEST(TRANSFORM_IT_RANGE)
 
 #define GENERATE_ENUM(x) TEST_##x,
 #define GENERATE_NAME(x) #x,
@@ -1803,28 +1803,22 @@ int main(void)
                 vec_int_free(&aaa);
                 break;
             }
-#ifdef DEBUG
             case TEST_INPLACE_MERGE: {
-                if (a.size < 3)
-                    return 0;
-                //vec_int_it r1_a = vec_int_begin(&a);
+                // two sorted halves split at a random index, as in std::inplace_merge
+                const size_t mid = TEST_RAND(b.size() + 1);
+                std::sort(b.begin(), b.begin() + mid);
+                std::sort(b.begin() + mid, b.end());
+                for (size_t i = 0; i < b.size(); i++)
+                    *vec_int_at(&a, i) = b[i];
+                vec_int_it r1_a = vec_int_begin(&a);
                 vec_int_it r2_a = vec_int_begin(&a);
-                vec_int_it_advance(&r2_a, a.size/2);
-                //vec_int_it r3_a = vec_int_end(&a);
-                std::vector<int>::iterator r1_b, r2_b, r3_b;
-                r1_b = b.begin();
-                r2_b = b.begin() + b.size() / 2;
-                r3_b = b.end();
-                print_vec (&a);
-                //vec_int_inplace_merge(&r1_a, &r2_a, &r3_a);
-                std::inplace_merge(&r1_b, &r2_b, &r3_b);
-                LOG("inplace_merge:\n");
-                print_vec (&a);
-                print_vector (b);
+                vec_int_it_advance(&r2_a, mid);
+                vec_int_it r3_a = vec_int_end(&a);
+                vec_int_inplace_merge(&r1_a, &r2_a, &r3_a);
+                std::inplace_merge(b.begin(), b.begin() + mid, b.end());
                 CHECK(a, b);
                 break;
             }
-#endif
 
             case TEST_IS_SORTED: {
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);

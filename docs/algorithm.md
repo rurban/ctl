@@ -360,7 +360,9 @@ merges the 2nd container into the first.
 
     inplace_merge (I *first, I *middle, I *last)
  
-merges two ordered ranges in-place. _(NYI)_
+merges the consecutive sorted ranges [first, middle) and [middle, last) into
+one sorted range, stable. Values are moved through a temporary buffer.
+For vector, string, array, deque and list.
 
 ## Set operations (on sorted ranges)
 
