@@ -273,6 +273,9 @@ VERIFIER_DETECT = $(shell \
   elif command -v cbmc >/dev/null 2>&1; then echo cbmc; else echo none; fi)
 VERIFIER ?= $(eval VERIFIER := $(VERIFIER_DETECT))$(VERIFIER)
 
+# a failed or timed out model check must not leave an up-to-date target
+.DELETE_ON_ERROR:
+
 tests/verify/% : tests/verify/%.c tests/verify/verify.h $(H)
 	$(CC) $(CFLAGS) $@.c -o $@ && ./$@
 	@case "$(VERIFIER)" in \

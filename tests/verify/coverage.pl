@@ -99,7 +99,7 @@ if ($md) {
     print "|--------------------|---------:|--------:|--------:|\n";
     printf $fmt, "`$_->[0]`", $_->[1], $_->[2], sprintf('%.0f%%', $_->[3])
         for sort { $a->[3] <=> $b->[3] or $a->[0] cmp $b->[0] } @rows;
-    printf $fmt, '**total**', "**$tc**", "**$tt**", sprintf('**%.0f%%**', 100 * $tc / $tt);
+    printf $fmt, '**total**', "**$tc**", "**$tt**", sprintf('**%.1f%%**', 100 * $tc / $tt);
 }
 else {
     printf "%-18s %4d/%-4d %5.1f%%\n", @$_ for sort { $a->[3] <=> $b->[3] } @rows;

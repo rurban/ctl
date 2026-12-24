@@ -309,52 +309,66 @@ partial_sum and the inclusive, exclusive and transform scans).
 #### Status / TODO
 
 `make verify-coverage` (`tests/verify/coverage.pl`, `-v` lists the unverified
-methods, `-md` prints this table) counts the public methods per header (from `api.lst`, without `_`
-helpers; the common `bits/container.h` methods are not counted) that a
-`tests/verify/*.c` case calls. **181 of 682 methods are verified: 27%.**
+methods, `-md` prints this table) counts the public methods per header (from
+`api.lst`, without `_` helpers; the common `bits/container.h` methods are not
+counted) that a `tests/verify/*.c` case calls, and fails below
+`VERIFY_COVERAGE_MIN` (75%). CI runs it in the verify job.
+**681 of 682 methods are verified: 99.9%.**
 
 | header             | verified |  public |       % |
 |--------------------|---------:|--------:|--------:|
-| `unordered_set.h`  |        6 |      47 |     13% |
-| `hive.h`           |        5 |      32 |     16% |
-| `array.h`          |        6 |      34 |     18% |
-| `bvector.h`        |        8 |      42 |     19% |
-| `forward_list.h`   |       12 |      62 |     19% |
-| `algorithm.h`      |       14 |      68 |     21% |
-| `set.h`            |       11 |      50 |     22% |
-| `string.h`         |        5 |      21 |     24% |
-| `list.h`           |       12 |      50 |     24% |
-| `swisstable.h`     |        5 |      20 |     25% |
-| `inplace_vector.h` |       10 |      39 |     26% |
-| `strv.h`           |        6 |      23 |     26% |
-| `hashmap.h`        |        6 |      22 |     27% |
-| `deque.h`          |       12 |      41 |     29% |
-| `vector.h`         |       14 |      39 |     36% |
-| `span.h`           |        4 |      11 |     36% |
-| `btree_set.h`      |       14 |      28 |     50% |
-| `flat_set.h`       |        8 |      16 |     50% |
-| `priority_queue.h` |        3 |       6 |     50% |
-| `numeric.h`        |       13 |      22 |     59% |
-| `flat_map.h`       |        2 |       3 |     67% |
-| `map.h`            |        2 |       3 |     67% |
+| `algorithm.h`      |       67 |      68 |     99% |
+| `array.h`          |       34 |      34 |    100% |
+| `btree_set.h`      |       28 |      28 |    100% |
+| `bvector.h`        |       42 |      42 |    100% |
+| `deque.h`          |       41 |      41 |    100% |
+| `flat_map.h`       |        3 |       3 |    100% |
+| `flat_set.h`       |       16 |      16 |    100% |
+| `forward_list.h`   |       62 |      62 |    100% |
+| `hashmap.h`        |       22 |      22 |    100% |
+| `hive.h`           |       32 |      32 |    100% |
+| `inplace_vector.h` |       39 |      39 |    100% |
+| `list.h`           |       50 |      50 |    100% |
+| `map.h`            |        3 |       3 |    100% |
+| `numeric.h`        |       22 |      22 |    100% |
+| `priority_queue.h` |        6 |       6 |    100% |
+| `set.h`            |       50 |      50 |    100% |
+| `span.h`           |       11 |      11 |    100% |
+| `string.h`         |       21 |      21 |    100% |
+| `strv.h`           |       23 |      23 |    100% |
+| `swisstable.h`     |       20 |      20 |    100% |
 | `unordered_map.h`  |        3 |       3 |    100% |
-| **total**          |  **181** | **682** | **27%** |
+| `unordered_set.h`  |       47 |      47 |    100% |
+| `vector.h`         |       39 |      39 |    100% |
+| **total**          |  **681** | **682** | **99.9%** |
 
 TODO:
 
-* `btst-iter` and `vec-algo` still exceed even `VERIFY_TIMEOUT_SLOW` (600s)
-  in CI, so `make verify` fails on them; `uset-1` passes within it. Shrink
-  them or split them into smaller cases.
-* Least covered, below 20%: unordered_set, hive, array, bvector,
-  forward_list. Next: algorithm, set, string, list.
+* `algorithm.h` `inplace_merge` is not implemented (`#if 0`).
+* `btst-iter` and `vec-algo` exceed even `VERIFY_TIMEOUT_SLOW` (600s) in CI;
+  timeouts are reported as warnings there. Split them into smaller cases.
+* deque `sort` and `sort_range` are only verified with fixed values: with
+  unconstrained values the recursive quicksort exceeds 600s.
 
 Bugs found and fixed by verification:
 
-* map `insert_or_assign` on an existing key freed the tree node and kept
-  using it (use-after-free).
+* map `insert_or_assign` and `insert_or_assign_found` on an existing key
+  freed the tree node and kept using it (use-after-free).
 * unordered_map `insert_or_assign` and `insert_or_assign_found` kept the old
   value instead of assigning the new one.
-* forward_list `unique` left runs of three or more equal elements.
+* unordered_set `equal` only compared the sizes; `begin` crashed on a set
+  from `init_from` (no buckets).
+* forward_list: `unique` left runs of three or more equal elements;
+  `unique_range` erased the wrong node; `equal` accepted a prefix;
+  `disconnect` left the removed node linked; `connect_before` lost the node
+  unless at the head; `reverse_range`, `sort_range` and `move_range`
+  corrupted or ignored the list around the range; `merge` left a dangling
+  `other`; `broken_merge` compared backwards and crashed on the remainder.
+* list: `connect_before` at `end()` dereferenced NULL (crashing `splice`,
+  `insert` and `emplace` at the end); `unique` left duplicates;
+  `unique_range` read freed nodes.
+* vector and deque `move_range` moved every other element.
+* algorithm `find_end` returned the first match instead of the last.
 * `unordered_set.h` and `vector.h` lacked `#include <string.h>`.
 
 esbmc 8.9 reports a false memory leak for memory from `realloc(p, n)` with a
