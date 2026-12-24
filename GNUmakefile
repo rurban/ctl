@@ -161,6 +161,7 @@ TESTS = \
 	tests/func/test_swisstable_sleep \
 	tests/func/test_double_array \
 	tests/func/test_int_vector \
+	tests/func/test_numeric \
 	tests/func/test_vec_capacity \
 	tests/func/test_str_capacity \
 	tests/func/test_integral \

@@ -56,6 +56,26 @@ OLD_MAIN
     TEST(EQUAL_RANGE)                                                                                                  \
     TEST(IOTA)                                                                                                         \
     TEST(IOTA_RANGE)                                                                                                   \
+    TEST(ACCUMULATE)                                                                                                   \
+    TEST(ACCUMULATE_RANGE)                                                                                             \
+    TEST(REDUCE)                                                                                                       \
+    TEST(REDUCE_RANGE)                                                                                                 \
+    TEST(TRANSFORM_REDUCE)                                                                                             \
+    TEST(TRANSFORM_REDUCE_RANGE)                                                                                       \
+    TEST(INNER_PRODUCT)                                                                                                \
+    TEST(INNER_PRODUCT_RANGE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE_RANGE)                                                                                    \
+    TEST(PARTIAL_SUM)                                                                                                  \
+    TEST(PARTIAL_SUM_RANGE)                                                                                            \
+    TEST(INCLUSIVE_SCAN)                                                                                               \
+    TEST(INCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(EXCLUSIVE_SCAN)                                                                                               \
+    TEST(EXCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(TRANSFORM_INCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_INCLUSIVE_SCAN_RANGE)                                                                               \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN_RANGE)                                                                               \
     TEST(COPY_IF)                                                                                                      \
     TEST(COPY_IF_RANGE)                                                                                                \
     TEST(GENERATE)                                                                                                     \
@@ -228,6 +248,22 @@ setup_lists(slist_digi* a, std::forward_list<DIGI>& b, size_t size, int* max_val
         b.push_front(DIGI{value});
     }
 }
+
+#if __cplusplus < 201703L
+template <class It, class F, class G> static void ex_scan(It first, It last, DIGI init, F op, G tr)
+{
+    for (; first != last; ++first)
+    {
+        DIGI t = tr(*first);
+        *first = init;
+        init = op(init, t);
+    }
+}
+static DIGI DIGI_id(const DIGI &d)
+{
+    return d;
+}
+#endif
 
 // slist_digi_it* first_a;
 // _List_iterator<DIGI>* first_b, *last_b;
@@ -1118,6 +1154,218 @@ main(void)
             print_slist_range(range_a1);
             std::iota(first_b1, last_b1, DIGI{0});
             print_fwlist(b);
+            CHECK(a, b);
+            digi_free(&key);
+            break;
+        }
+        case TEST_ACCUMULATE: {
+            digi key = digi_init(value);
+            digi r = slist_digi_accumulate(&a, key, digi_minus);
+            DIGI rb = std::accumulate(b.begin(), b.end(), DIGI{value}, DIGI_minus);
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            break;
+        }
+        case TEST_ACCUMULATE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            digi key = digi_init(value);
+            digi r = slist_digi_accumulate_range(&range_a1, key, digi_minus);
+            DIGI rb = std::accumulate(first_b1, last_b1, DIGI{value}, DIGI_minus);
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            break;
+        }
+        case TEST_REDUCE: {
+            digi key = digi_init(value);
+            digi r = slist_digi_reduce(&a, key, digi_bintrans);
+            DIGI rb = std::accumulate(b.begin(), b.end(), DIGI{value}, DIGI_bintrans);
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            break;
+        }
+        case TEST_REDUCE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            digi key = digi_init(value);
+            digi r = slist_digi_reduce_range(&range_a1, key, digi_bintrans);
+            DIGI rb = std::accumulate(first_b1, last_b1, DIGI{value}, DIGI_bintrans);
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            break;
+        }
+        case TEST_TRANSFORM_REDUCE: {
+            digi key = digi_init(value);
+            digi r = slist_digi_transform_reduce(&a, key, digi_bintrans, digi_untrans);
+            DIGI rb = std::accumulate(b.begin(), b.end(), DIGI{value},
+                                      [](const DIGI &acc, const DIGI &x) { return DIGI_bintrans(acc, DIGI_untrans(x)); });
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            break;
+        }
+        case TEST_TRANSFORM_REDUCE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            digi key = digi_init(value);
+            digi r = slist_digi_transform_reduce_range(&range_a1, key, digi_bintrans, digi_untrans);
+            DIGI rb = std::accumulate(first_b1, last_b1, DIGI{value},
+                                      [](const DIGI &acc, const DIGI &x) { return DIGI_bintrans(acc, DIGI_untrans(x)); });
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            break;
+        }
+        case TEST_INNER_PRODUCT: {
+            aa = slist_digi_copy(&a);
+            bb = b;
+            if (size)
+            {
+                // make the second list shorter
+                slist_digi_pop_front(&aa);
+                bb.pop_front();
+            }
+            digi key = digi_init(value);
+            digi r = slist_digi_inner_product(&a, &aa, key, digi_minus, digi_bintrans);
+            // std needs the shorter range first
+            DIGI rb = std::inner_product(bb.begin(), bb.end(), b.begin(), DIGI{value}, DIGI_minus, DIGI_bintrans);
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            slist_digi_free(&aa);
+            break;
+        }
+        case TEST_INNER_PRODUCT_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            aa = slist_digi_copy(&a);
+            bb = b;
+            slist_digi_it r2 = slist_digi_begin(&aa);
+            digi key = digi_init(value);
+            digi r = slist_digi_inner_product_range(&range_a1, &r2, key, digi_minus, digi_bintrans);
+            DIGI rb = std::inner_product(first_b1, last_b1, bb.begin(), DIGI{value}, DIGI_minus, DIGI_bintrans);
+            assert(*r.value == *rb.value);
+            digi_free(&r);
+            digi_free(&key);
+            slist_digi_free(&aa);
+            break;
+        }
+        case TEST_ADJACENT_DIFFERENCE: {
+            slist_digi_adjacent_difference(&a, digi_minus);
+            std::adjacent_difference(b.begin(), b.end(), b.begin(), DIGI_minus);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_ADJACENT_DIFFERENCE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            slist_digi_adjacent_difference_range(&range_a1, digi_minus);
+            std::adjacent_difference(first_b1, last_b1, first_b1, DIGI_minus);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_PARTIAL_SUM: {
+            slist_digi_partial_sum(&a, digi_minus);
+            std::partial_sum(b.begin(), b.end(), b.begin(), DIGI_minus);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_PARTIAL_SUM_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            slist_digi_partial_sum_range(&range_a1, digi_minus);
+            std::partial_sum(first_b1, last_b1, first_b1, DIGI_minus);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_INCLUSIVE_SCAN: {
+            slist_digi_inclusive_scan(&a, digi_minus);
+#if __cplusplus >= 201703L
+            std::inclusive_scan(b.begin(), b.end(), b.begin(), DIGI_minus);
+#else
+            std::partial_sum(b.begin(), b.end(), b.begin(), DIGI_minus);
+#endif
+            CHECK(a, b);
+            break;
+        }
+        case TEST_INCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            slist_digi_inclusive_scan_range(&range_a1, digi_minus);
+#if __cplusplus >= 201703L
+            std::inclusive_scan(first_b1, last_b1, first_b1, DIGI_minus);
+#else
+            std::partial_sum(first_b1, last_b1, first_b1, DIGI_minus);
+#endif
+            CHECK(a, b);
+            break;
+        }
+        case TEST_EXCLUSIVE_SCAN: {
+            digi key = digi_init(value);
+            slist_digi_exclusive_scan(&a, key, digi_minus);
+#if __cplusplus >= 201703L
+            std::exclusive_scan(b.begin(), b.end(), b.begin(), DIGI{value}, DIGI_minus);
+#else
+            ex_scan(b.begin(), b.end(), DIGI{value}, DIGI_minus, DIGI_id);
+#endif
+            CHECK(a, b);
+            digi_free(&key);
+            break;
+        }
+        case TEST_EXCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            digi key = digi_init(value);
+            slist_digi_exclusive_scan_range(&range_a1, key, digi_minus);
+#if __cplusplus >= 201703L
+            std::exclusive_scan(first_b1, last_b1, first_b1, DIGI{value}, DIGI_minus);
+#else
+            ex_scan(first_b1, last_b1, DIGI{value}, DIGI_minus, DIGI_id);
+#endif
+            CHECK(a, b);
+            digi_free(&key);
+            break;
+        }
+        case TEST_TRANSFORM_INCLUSIVE_SCAN: {
+            slist_digi_transform_inclusive_scan(&a, digi_minus, digi_untrans);
+#if __cplusplus >= 201703L
+            std::transform_inclusive_scan(b.begin(), b.end(), b.begin(), DIGI_minus, DIGI_untrans);
+#else
+            std::transform(b.begin(), b.end(), b.begin(), DIGI_untrans);
+            std::partial_sum(b.begin(), b.end(), b.begin(), DIGI_minus);
+#endif
+            CHECK(a, b);
+            break;
+        }
+        case TEST_TRANSFORM_INCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            slist_digi_transform_inclusive_scan_range(&range_a1, digi_minus, digi_untrans);
+#if __cplusplus >= 201703L
+            std::transform_inclusive_scan(first_b1, last_b1, first_b1, DIGI_minus, DIGI_untrans);
+#else
+            std::transform(first_b1, last_b1, first_b1, DIGI_untrans);
+            std::partial_sum(first_b1, last_b1, first_b1, DIGI_minus);
+#endif
+            CHECK(a, b);
+            break;
+        }
+        case TEST_TRANSFORM_EXCLUSIVE_SCAN: {
+            digi key = digi_init(value);
+            slist_digi_transform_exclusive_scan(&a, key, digi_minus, digi_untrans);
+#if __cplusplus >= 201703L
+            std::transform_exclusive_scan(b.begin(), b.end(), b.begin(), DIGI{value}, DIGI_minus, DIGI_untrans);
+#else
+            ex_scan(b.begin(), b.end(), DIGI{value}, DIGI_minus, DIGI_untrans);
+#endif
+            CHECK(a, b);
+            digi_free(&key);
+            break;
+        }
+        case TEST_TRANSFORM_EXCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            digi key = digi_init(value);
+            slist_digi_transform_exclusive_scan_range(&range_a1, key, digi_minus, digi_untrans);
+#if __cplusplus >= 201703L
+            std::transform_exclusive_scan(first_b1, last_b1, first_b1, DIGI{value}, DIGI_minus, DIGI_untrans);
+#else
+            ex_scan(first_b1, last_b1, DIGI{value}, DIGI_minus, DIGI_untrans);
+#endif
             CHECK(a, b);
             digi_free(&key);
             break;

@@ -215,5 +215,16 @@ DIGI_bintrans (const DIGI& d1, const DIGI& d2)
 {
     return DIGI{*d1.value ^ *d2.value};
 }
+// non-commutative binary op (wrapping), to catch argument order bugs
+static inline digi
+digi_minus (digi* d1, digi* d2)
+{
+    return digi_init((int)((unsigned)*d1->value - (unsigned)*d2->value));
+}
+static inline DIGI
+DIGI_minus (const DIGI& d1, const DIGI& d2)
+{
+    return DIGI{(int)((unsigned)*d1.value - (unsigned)*d2.value)};
+}
 
 #endif

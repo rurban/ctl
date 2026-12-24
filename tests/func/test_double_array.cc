@@ -51,6 +51,26 @@ OLD_MAIN
     TEST(GENERATE_N)                                                                                                   \
     TEST(IOTA)                                                                                                         \
     TEST(IOTA_RANGE)                                                                                                   \
+    TEST(ACCUMULATE)                                                                                                   \
+    TEST(ACCUMULATE_RANGE)                                                                                             \
+    TEST(REDUCE)                                                                                                       \
+    TEST(REDUCE_RANGE)                                                                                                 \
+    TEST(TRANSFORM_REDUCE)                                                                                             \
+    TEST(TRANSFORM_REDUCE_RANGE)                                                                                       \
+    TEST(INNER_PRODUCT)                                                                                                \
+    TEST(INNER_PRODUCT_RANGE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE)                                                                                          \
+    TEST(ADJACENT_DIFFERENCE_RANGE)                                                                                    \
+    TEST(PARTIAL_SUM)                                                                                                  \
+    TEST(PARTIAL_SUM_RANGE)                                                                                            \
+    TEST(INCLUSIVE_SCAN)                                                                                               \
+    TEST(INCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(EXCLUSIVE_SCAN)                                                                                               \
+    TEST(EXCLUSIVE_SCAN_RANGE)                                                                                         \
+    TEST(TRANSFORM_INCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_INCLUSIVE_SCAN_RANGE)                                                                               \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN)                                                                                     \
+    TEST(TRANSFORM_EXCLUSIVE_SCAN_RANGE)                                                                               \
     TEST(MISMATCH)                                                                                                     \
     TEST(SEARCH)                                                                                                       \
     TEST(SEARCH_RANGE)                                                                                                 \
@@ -302,6 +322,43 @@ static void get_random_iters(arr20_double *a, arr20_double_it *first_a, std::arr
         last_b = b.end();
     }
     first_a->end = last_a.ref;
+}
+
+// non-commutative op, to catch argument order bugs
+static double dminus(double *a, double *b)
+{
+    return *a - *b;
+}
+static double Dminus(double a, double b)
+{
+    return a - b;
+}
+static double dhalf(double *a)
+{
+    return *a / 2.0;
+}
+static double Dhalf(double a)
+{
+    return a / 2.0;
+}
+// sequential C++17 scans, same evaluation order as CTL
+template <class It, class F, class G> static void ex_scan(It first, It last, double init, F op, G tr)
+{
+    for (; first != last; ++first)
+    {
+        double t = tr(*first);
+        *first = init;
+        init = op(init, t);
+    }
+}
+template <class It, class F, class G> static void in_scan(It first, It last, F op, G tr)
+{
+    std::transform(first, last, first, tr);
+    std::partial_sum(first, last, first, op);
+}
+static double Did(double a)
+{
+    return a;
 }
 
 int main(void)
@@ -651,6 +708,151 @@ int main(void)
             get_random_iters(&a, &range_a1, b, first_b1, last_b1);
             arr20_double_iota_range(&range_a1, 0);
             std::iota(first_b1, last_b1, 0);
+            CHECK(a, b);
+            break;
+        }
+        // std::reduce and the std scans may reorder the floating point ops;
+        // compare against the sequential algorithms to get exact results.
+        case TEST_ACCUMULATE: {
+            assert(arr20_double_accumulate(&a, value, NULL) == std::accumulate(b.begin(), b.end(), value));
+            assert(arr20_double_accumulate(&a, value, dminus) == std::accumulate(b.begin(), b.end(), value, Dminus));
+            CHECK(a, b);
+            break;
+        }
+        case TEST_ACCUMULATE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            arr20_double_it r = range_a1;
+            assert(arr20_double_accumulate_range(&range_a1, value, dminus) ==
+                   std::accumulate(first_b1, last_b1, value, Dminus));
+            assert(range_a1.ref == r.ref && range_a1.end == r.end);
+            break;
+        }
+        case TEST_REDUCE: {
+            assert(arr20_double_reduce(&a, value, NULL) == std::accumulate(b.begin(), b.end(), value));
+            break;
+        }
+        case TEST_REDUCE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            assert(arr20_double_reduce_range(&range_a1, value, NULL) == std::accumulate(first_b1, last_b1, value));
+            break;
+        }
+        case TEST_TRANSFORM_REDUCE: {
+            double r = std::accumulate(b.begin(), b.end(), value, [](double acc, double x) { return acc + Dhalf(x); });
+            assert(arr20_double_transform_reduce(&a, value, NULL, dhalf) == r);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_TRANSFORM_REDUCE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            double r = std::accumulate(first_b1, last_b1, value,
+                                       [](double acc, double x) { return Dminus(acc, Dhalf(x)); });
+            assert(arr20_double_transform_reduce_range(&range_a1, value, dminus, dhalf) == r);
+            break;
+        }
+        case TEST_INNER_PRODUCT: {
+            aa = arr20_double_init_from(&a);
+            gen_arrays(&aa, bb);
+            // small factors keep all products and sums exact, even with FMA contraction
+            for (int i = 0; i < N; i++)
+                aa.vector[i] = bb[i] = (double)((long)bb[i] % 1024);
+            assert(arr20_double_inner_product(&a, &aa, value, NULL, NULL) ==
+                   std::inner_product(b.begin(), b.end(), bb.begin(), value));
+            assert(arr20_double_inner_product(&a, &aa, value, dminus, NULL) ==
+                   std::inner_product(b.begin(), b.end(), bb.begin(), value, Dminus, std::multiplies<double>()));
+            arr20_double_free(&aa);
+            break;
+        }
+        case TEST_INNER_PRODUCT_RANGE: {
+            aa = arr20_double_init_from(&a);
+            gen_arrays(&aa, bb);
+            // small factors keep all products and sums exact, even with FMA contraction
+            for (int i = 0; i < N; i++)
+                aa.vector[i] = bb[i] = (double)((long)bb[i] % 1024);
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            get_random_iters(&aa, &range_a2, bb, first_b2, last_b2);
+            double r = arr20_double_inner_product_range(&range_a1, &range_a2, value, dminus, NULL);
+            // up to the shorter range
+            if (std::distance(first_b1, last_b1) > std::distance(first_b2, last_b2))
+                last_b1 = first_b1 + std::distance(first_b2, last_b2);
+            assert(r == std::inner_product(first_b1, last_b1, first_b2, value, Dminus, std::multiplies<double>()));
+            arr20_double_free(&aa);
+            break;
+        }
+        case TEST_ADJACENT_DIFFERENCE: {
+            arr20_double_adjacent_difference(&a, NULL);
+            std::adjacent_difference(b.begin(), b.end(), b.begin());
+            CHECK(a, b);
+            break;
+        }
+        case TEST_ADJACENT_DIFFERENCE_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            arr20_double_adjacent_difference_range(&range_a1, dminus);
+            std::adjacent_difference(first_b1, last_b1, first_b1, Dminus);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_PARTIAL_SUM: {
+            arr20_double_partial_sum(&a, NULL);
+            std::partial_sum(b.begin(), b.end(), b.begin());
+            CHECK(a, b);
+            break;
+        }
+        case TEST_PARTIAL_SUM_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            arr20_double_partial_sum_range(&range_a1, dminus);
+            std::partial_sum(first_b1, last_b1, first_b1, Dminus);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_INCLUSIVE_SCAN: {
+            arr20_double_inclusive_scan(&a, NULL);
+            std::partial_sum(b.begin(), b.end(), b.begin());
+            CHECK(a, b);
+            break;
+        }
+        case TEST_INCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            arr20_double_inclusive_scan_range(&range_a1, dminus);
+            std::partial_sum(first_b1, last_b1, first_b1, Dminus);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_EXCLUSIVE_SCAN: {
+            arr20_double_exclusive_scan(&a, value, NULL);
+            ex_scan(b.begin(), b.end(), value, std::plus<double>(), Did);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_EXCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            arr20_double_exclusive_scan_range(&range_a1, value, dminus);
+            ex_scan(first_b1, last_b1, value, Dminus, Did);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_TRANSFORM_INCLUSIVE_SCAN: {
+            arr20_double_transform_inclusive_scan(&a, NULL, dhalf);
+            in_scan(b.begin(), b.end(), std::plus<double>(), Dhalf);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_TRANSFORM_INCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            arr20_double_transform_inclusive_scan_range(&range_a1, dminus, dhalf);
+            in_scan(first_b1, last_b1, Dminus, Dhalf);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_TRANSFORM_EXCLUSIVE_SCAN: {
+            arr20_double_transform_exclusive_scan(&a, value, NULL, dhalf);
+            ex_scan(b.begin(), b.end(), value, std::plus<double>(), Dhalf);
+            CHECK(a, b);
+            break;
+        }
+        case TEST_TRANSFORM_EXCLUSIVE_SCAN_RANGE: {
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            arr20_double_transform_exclusive_scan_range(&range_a1, value, dminus, dhalf);
+            ex_scan(first_b1, last_b1, value, Dminus, Dhalf);
             CHECK(a, b);
             break;
         }

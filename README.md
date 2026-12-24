@@ -398,6 +398,10 @@ And in its grandiosity (esp. not header-only):
 
 |                                 |vec  |str  |arr  |deq  |list |slst |pqu  |que  |stk  |bvec |btst |span |strv |ivec |hive |
 |---------------------------------|---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |
+|`accumulate`                     | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`accumulate_range`               | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`adjacent_difference`            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`adjacent_difference_range`      | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`adjacent_find`                  | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`adjacent_find_range`            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`advance`                        | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | -   | -   | -   | x   | -   |
@@ -451,6 +455,8 @@ And in its grandiosity (esp. not header-only):
 |`erase_it`                       | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   |
 |`erase_node`                     | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`erase_range`                    | ✓   | -   | -   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   |
+|`exclusive_scan`                 | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`exclusive_scan_range`           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`extract`                        | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | -   |
 |`fill`                           | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`fill_n`                         | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -480,9 +486,13 @@ And in its grandiosity (esp. not header-only):
 |`generate_range`                 | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`includes`                       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`includes_range`                 | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`inclusive_scan`                 | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`inclusive_scan_range`           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`init`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   |
 |`init_from`                      | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`init_with`                      | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`inner_product`                  | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`inner_product_range`            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`insert`                         | ✓   | ✓   | -   | ✓   | ✓   | -   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`insert_after`                   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`insert_count`                   | ✓   | ✓   | -   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -520,6 +530,8 @@ And in its grandiosity (esp. not header-only):
 |`next`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`none_of`                        | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`none_of_range`                  | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`partial_sum`                    | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`partial_sum_range`              | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`pop`                            | -   | -   | -   | -   | -   | -   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   |
 |`pop_back`                       | ✓   | ✓   | -   | ✓   | ✓   | -   | -   | -   | -   | ✓   | -   | -   | -   | ✓   | -   |
 |`pop_front`                      | -   | -   | -   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -531,6 +543,8 @@ And in its grandiosity (esp. not header-only):
 |                                 |vec  |str  |arr  |deq  |list |slst |pqu  |que  |stk  |bvec |btst |span |strv |ivec |hive |
 |---------------------------------|---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |
 |`ranged_sort`                    | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`reduce`                         | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`reduce_range`                   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`ref`                            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`rehash`                         | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`remove`                         | -   | -   | -   | -   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -562,9 +576,15 @@ And in its grandiosity (esp. not header-only):
 |`symmetric_difference_range`     | ✓   | ✓   | ✓   | ✓   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`top`                            | -   | -   | -   | -   | -   | -   | ✓   | -   | ✓   | -   | -   | -   | -   | -   | -   |
 |`transform`                      | ✓   | ✓   | ✓   | ✓   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`transform_exclusive_scan`       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`transform_exclusive_scan_range` | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`transform_inclusive_scan`       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`transform_inclusive_scan_range` | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`transform_it`                   | ✓   | ✓   | ✓   | ✓   | x   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`transform_it_range`             | x   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`transform_range`                | ✓   | x   | x   | ✓   | x   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`transform_reduce`               | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`transform_reduce_range`         | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`try_push_back`                  | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   |
 |`union`                          | ✓   | ✓   | -   | ✓   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`union_range`                    | ✓   | ✓   | -   | ✓   | ✓   | x   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -576,6 +596,10 @@ And in its grandiosity (esp. not header-only):
 
 |                                 |set  |map  |uset |umap |fset |fmap |swiss |hmap |
 |---------------------------------|---- |---- |---- |---- |---- |---- |----- |---- |
+|`accumulate`                     | -   | -   | -   | -   | -   | -   | -    | -   |
+|`accumulate_range`               | -   | -   | -   | -   | -   | -   | -    | -   |
+|`adjacent_difference`            | -   | -   | -   | -   | -   | -   | -    | -   |
+|`adjacent_difference_range`      | -   | -   | -   | -   | -   | -   | -    | -   |
 |`adjacent_find`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`adjacent_find_range`            | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`advance`                        | ✓   | ✓   | -   | -   | -   | -   | -    | -   |
@@ -629,6 +653,8 @@ And in its grandiosity (esp. not header-only):
 |`erase_it`                       | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`erase_node`                     | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`erase_range`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`exclusive_scan`                 | -   | -   | -   | -   | -   | -   | -    | -   |
+|`exclusive_scan_range`           | -   | -   | -   | -   | -   | -   | -    | -   |
 |`extract`                        | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`fill`                           | -   | -   | -   | -   | -   | -   | -    | -   |
 |`fill_n`                         | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -658,9 +684,13 @@ And in its grandiosity (esp. not header-only):
 |`generate_range`                 | x   | -   | -   | -   | -   | -   | -    | -   |
 |`includes`                       | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`includes_range`                 | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`inclusive_scan`                 | -   | -   | -   | -   | -   | -   | -    | -   |
+|`inclusive_scan_range`           | -   | -   | -   | -   | -   | -   | -    | -   |
 |`init`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`init_from`                      | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`init_with`                      | -   | -   | -   | -   | -   | -   | -    | x   |
+|`inner_product`                  | -   | -   | -   | -   | -   | -   | -    | -   |
+|`inner_product_range`            | -   | -   | -   | -   | -   | -   | -    | -   |
 |`insert`                         | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`insert_after`                   | -   | -   | -   | -   | -   | -   | -    | -   |
 |`insert_count`                   | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -698,6 +728,8 @@ And in its grandiosity (esp. not header-only):
 |`next`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`none_of`                        | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
 |`none_of_range`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`partial_sum`                    | -   | -   | -   | -   | -   | -   | -    | -   |
+|`partial_sum_range`              | -   | -   | -   | -   | -   | -   | -    | -   |
 |`pop`                            | -   | -   | -   | -   | -   | -   | -    | -   |
 |`pop_back`                       | -   | -   | -   | -   | -   | -   | -    | -   |
 |`pop_front`                      | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -709,6 +741,8 @@ And in its grandiosity (esp. not header-only):
 |                                 |set  |map  |uset |umap |fset |fmap |swiss |hmap |
 |---------------------------------|---- |---- |---- |---- |---- |---- |----- |---- |
 |`ranged_sort`                    | -   | -   | -   | -   | -   | -   | -    | -   |
+|`reduce`                         | -   | -   | -   | -   | -   | -   | -    | -   |
+|`reduce_range`                   | -   | -   | -   | -   | -   | -   | -    | -   |
 |`ref`                            | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`rehash`                         | -   | -   | ✓   | ✓   | -   | -   | ✓    | ✓   |
 |`remove`                         | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -740,9 +774,15 @@ And in its grandiosity (esp. not header-only):
 |`symmetric_difference_range`     | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`top`                            | -   | -   | -   | -   | -   | -   | -    | -   |
 |`transform`                      | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
+|`transform_exclusive_scan`       | -   | -   | -   | -   | -   | -   | -    | -   |
+|`transform_exclusive_scan_range` | -   | -   | -   | -   | -   | -   | -    | -   |
+|`transform_inclusive_scan`       | -   | -   | -   | -   | -   | -   | -    | -   |
+|`transform_inclusive_scan_range` | -   | -   | -   | -   | -   | -   | -    | -   |
 |`transform_it`                   | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`transform_it_range`             | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`transform_range`                | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`transform_reduce`               | -   | -   | -   | -   | -   | -   | -    | -   |
+|`transform_reduce_range`         | -   | -   | -   | -   | -   | -   | -    | -   |
 |`try_push_back`                  | -   | -   | -   | -   | -   | -   | -    | -   |
 |`union`                          | ✓   | ✓   | ✓   | ✓   | -   | -   | -    | -   |
 |`union_range`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
@@ -783,7 +823,7 @@ Use the original long names, not three-letter abbrevations.
 Our version number `CTL_VERSION` is greater than 202000 (starting with `202102`),
 the old ctl is lower than 202000, starting with `1.0`.
 
-Added lots of missing methods. We have 260 methods in 1213 stable variants.
+Added lots of missing methods. We have 280 methods in 1333 stable variants.
 glouw has 63 methods in 196 stable variants.
 
 inclusion of numeric via `#define INCLUDE_NUMERIC`. For now algorithm is always loaded.
@@ -851,7 +891,7 @@ Implemented correct string and vector capacity policies, as in gcc libstdc++ and
 llvm libc++.  Tested also against the libc++ from llvm and the Windows MSVC STL,
 not just the GNU libstdc++ v3.
 
-Work is ongoing to finish the rest of `algorithm.h`, `numeric.h` and `memory.h`,
+Work is ongoing to finish the rest of `algorithm.h` and `memory.h`,
 add `pair` for map and `btree_set`, add proper string and identifier support.
 
 On errors, like `size > max_size` return silently. This avoids DDOS attacks.

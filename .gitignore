@@ -24,6 +24,7 @@ a.out
 /tests/func/test_hive
 /tests/func/test_inplace_vector
 /tests/func/test_int_vector
+/tests/func/test_numeric
 /tests/func/test_integral
 /tests/func/test_integral_c11
 /tests/func/test_list
