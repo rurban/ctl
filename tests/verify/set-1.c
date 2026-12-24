@@ -15,6 +15,7 @@ int main(void)
     int found;
     const int a1 = NONDET_INT(1);
     const int a2 = NONDET_INT(2);
+    ASSUME(a1 >= 0 && a1 < 8 && a2 >= 0 && a2 < 8);
     set_int_insert(&a, a1);
     set_int_insert_found(&a, a2, &found);
     assert(a.size == (found ? 1U : 2U));

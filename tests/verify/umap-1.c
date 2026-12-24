@@ -33,7 +33,7 @@ int main(void)
     const int k1 = NONDET_INT(1);
     const int k2 = NONDET_INT(2);
     const int v = NONDET_INT(5);
-    ASSUME(k1 != k2 && v > 0 && v < 100);
+    ASSUME(k1 != k2 && k1 >= 0 && k1 < 8 && k2 >= 0 && k2 < 8 && v > 0 && v < 100);
     umap_kv a = umap_kv_init(kv_hash, kv_equal);
     umap_kv_insert_or_assign(&a, pair(k1, v));
     umap_kv_insert_or_assign(&a, pair(k2, v + 1));

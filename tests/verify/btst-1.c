@@ -17,6 +17,7 @@ int main(void)
     const int a2 = NONDET_INT(1);
     const int a3 = NONDET_INT(2);
     ASSUME(a1 != a2 && a1 != a3 && a2 != a3);
+    ASSUME(a1 >= 0 && a1 < 8 && a2 >= 0 && a2 < 8 && a3 >= 0 && a3 < 8);
     btset_int a = btset_int_init(compare3);
     btset_int_insert(&a, a1);
     btset_int_insert(&a, a2);

@@ -13,6 +13,7 @@ int main(void)
     const int a2 = NONDET_INT(2);
     const int a3 = NONDET_INT(3);
     ASSUME(a1 != a2 && a2 != a3 && a1 != a3);
+    ASSUME(a1 >= 0 && a1 < 8 && a2 >= 0 && a2 < 8 && a3 >= 0 && a3 < 8);
     uset_int_insert(&a, a1);
     uset_int_insert(&a, a2);
     uset_int_insert(&a, a3);

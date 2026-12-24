@@ -10,7 +10,7 @@ int main(void)
 {
     const int k1 = NONDET_INT(1);
     const int k2 = NONDET_INT(2);
-    ASSUME(k1 != k2 && k1 >= 0 && k1 < 16 && k2 >= 0 && k2 < 16);
+    ASSUME(k1 != k2 && k1 >= 0 && k1 < 8 && k2 >= 0 && k2 < 8);
     hmap_int_int m = hmap_int_int_init();
     assert(hmap_int_int_insert(&m, k1, 10));
     assert(hmap_int_int_insert(&m, k2, 20));

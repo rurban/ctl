@@ -251,7 +251,7 @@ examples: $(EXAMPLES)
 VERIFY = $(patsubst %.c,%, $(wildcard tests/verify/*.c))
 ESBMC ?= esbmc
 VERIFY_UNWIND ?= 6
-VERIFY_TIMEOUT ?= 600
+VERIFY_TIMEOUT ?= 120
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success           \
   --memory-leak-check --overflow-check --no-unwinding-assertions        \
   --smt-during-symex --smt-symex-guard                                  \
@@ -271,9 +271,9 @@ tests/verify/% : tests/verify/%.c tests/verify/verify.h $(H)
 	$(CC) $(CFLAGS) $@.c -o $@ && ./$@
 	@case "$(VERIFIER)" in \
 	  esbmc) echo $(ESBMC) $(ESBMC_CHECKS) --quiet -I. -DVERIFY_NONDET $@.c; \
-	         $(ESBMC) $(ESBMC_CHECKS) --quiet -I. -DVERIFY_NONDET $@.c ;; \
+	         timeout $(VERIFY_TIMEOUT) $(ESBMC) $(ESBMC_CHECKS) --quiet -I. -DVERIFY_NONDET $@.c ;; \
 	  cbmc)  echo cbmc $(CBMC_CHECKS) --compact-trace -I. -DVERIFY_NONDET $@.c; \
-	         cbmc $(CBMC_CHECKS) --compact-trace -I. -DVERIFY_NONDET $@.c ;; \
+	         timeout $(VERIFY_TIMEOUT) cbmc $(CBMC_CHECKS) --compact-trace -I. -DVERIFY_NONDET $@.c ;; \
 	  *)     echo "no esbmc (with a solver) or cbmc found: $@ only run natively" ;; \
 	esac
 

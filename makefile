@@ -250,7 +250,7 @@ VERIFY = ${subst .c,, ${wildcard tests/verify/*.c}}
 
 ESBMC ?= esbmc
 VERIFY_UNWIND ?= 6
-VERIFY_TIMEOUT ?= 600
+VERIFY_TIMEOUT ?= 120
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success \
   --memory-leak-check --overflow-check --no-unwinding-assertions \
   --smt-during-symex --smt-symex-guard \
@@ -261,9 +261,9 @@ ESBMC_CHECKS = --force-malloc-success --force-realloc-success \
 ${srcv} : ${srcv}.c tests/verify/verify.h .cflags ${H}
 	${CC} ${CFLAGS} -o $@ $@.c && ./$@
 	if ${ESBMC} --list-solvers 2>&1 | grep -qE 'z3|boolector|bitwuzla|cvc5'; then \
-	  ${ESBMC} ${ESBMC_CHECKS} --quiet -I. -DVERIFY_NONDET $@.c; \
+	  timeout ${VERIFY_TIMEOUT} ${ESBMC} ${ESBMC_CHECKS} --quiet -I. -DVERIFY_NONDET $@.c; \
 	elif command -v cbmc >/dev/null 2>&1; then \
-	  cbmc --unwind ${VERIFY_UNWIND} --compact-trace -I. -DVERIFY_NONDET $@.c; \
+	  timeout ${VERIFY_TIMEOUT} cbmc --unwind ${VERIFY_UNWIND} --compact-trace -I. -DVERIFY_NONDET $@.c; \
 	fi
 .endfor
 

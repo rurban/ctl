@@ -14,6 +14,7 @@
 
 #include <assert.h>
 #include <ctl/ctl.h>
+#include <string.h>
 
 // only for short strings, not vec_uint8_t
 #ifndef MUST_ALIGN_16
