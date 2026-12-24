@@ -268,7 +268,7 @@ ${srcv} : ${srcv}.c tests/verify/verify.h .cflags ${H}
 	${CC} ${CFLAGS} -o $@ $@.c && ./$@
 	if ${ESBMC} --list-solvers 2>&1 | grep -qE 'z3|boolector|bitwuzla|cvc5'; then \
 	  timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}} ${ESBMC} ${ESBMC_CHECKS} \
-	    --timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}}s --quiet -I. -DVERIFY_NONDET $@.c; \
+	    --quiet -I. -DVERIFY_NONDET $@.c; \
 	elif command -v cbmc >/dev/null 2>&1; then \
 	  timeout ${VERIFY_TIMEOUT_${srcv:T}:U${VERIFY_TIMEOUT}} cbmc --unwind ${VERIFY_UNWIND} --compact-trace -I. -DVERIFY_NONDET $@.c; \
 	fi

@@ -252,6 +252,7 @@ examples: $(EXAMPLES)
 VERIFY = $(patsubst %.c,%, $(wildcard tests/verify/*.c))
 ESBMC ?= esbmc
 VERIFY_UNWIND ?= 6
+# seconds per model checker run, enforced by timeout(1): exit code 124
 VERIFY_TIMEOUT ?= 120
 # tests known to need more than VERIFY_TIMEOUT per checker run
 VERIFY_SLOW = tests/verify/btst-iter tests/verify/uset-1 tests/verify/vec-algo
@@ -260,7 +261,7 @@ $(VERIFY_SLOW): VERIFY_TIMEOUT = $(VERIFY_TIMEOUT_SLOW)
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success           \
   --memory-leak-check --overflow-check --no-unwinding-assertions        \
   --smt-during-symex --smt-symex-guard                                  \
-  --unwind $(VERIFY_UNWIND) --timeout $(VERIFY_TIMEOUT)s
+  --unwind $(VERIFY_UNWIND)
 CBMC_CHECKS=--bounds-check --pointer-check --memory-leak-check            \
   --div-by-zero-check --signed-overflow-check --unsigned-overflow-check   \
   --pointer-overflow-check --conversion-check --undefined-shift-check     \

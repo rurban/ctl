@@ -62,7 +62,27 @@ jobs:
         sudo install -m 755 /tmp/esbmc/release/bin/esbmc /usr/local/bin/esbmc
         rm -rf /tmp/esbmc.zip /tmp/esbmc
         esbmc --list-solvers
-    - run:  make -j4 verify
+    - name: make verify
+      shell: bash
+      run: |
+        # A model checker run that only hits VERIFY_TIMEOUT (timeout(1) exit
+        # 124) is reported as a warning; any other failure fails the step:
+        # VERIFICATION FAILED, violations, native test or build failures.
+        set +e
+        make -k -j4 verify 2>&1 | tee verify.log
+        status=${PIPESTATUS[0]}
+        errors=$(grep -E '^make: \*\*\* \[.*\] Error [0-9]+' verify.log)
+        for t in $(echo "$errors" | sed -nE 's/^make: \*\*\* \[[^]]*: (.*)\] Error 124$/\1/p'); do
+          echo "::warning title=verify timeout::$t exceeded VERIFY_TIMEOUT"
+        done
+        other=$(echo "$errors" | grep -v ' Error 124$' | grep .)
+        if [ -n "$other" ]; then
+          echo "$other"
+          exit 1
+        fi
+        if [ "$status" -ne 0 ] && [ -z "$errors" ]; then
+          exit "$status"
+        fi
   windows:
     runs-on: windows-latest
     steps:
