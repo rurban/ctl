@@ -306,7 +306,39 @@ swisstable, hashmap, some algorithms, and the `numeric.h` algorithms
 (accumulate, reduce, transform_reduce, inner_product, adjacent_difference,
 partial_sum and the inclusive, exclusive and transform scans).
 
-Status: TODO
+#### Status / TODO
+
+Slow cases listed in `VERIFY_SLOW` get `VERIFY_TIMEOUT_SLOW` (default 600s)
+instead of `VERIFY_TIMEOUT`.
+
+`make verify-coverage` (`tests/verify/coverage.pl`, `-v` lists the unverified
+methods) counts the public methods per header (from `api.lst`, without `_`
+helpers; the common `bits/container.h` methods are not counted) that a
+`tests/verify/*.c` case calls. **181 of 682 methods are verified: 27%.**
+
+| header | verified | % | header | verified | % |
+|---|---:|---:|---|---:|---:|
+| unordered_set.h | 6/47 | 13% | deque.h | 12/41 | 29% |
+| hive.h | 5/32 | 16% | vector.h | 14/39 | 36% |
+| array.h | 6/34 | 18% | span.h | 4/11 | 36% |
+| bvector.h | 8/42 | 19% | btree_set.h | 14/28 | 50% |
+| forward_list.h | 12/62 | 19% | flat_set.h | 8/16 | 50% |
+| algorithm.h | 14/68 | 21% | priority_queue.h | 3/6 | 50% |
+| set.h | 11/50 | 22% | numeric.h | 13/22 | 59% |
+| string.h | 5/21 | 24% | flat_map.h | 2/3 | 67% |
+| list.h | 12/50 | 24% | map.h | 2/3 | 67% |
+| swisstable.h | 5/20 | 25% | unordered_map.h | 3/3 | 100% |
+| inplace_vector.h | 10/39 | 26% | | | |
+| strv.h | 6/23 | 26% | | | |
+| hashmap.h | 6/22 | 27% | | | |
+
+TODO:
+
+* `btst-iter` and `vec-algo` still exceed even `VERIFY_TIMEOUT_SLOW` (600s)
+  in CI, so `make verify` fails on them; `uset-1` passes within it. Shrink
+  them or split them into smaller cases.
+* Least covered, below 20%: unordered_set, hive, array, bvector,
+  forward_list. Next: algorithm, set, string, list.
 
 Bugs found and fixed by verification:
 

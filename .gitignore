@@ -76,4 +76,5 @@ a.out
 /tests/verify/*
 !/tests/verify/*.c
 !/tests/verify/*.h
+!/tests/verify/*.pl
 !/tests/verify/*.cbmc-*
