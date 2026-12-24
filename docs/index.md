@@ -312,7 +312,7 @@ partial_sum and the inclusive, exclusive and transform scans).
 methods, `-md` prints this table) counts the public methods per header (from
 `api.lst`, without `_` helpers; the common `bits/container.h` methods are not
 counted) that a `tests/verify/*.c` case calls, and fails below
-`VERIFY_COVERAGE_MIN` (75%). CI runs it in the verify job.
+`VERIFY_COVERAGE_MIN` (98%). CI runs it in the verify job.
 **681 of 682 methods are verified: 99.9%.**
 
 | header             | verified |  public |       % |

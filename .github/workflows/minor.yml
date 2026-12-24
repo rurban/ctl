@@ -84,7 +84,7 @@ jobs:
       if: ${{ !cancelled() }}
       run: |
         make api.lst
-        make verify-coverage VERIFY_COVERAGE_MIN=75
+        make verify-coverage VERIFY_COVERAGE_MIN=98
   windows:
     runs-on: windows-latest
     steps:

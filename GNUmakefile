@@ -290,7 +290,7 @@ verify: $(VERIFY)
 	@echo "verified with $(VERIFIER)"
 
 # fails below VERIFY_COVERAGE_MIN percent of the public methods verified
-VERIFY_COVERAGE_MIN ?= 75
+VERIFY_COVERAGE_MIN ?= 98
 verify-coverage: api.lst
 	perl tests/verify/coverage.pl --min=$(VERIFY_COVERAGE_MIN)
 
