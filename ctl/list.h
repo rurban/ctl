@@ -261,9 +261,13 @@ static inline B *JOIN(B, init)(T value)
     return self;
 }
 
+static inline void JOIN(A, connect_after)(A *self, B *position, B *node);
+
 static inline void JOIN(A, connect_before)(A *self, B *position, B *node)
 {
-    if (JOIN(A, empty)(self))
+    if (position == NULL && !JOIN(A, empty)(self)) // before end()
+        JOIN(A, connect_after)(self, self->tail, node);
+    else if (JOIN(A, empty)(self))
     {
         self->head = self->tail = node;
         self->size++;
@@ -786,33 +790,33 @@ static inline I JOIN(A, unique_range)(I *range)
     JOIN(A, it) prev = *range;
     if (JOIN(I, done)(range))
         return prev;
-    JOIN(I, next)(range);
     A *self = range->container;
-    while (range->node != range->end)
+    B *node = prev.node->next;
+    while (node != range->end)
     {
-        B *next = range->node->next;
-        range->ref = &range->node->value;
-        if (JOIN(A, _equal)(self, prev.ref, range->ref))
-            JOIN(A, erase)(range);
-        prev.node = prev.node->next;
-        prev.ref = &prev.node->value;
-        range->node = next;
+        B *next = node->next;
+        if (JOIN(A, _equal)(self, &prev.node->value, &node->value))
+            JOIN(A, erase_node)(self, node);
+        else
+            prev.node = node;
+        node = next;
     }
+    prev.ref = &prev.node->value;
+    range->node = range->end;
     JOIN(I, next)(&prev);
     return prev;
 }
 
 static inline void JOIN(A, unique)(A *self)
 {
-    list_foreach_ref(A, self, it)
+    B *node = self->head;
+    while (node)
     {
-        B *next = JOIN(B, next)(it.node);
-        if (next != NULL && JOIN(A, _equal)(self, it.ref, &next->value))
-        {
-            B *n = it.node->next;
-            JOIN(A, erase_node)(self, it.node);
-            it.node = n;
-        }
+        B *next = node->next;
+        if (next != NULL && JOIN(A, _equal)(self, &node->value, &next->value))
+            JOIN(A, erase_node)(self, next); // keep the first of equal runs
+        else
+            node = next;
     }
 }
 

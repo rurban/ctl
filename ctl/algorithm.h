@@ -987,7 +987,7 @@ static inline I JOIN(A, find_end_range)(I *range1, GI *range2)
     }
     I result = *range1;
     JOIN(I, set_done)(&result);
-    while (1)
+    while (!JOIN(I, done)(range1))
     {
         if (JOIN(A, search_range)(range1, range2))
         {
@@ -1003,15 +1003,7 @@ static inline I JOIN(A, find_end_range)(I *range1, GI *range2)
 static inline I JOIN(A, find_end)(A *self, I *s_range)
 {
     I begin = JOIN(A, begin)(self);
-    if (JOIN(I, done)(s_range))
-    {
-        JOIN(I, set_done)(&begin);
-        return begin;
-    }
-    if (JOIN(A, search_range)(&begin, s_range))
-        return begin;
-    else
-        return JOIN(A, end)(self);
+    return JOIN(A, find_end_range)(&begin, s_range);
 }
 
 static inline I *JOIN(A, search_n_range)(I *range, size_t count, T value)

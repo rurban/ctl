@@ -741,7 +741,8 @@ static inline I JOIN(A, find)(A *self, T key)
 }
 #endif
 
-// move elements from range to the end of out.
+// move elements from range to the end of out, erasing them from range's
+// container. range is left empty.
 // different to C++ where the deletion is skipped.
 // the STL does no move, just does assignment. (like our at)
 static inline A *JOIN(A, move_range)(I *range, A *out)
@@ -749,15 +750,17 @@ static inline A *JOIN(A, move_range)(I *range, A *out)
     static T zero;
     A *self = range->container;
     T *ref = range->ref;
+    if (self == out) // moving to the end of itself is a no-op
+        return out;
     while (ref != range->end)
     {
         JOIN(A, push_back)(out, *ref);
         // erase without free
-        size_t index = ref - &self->vector[0];
+        size_t index = (size_t)(ref - &self->vector[0]);
         memmove(ref, ref + 1, (self->size - index - 1) * sizeof(T));
         self->vector[self->size - 1] = zero;
         self->size--;
-        ref++;
+        range->end--; // the next element moved down to ref
     }
     return out;
 }

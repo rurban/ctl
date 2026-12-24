@@ -249,17 +249,25 @@ static inline void JOIN(A, disconnect)(A *self, B *node)
         if (prev->next) // == node
             prev->next = prev->next->next;
     }
+    node->next = NULL;
 }
 
 static inline void JOIN(A, connect_before)(A *self, B *position, B *node)
 {
     if (JOIN(A, empty)(self))
         self->head = node;
-    else
+    else if (position == self->head)
     {
         node->next = position;
-        if (position == self->head)
-            self->head = node;
+        self->head = node;
+    }
+    else
+    {
+        B *prev = self->head;
+        while (prev->next != position)
+            prev = prev->next;
+        prev->next = node;
+        node->next = position;
     }
 }
 
@@ -450,25 +458,31 @@ static inline void JOIN(A, swap)(A *self, A *other)
     *other = temp;
 }
 
+// reverses [range->node, range->end) in place
 static inline void JOIN(A, reverse_range)(I *range)
 {
-    if (range->node)
+    if (range->node && range->node != range->end)
     {
         A* self = range->container;
-        B *prev = NULL;
+        B *before = NULL;
+        B *prev = range->end;
         B *cur = range->node;
-        B *next = range->node;
         if (range->node != self->head)
-            for (prev = self->head; prev->next != range->node; prev = prev->next)
+            for (before = self->head; before->next != range->node; before = before->next)
                 ;
-        while (cur)
+        while (cur != range->end)
         {
-            next = next->next;
+            B *next = cur->next;
             cur->next = prev;
             prev = cur;
             cur = next;
         }
+        if (before)
+            before->next = prev;
+        else
+            self->head = prev;
         range->node = prev;
+        range->ref = &prev->value;
     }
 }
 
@@ -686,12 +700,15 @@ static inline void JOIN(A, broken_merge)(A *self, A *other)
     {
         B *node = self->head;
         for (; node; node = node->next)
-            while (!JOIN(A, empty)(other) && self->compare(&node->value, &other->head->value))
+            while (!JOIN(A, empty)(other) && self->compare(&other->head->value, &node->value))
                 JOIN(A, transfer_before)(self, other, node, other->head);
         // Remainder
-        B *tail = node; // XXX
+        B *tail = JOIN(A, tail)(self);
         while (!JOIN(A, empty)(other))
+        {
             JOIN(A, transfer_after)(self, other, tail, other->head);
+            tail = tail->next;
+        }
     }
 }
 
@@ -709,7 +726,7 @@ static inline int JOIN(A, equal)(A *self, A *other)
         JOIN(I, next)(&a);
         b.vtable.next(&b);
     }
-    return 1;
+    return JOIN(I, done)(&a) && b.vtable.done(&b);
 }
 
 // FIXME
@@ -836,7 +853,10 @@ static inline void JOIN(A, merge)(A *self, A *other)
     if (JOIN(A, empty)(self))
         JOIN(A, swap)(self, other);
     else
+    {
         self->head = JOIN(B, merge)(self, self->head, other->head);
+        other->head = NULL;
+    }
 }
 
 static inline void JOIN(B, _merge_sort)(A* self, B** headref)
@@ -868,24 +888,33 @@ static inline void JOIN(A, sort_range)(I *range)
 {
     A* self = range->container;
     CTL_ASSERT_COMPARE;
-    if (range->end != NULL && range->node != range->end) // have tail behind range->end
+    if (!range->node || range->node == range->end)
+        return;
+    B *before = NULL;
+    if (range->node != self->head)
+        for (before = self->head; before->next != range->node; before = before->next)
+            ;
+    B* tail = range->end;
+    if (tail != NULL) // have tail behind range->end
     {
         B* last = range->node;
-        B* tail = range->end;
-        while (last->next != range->end)
+        while (last->next != tail)
             last = last->next;
         last->next = NULL;
-        JOIN(B, _merge_sort)(self, &range->node);
-        // find new end
-        last = range->node;
+    }
+    JOIN(B, _merge_sort)(self, &range->node);
+    if (tail != NULL)
+    {
+        B* last = range->node;
         while (last->next)
             last = last->next;
         last->next = tail;
     }
+    if (before)
+        before->next = range->node;
     else
-    {
-        JOIN(B, _merge_sort)(self, &range->node);
-    }
+        self->head = range->node;
+    range->ref = &range->node->value;
 }
 
 static inline void JOIN(A, unique)(A *self)
@@ -944,51 +973,56 @@ static inline A* JOIN(A, copy_front_range)(GI *range, A *out)
     return out;
 }
 
-// move elements from range to the end of out
+// move the nodes [range->node, range->end) to the end of out
 static inline A *JOIN(A, move_range)(I *range, A *out)
 {
     A *self = range->container;
-    B *node = range->node;
-    B* tail = JOIN(A, tail)(self);
-    while (node != range->end)
+    B *first = range->node;
+    if (!first || first == range->end)
+        return out;
+    B *last = first;
+    while (last->next != range->end)
+        last = last->next;
+    // unlink [first, last] from self
+    if (first == self->head)
+        self->head = range->end;
+    else
     {
-        JOIN(A, connect_after)(self, tail, node);
-        tail = tail->next;
-        node = node->next;
+        B *before = self->head;
+        while (before->next != first)
+            before = before->next;
+        before->next = range->end;
     }
-    /*
-    I outrange = JOIN(A, begin)(out);
-    while (node != range->end)
-    {
-        B *next = node->next;
-        JOIN(A, transfer_before)(out, self, node, out->head);
-        node = next;
-    }
-    outrange.node = out->head;
-    JOIN(A, reverse_range)(&outrange);
-    */
+    last->next = NULL;
+    B *tail = JOIN(A, tail)(out);
+    if (tail)
+        tail->next = first;
+    else
+        out->head = first;
+    range->node = range->end;
     return out;
 }
 
+// erases consecutive duplicates in [range->node, range->end).
+// returns the iterator at range->end, the new end of the unique range.
 static inline I JOIN(A, unique_range)(I *range)
 {
-    JOIN(A, it) prev = *range;
-    if (JOIN(I, done)(range))
-        return prev;
-    JOIN(I, next)(range);
     A *self = range->container;
-    while (range->node != range->end)
+    B *prev = range->node;
+    if (prev && prev != range->end)
     {
-        B *next = range->node->next;
-        range->ref = &range->node->value;
-        if (JOIN(A, _equal)(self, prev.ref, range->ref))
-            JOIN(A, erase_after)(range->container, range->node);
-        prev.node = prev.node->next;
-        prev.ref = &prev.node->value;
-        range->node = next;
+        B *node = prev->next;
+        while (node != range->end)
+        {
+            if (JOIN(A, _equal)(self, &prev->value, &node->value))
+                JOIN(A, erase_after)(self, prev);
+            else
+                prev = node;
+            node = prev->next;
+        }
     }
-    JOIN(I, next)(&prev);
-    return prev;
+    I it = JOIN(I, iter)(self, range->end);
+    return it;
 }
 
 static inline A JOIN(A, union_range)(I *r1, GI *r2)

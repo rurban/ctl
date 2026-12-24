@@ -736,12 +736,17 @@ static inline A *JOIN(A, move_range)(I *range, A *out)
 {
     A *self = range->container;
     size_t index = range->index;
+    // erase_index shifts the rest down, so the next element stays at index
     while (index != range->end)
     {
         T *ref = JOIN(A, at)(self, index);
         JOIN(A, push_back)(out, *ref);
+#ifndef POD
+        static T zero;
+        *ref = zero; // ownership moved to out, don't free it in erase_index
+#endif
         JOIN(A, erase_index)(self, index);
-        index++;
+        range->end--;
     }
     return out;
 }

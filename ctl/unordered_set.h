@@ -362,6 +362,8 @@ static inline I JOIN(A, begin)(A *self)
     iter.vtable.next = JOIN(I, next);
     iter.vtable.ref = JOIN(I, ref);
     iter.vtable.done = JOIN(I, done);
+    if (!self->buckets)
+        return iter;
     B **b_last = &self->buckets[self->bucket_max];
     for (B **b = self->buckets; b <= b_last; b++)
     {
@@ -1276,15 +1278,12 @@ static inline A JOIN(A, symmetric_difference)(A *a, A *b)
 // different to the shared equal
 static inline int JOIN(A, equal)(A *self, A *other)
 {
-    size_t count_a = 0;
-    size_t count_b = 0;
+    if (self->size != other->size)
+        return 0;
     foreach (A, self, it)
-        if (JOIN(A, find_node)(self, *it.ref))
-            count_a++;
-    foreach (A, other, it2)
-        if (JOIN(A, find_node)(other, *it2.ref))
-            count_b++;
-    return count_a == count_b;
+        if (!JOIN(A, find_node)(other, *it.ref))
+            return 0;
+    return 1;
 }
 
 static inline void JOIN(A, swap)(A *self, A *other)
