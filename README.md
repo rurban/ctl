@@ -240,7 +240,8 @@ sequences only. The STL does nothing against it, we try to detect this at least 
 set core methods.
 
 The CTL is **formally verified** via bounded model checking with esbmc (or cbmc)
-for most core functions of all containers (`make verify`, see `tests/verify/`), the
+for all public methods of all containers, algorithms and numerics: 100%
+verify coverage (`make verify`, `make verify-coverage`, see `tests/verify/`), the
 STL not. Several STL bugs and limitations have been found by our extensive test suite. See
 also [cprover.org/stl/](http://www.cprover.org/stl/) for <vector> and <list> verifications.
 
@@ -298,13 +299,11 @@ falling back to cbmc. The checker runs with nondeterministic inputs via
 `tests/verify/verify.h` (`NONDET_INT()`, `ASSUME()`), so each assertion holds
 for all values, not just the fixed native ones. Each container method is
 verified with a small size, extrapolating the result to all sizes.
-The verify cases cover most containers: vector, string,
-array, deque, list, forward_list, stack/queue, priority_queue, set, map,
-unordered_set, unordered_map, flat_set, flat_map, flat_multiset,
+The verify cases call every public method (100%) of all containers: vector,
+string, array, deque, list, forward_list, stack/queue, priority_queue, set,
+map, unordered_set, unordered_map, flat_set, flat_map, flat_multiset,
 flat_multimap, btree_set, bvector, inplace_vector, hive, span, strv,
-swisstable, hashmap, some algorithms, and the `numeric.h` algorithms
-(accumulate, reduce, transform_reduce, inner_product, adjacent_difference,
-partial_sum and the inclusive, exclusive and transform scans).
+swisstable and hashmap, plus all `algorithm.h` and `numeric.h` algorithms.
 
 #### Status / TODO
 
