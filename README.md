@@ -311,7 +311,9 @@ swisstable and hashmap, plus all `algorithm.h` and `numeric.h` algorithms.
 methods, `-md` prints this table) counts the public methods per header (from
 `api.lst`, without `_` helpers; the common `bits/container.h` methods are not
 counted) that a `tests/verify/*.c` case calls, and fails below
-`VERIFY_COVERAGE_MIN` (98%). CI runs it in the verify job.
+`VERIFY_COVERAGE_MIN` (98%). Cases that time out (`VERIFY_TIMEDOUT`:
+btst-iter, vec-algo) are not counted, so only actually verified methods
+count. CI runs it in the verify job.
 **All 682 public methods are verified: 100%.**
 
 | header             | verified |  public |       % |

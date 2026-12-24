@@ -7,13 +7,17 @@
 # push_back). algorithm.h and numeric.h methods count for any container.
 # Usage: perl tests/verify/coverage.pl [-v] [-md] [--min=PCT]
 #   -v: list unverified methods, -md: markdown table,
-#   --min=PCT: exit 1 when the total coverage is below PCT percent.
+#   --min=PCT: exit 1 when the total coverage is below PCT percent,
+#   --exclude=a,b: ignore tests/verify/a.c, b.c (cases that don't finish,
+#   e.g. timing out), so only methods actually verified are counted.
 use strict;
 use warnings;
 
 my $verbose = grep { $_ eq '-v' } @ARGV;
 my $md      = grep { $_ eq '-md' } @ARGV;
 my ($min)   = map { /^--min=(\d+(?:\.\d+)?)$/ ? $1 : () } @ARGV;
+my %exclude = map { ("tests/verify/$_.c" => 1) }
+              map { /^--exclude=(.*)$/ ? split(/[,\s]+/, $1) : () } @ARGV;
 
 # header => container prefixes (regex) whose calls can reach its methods
 my %prefixes = (
@@ -61,7 +65,7 @@ for (['bvector.h', 'bvec'], ['strv.h', 'strv'], ['string.h', 'str']) {
 
 # all identifiers called in the verify tests
 my %ids;
-for my $f (glob 'tests/verify/*.c') {
+for my $f (grep { !$exclude{$_} } glob 'tests/verify/*.c') {
     open my $fh, '<', $f or die "$f: $!\n";
     local $/;
     my $src = <$fh>;

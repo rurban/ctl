@@ -291,8 +291,10 @@ verify: $(VERIFY)
 
 # fails below VERIFY_COVERAGE_MIN percent of the public methods verified
 VERIFY_COVERAGE_MIN ?= 98
+# cases that time out even with VERIFY_TIMEOUT_SLOW: not counted as verified
+VERIFY_TIMEDOUT = btst-iter vec-algo
 verify-coverage: api.lst
-	perl tests/verify/coverage.pl --min=$(VERIFY_COVERAGE_MIN)
+	perl tests/verify/coverage.pl --min=$(VERIFY_COVERAGE_MIN) --exclude="$(VERIFY_TIMEDOUT)"
 
 cppcheck:
 	cppcheck -j4 -I. --check-level=exhaustive tests/func/

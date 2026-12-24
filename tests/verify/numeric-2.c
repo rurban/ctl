@@ -78,6 +78,9 @@ int main(void)
     vec_int_it_advance(&r, 1);
     vec_int_partial_sum_range(&r, NULL);
     expect(&v, x, y, y + z);
+
+    vec_int_iota(&v, init);
+    expect(&v, init, init + 1, init + 2);
     vec_int_free(&v);
     return 0;
 }
