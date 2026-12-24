@@ -59,10 +59,7 @@ strint_hash(strint* a)
 static inline strint
 strint_copy(strint* self)
 {
-    strint copy = strint_init(str_init(""), 0);
-    copy.key = str_copy(&self->key);
-    copy.value = self->value;
-    return copy;
+    return strint_init(str_copy(&self->key), self->value);
 }
 
 static inline int

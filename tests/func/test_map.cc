@@ -119,6 +119,7 @@ static void setup_sets(map_strint *a, std::map<std::string, int> &b)
         const int vb = TEST_RAND(TEST_MAX_SIZE);
         map_strint_insert(a, strint_init(str_init(key), vb));
         b.insert(STRINT{key, vb}); // or std::pair<std::string,int>(key,vb));
+        free(key);
     }
 }
 
@@ -164,6 +165,7 @@ int main(void)
             const int vb = TEST_RAND(TEST_MAX_SIZE);
             map_strint_insert(&a, strint_init(str_init(key), vb));
             b.insert(STRINT{key, vb});
+            free(key);
             CHECK(a, b);
             break;
         }
@@ -172,6 +174,7 @@ int main(void)
             int vb = TEST_RAND(TEST_MAX_SIZE);
             map_strint_insert_or_assign(&a, strint_init(str_init(key), vb));
             b.insert_or_assign(key, vb);
+            free(key);
             CHECK(a, b);
             break;
         }
@@ -185,6 +188,7 @@ int main(void)
                     strint kd = strint_init(str_init(key), value);
                     map_strint_erase(&a, kd);
                     b.erase(key);
+                    free(key);
                     CHECK(a, b);
                     strint_free(&kd);
                 }
@@ -209,6 +213,7 @@ int main(void)
             strint kd = strint_init(str_init(key), value);
             int aa = map_strint_count(&a, kd); // consumes kd
             int bb = b.count(key);
+            free(key);
             assert(aa == bb);
             CHECK(a, b);
             break;
@@ -219,6 +224,7 @@ int main(void)
             strint kd = strint_init(str_init(key), value);
             map_strint_node *aa = map_strint_find_node(&a, kd);
             auto bb = b.find(key);
+            free(key);
             if (bb == b.end())
             {
                 map_strint_it e = map_strint_end(&a);
@@ -236,6 +242,7 @@ int main(void)
             strint kd = strint_init(str_init(key), value);
             map_strint_it it = map_strint_find(&a, kd);
             auto bb = b.find(key);
+            free(key);
             if (bb == b.end())
                 assert(map_strint_it_done(&it));
             else

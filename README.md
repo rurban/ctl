@@ -893,19 +893,21 @@ And in its grandiosity (esp. not header-only):
 
 ## Status
 
-All C++ std methods in the grid are implemented and tested. Still untested or broken:
+All C++ std methods in the grid are implemented and tested, and every public
+method is formally verified (see Formal verification). Still without a
+`tests/func` test against the STL are 46 `x` cells for CTL extensions and
+generic algorithms:
 
-- About 50 `x` cells for CTL extensions and generic algorithms: the forward_list
-  set operations and `transform*`, the `*_range` and `*_generic` variants,
-  inplace_vector's iterator helpers, unordered_set `remove_if`, and deque/string `unique`.
-- map's 14 algorithm rows (`all_of`, `any_of`, `none_of`, `count_if`, `find_if`,
-  ... and their `_range` variants) have no test.
-- `tests/func/test_unordered_map.cc` leaks keys in its `EXTRACT` and `AT` cases.
-- `TEST=` cannot select a single case in `test_set` or `test_unordered_map`.
-
-Recently fixed: forward_list `insert_after` now frees the value when the
-iterator is at the end, and `tests/func/test_vector.cc` now includes
-`<iterator>` (needed by libc++).
+- forward_list: the set operations (`union`, `intersection`, `difference`,
+  `symmetric_difference` and their `_range` variants), `transform*`,
+  `generate_n*`, `copy_range`, `insert_range`, `reverse_range`, `search`,
+  `sort_range`, `unique_range`.
+- the `*_range` and `*_generic` variants of `generate_n`, `generate`,
+  `transform`, `copy_if`, `insert_generic`, `intersection_range` in vector,
+  string, array, deque and list; array `remove_if`, `inserter`.
+- deque and string `unique`, `unique_range`; list `erase_generic`.
+- inplace_vector's iterator helpers `advance`, `advance_end`, `distance`,
+  `range`; queue `init_with`.
 
 ## Differences
 
