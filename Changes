@@ -70,6 +70,11 @@ Revision history for CTL, the C Container Template library
     which must be character boundaries, values are code points, and compare,
     equal and hash are by canonical equivalence (NFC). Needs libu8ident or
     libunistring. See docs/u8string.md.
+  - u8ident.h: u8id, a secure Unicode identifier in the sense of UTS #39.
+    Either valid, checked by libu8ident with the Moderately Restrictive
+    profile and stored NFC-normalized, or empty with the error. Ill-formed
+    UTF-8 is rejected, comparison is by bytes, scripts are remembered per
+    context. Needs libu8ident 0.5.3, or libu8ident_c. See docs/u8ident.md.
 
   Tests:
   - STL-comparison tests for all remaining x cells of vector, string,

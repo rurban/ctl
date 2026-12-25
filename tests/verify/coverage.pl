@@ -41,6 +41,7 @@ my %prefixes = (
     'span.h'           => [qw(span)],
     'strv.h'           => [qw(strv)],
     'u8string.h'       => [qw(u8str)],
+    'u8ident.h'        => [qw(u8id)],
     'swisstable.h'     => [qw(swiss)],
     'hashmap.h'        => [qw(hmap)],
     'algorithm.h'      => ['\w+?'],
@@ -55,7 +56,7 @@ while (<$api>) {
     $methods{$1}{$2} = 1;
 }
 close $api;
-for (['bvector.h', 'bvec'], ['strv.h', 'strv'], ['string.h', 'str'], ['u8string.h', 'u8str']) {
+for (['bvector.h', 'bvec'], ['strv.h', 'strv'], ['string.h', 'str'], ['u8string.h', 'u8str'], ['u8ident.h', 'u8id']) {
     my ($h, $p) = @$_;
     open my $fh, '<', "ctl/$h" or die "ctl/$h: $!\n";
     while (<$fh>) {

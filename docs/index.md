@@ -57,6 +57,7 @@ all containers in ISO C99/C11:
 | [ctl/stack.h](stack.md)                   | std::stack           | stack    |
 | [ctl/string.h](string.md)                 | std::string          | str      |
 | [ctl/u8string.h](u8string.md)             | std::u8string        | u8str    |
+| [ctl/u8ident.h](u8ident.md)               | secure identifier (UTS #39) | u8id |
 | [ctl/vector.h](vector.md)                 | std::vector          | vec      |
 | [ctl/bvector.h](bvector.md)               | packed boolean vector | bvec     |
 | [ctl/btree_set.h](btree_set.md)           | B-tree set           | btset    |
@@ -85,8 +86,7 @@ type prefix from `vector.h` and `unordered_set.h` calls, via clang's
 
 In work:
 
-[ctl/pair.h](pair.md),
-[ctl/u8ident.h](u8ident.md).
+[ctl/pair.h](pair.md).
 
 Some C++ methods, algorithms are in work still.
 
@@ -304,9 +304,10 @@ The verify cases call every public method (100%) of all containers: vector,
 string, array, deque, list, forward_list, stack/queue, priority_queue, set,
 map, unordered_set, unordered_map, flat_set, flat_map, flat_multiset,
 flat_multimap, btree_set, bvector, inplace_vector, hive, span, strv,
-u8string, swisstable and hashmap, plus all `algorithm.h` and `numeric.h`
-algorithms. The u8string cases use a small model as normalization backend,
-as the checkers cannot see into libunistring or libu8ident.
+u8string, u8ident, swisstable and hashmap, plus all `algorithm.h` and
+`numeric.h` algorithms. The u8string and u8ident cases use small models as
+normalization and identifier backends, as the checkers cannot see into
+libunistring or libu8ident.
 
 #### Status / TODO
 
@@ -319,7 +320,7 @@ time out) would not be counted; currently every case finishes. The slower
 cases (`VERIFY_SLOW`: uset-1, umap-1, ivec-cov4, btst-1, btst-cov6 and the btst-iter* cases) get
 `VERIFY_TIMEOUT_SLOW` (600s), and vec-sort runs with `--unwind 4`, which is
 complete for sorting 3 values. CI runs it in the verify job.
-**All 755 public methods are verified: 100%.**
+**All 787 public methods are verified: 100%.**
 
 | header             | verified |  public |       % |
 |--------------------|---------:|--------:|--------:|
@@ -343,11 +344,12 @@ complete for sorting 3 values. CI runs it in the verify job.
 | `string.h`         |       21 |      21 |    100% |
 | `strv.h`           |       23 |      23 |    100% |
 | `swisstable.h`     |       20 |      20 |    100% |
+| `u8ident.h`        |       32 |      32 |    100% |
 | `u8string.h`       |       60 |      60 |    100% |
 | `unordered_map.h`  |        3 |       3 |    100% |
 | `unordered_set.h`  |       49 |      49 |    100% |
 | `vector.h`         |       39 |      39 |    100% |
-| **total**          |  **755** | **755** | **100.0%** |
+| **total**          |  **787** | **787** | **100.0%** |
 
 TODO:
 
@@ -433,7 +435,7 @@ STL variants of multi-sets and multi-maps will not be implemented because
 similar behaviour can be implemented as an amalgamation of a `set` and `list`.
 See `tests/func/test_container_composing.cc`
 
-UTF-8 strings are in `u8string.h`, UTF-8 identifiers are in work. Wide, UTF-16 or UTF-32
+UTF-8 strings are in `u8string.h`, UTF-8 identifiers in `u8ident.h`. Wide, UTF-16 or UTF-32
 not. Parallel variants of all containers and algos in `pctl` with openmp are in
 planning.
 
@@ -1091,7 +1093,13 @@ or `equal_bytes` instead of the default NFC-normalizing ones, or use
 **u8ident**'s confusable detection below.
 No wstring, u16string and u32string (most likely).
 
-**u8ident**: POSIX std extension for people using utf-8 identifiers, but
+**u8ident**, see [docs/u8ident.md](u8ident.md), is such a secure
+identifier: a `u8id` is either a valid identifier, checked by
+[libu8ident](https://github.com/rurban/libu8ident) (0.5.3 or later) and stored
+NFC-normalized, or it is empty with the reason why not. Ill-formed UTF-8 is
+rejected, not repaired, `compare`/`equal`/`hash` are by bytes, and every change
+is checked again.
+It is a POSIX std extension for people using utf-8 identifiers, but
 need security. See http://unicode.org/reports/tr39/
 Like a kernel filesystem or user database or programming language
 in a UTF-8 terminal, UI widget or editor wishes to present identifiers, like
@@ -1110,7 +1118,7 @@ Implement the **Moderately Restrictive** restriction level for identifiers as de
 * The string is covered by Latin and any one other Recommended script, except Cyrillic, Greek.
 * The string must be validated UTF-8 and normalized, and only consist of valid identifier
   characters.
-Reject violations, optionally warn about confusables.
+Reject violations. Confusables are not detected.
 
 No exceptions or errors. Just ignore or return NULL. If assert is included, use
 it, with a proper error message.

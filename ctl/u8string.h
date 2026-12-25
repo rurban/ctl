@@ -88,6 +88,7 @@ extern "C" {
 # ifdef __cplusplus
 }
 # endif
+# include <ctl/bits/u8ident_state.h>
 # define CTL_U8STR_BACKEND "libu8ident"
 #elif defined CTL_U8STR_UNISTRING
 # include <uninorm.h>
@@ -278,8 +279,8 @@ static inline unsigned char *u8str__normalize(const unsigned char *s, size_t n, 
 #if defined CTL_U8STR_NORMALIZE
     return (unsigned char *)CTL_U8STR_NORMALIZE(s, n, form, outlen);
 #elif defined CTL_U8STR_LIBU8IDENT
-    // The form is global state of libu8ident. Setting it resets its contexts.
-    static int current = -1;
+    // The form is global state of libu8ident. Setting it resets its contexts,
+    // profile and options: <ctl/u8ident.h> then sets its profile again.
     enum u8id_norm norm;
     char *result;
     switch (form)
@@ -292,11 +293,13 @@ static inline unsigned char *u8str__normalize(const unsigned char *s, size_t n, 
     case U8STR_FCC: norm = U8ID_FCC; break;
     default: return NULL;
     }
-    if (current != (int)form)
+    if (ctl_u8ident_norm_ != (int)norm)
     {
         if (u8ident_init(U8ID_PROFILE_DEFAULT, norm, 0) != 0)
             return NULL;
-        current = (int)form;
+        ctl_u8ident_norm_ = (int)norm;
+        if (ctl_u8ident_profile_ > 0)
+            ctl_u8ident_profile_ = -ctl_u8ident_profile_;
     }
     result = u8ident_normalize((const char *)s, (int)n);
     if (!result) // longer than its maxlength

@@ -157,6 +157,26 @@ TESTS += tests/func/test_u8string
 tests/func/test_u8string: tests/func/test_u8string.c .cflags ${H} tests/test.h
 	${CC} ${CFLAGS} ${U8STR_CFLAGS} -o $@ $@.c ${U8STR_LIBS}
 
+# u8ident.h needs libu8ident >= 0.5.3, or with U8ID_BACKEND=u8ident_c its
+# libu8ident_c, which cannot normalize for u8string.h: with libunistring only.
+.ifndef U8ID_BACKEND
+U8ID_BACKEND != { pkg-config --atleast-version=0.5.3 libu8ident 2>/dev/null && echo u8ident; } || true
+.endif
+U8ID_LIBS =
+.if ${U8ID_BACKEND} == "u8ident" && ${U8STR_BACKEND} != ""
+U8ID_CFLAGS != pkg-config --cflags libu8ident
+U8ID_LIBS != pkg-config --libs libu8ident
+.elif ${U8ID_BACKEND} == "u8ident_c" && ${U8STR_BACKEND} == "unistring"
+U8ID_CFLAGS != pkg-config --cflags libu8ident_c
+U8ID_CFLAGS += -DCTL_U8ID_LIBU8IDENT_C
+U8ID_LIBS != pkg-config --libs libu8ident_c
+.endif
+.if ${U8ID_LIBS} != ""
+TESTS += tests/func/test_u8ident
+tests/func/test_u8ident: tests/func/test_u8ident.c .cflags ${H} tests/test.h
+	${CC} ${CFLAGS} ${U8STR_CFLAGS} ${U8ID_CFLAGS} -o $@ $@.c ${U8ID_LIBS} ${U8STR_LIBS}
+.endif
+
 EXAMPLES = \
 	examples/astar \
 	examples/postfix \
@@ -321,9 +341,14 @@ FUZZ_TIME ?= 60
 FUZZ_FLAGS = -std=c++20 -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer,address,undefined \
   -fno-sanitize-recover=undefined -I. -Itests/fuzz
 FUZZ_H != echo tests/fuzz/*.h tests/fuzz/*.hh
+.if ${U8ID_LIBS} == ""
+FUZZ := ${FUZZ:Ntests/fuzz/fuzz_u8ident}
+.endif
 
 fuzz_u8string_CFLAGS = ${U8STR_CFLAGS}
 fuzz_u8string_LIBS = ${U8STR_LIBS}
+fuzz_u8ident_CFLAGS = ${U8STR_CFLAGS} ${U8ID_CFLAGS}
+fuzz_u8ident_LIBS = ${U8ID_LIBS} ${U8STR_LIBS}
 .for srcf in ${FUZZ}
 ${srcf} : ${srcf}.cc ${FUZZ_H} ${H}
 	${FUZZ_CXX} ${FUZZ_FLAGS} ${${srcf:T}_CFLAGS} $@.cc -o $@ ${${srcf:T}_LIBS}

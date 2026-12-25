@@ -200,6 +200,26 @@ ifneq ($(U8STR_LIBS),)
 TESTS += tests/func/test_u8string
 endif
 
+# u8ident.h needs libu8ident >= 0.5.3, or with U8ID_BACKEND=u8ident_c its
+# libu8ident_c, which cannot normalize for u8string.h: with libunistring only.
+ifeq ($(U8ID_BACKEND),)
+U8ID_BACKEND := $(shell pkg-config --atleast-version=0.5.3 libu8ident 2>/dev/null && echo u8ident)
+endif
+ifeq ($(U8ID_BACKEND),u8ident)
+U8ID_CFLAGS := $(shell pkg-config --cflags libu8ident)
+U8ID_LIBS := $(shell pkg-config --libs libu8ident)
+endif
+ifeq ($(U8ID_BACKEND)-$(U8STR_BACKEND),u8ident_c-unistring)
+U8ID_CFLAGS := -DCTL_U8ID_LIBU8IDENT_C $(shell pkg-config --cflags libu8ident_c)
+U8ID_LIBS := $(shell pkg-config --libs libu8ident_c)
+endif
+ifeq ($(U8STR_LIBS),)
+U8ID_LIBS :=
+endif
+ifneq ($(U8ID_LIBS),)
+TESTS += tests/func/test_u8ident
+endif
+
 EXAMPLES = \
 	examples/astar \
 	examples/postfix \
@@ -325,6 +345,9 @@ FUZZ = $(patsubst %.cc,%, $(wildcard tests/fuzz/fuzz_*.cc))
 ifeq ($(U8STR_LIBS),)
 FUZZ := $(filter-out tests/fuzz/fuzz_u8string, $(FUZZ))
 endif
+ifeq ($(U8ID_LIBS),)
+FUZZ := $(filter-out tests/fuzz/fuzz_u8ident, $(FUZZ))
+endif
 FUZZ_CXX ?= clang++
 FUZZ_TIME ?= 60
 FUZZ_FLAGS = -std=c++20 -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer,address,undefined \
@@ -332,6 +355,8 @@ FUZZ_FLAGS = -std=c++20 -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer,address
 
 tests/fuzz/fuzz_u8string : tests/fuzz/fuzz_u8string.cc $(wildcard tests/fuzz/*.h tests/fuzz/*.hh) $(H)
 	$(FUZZ_CXX) $(FUZZ_FLAGS) $(U8STR_CFLAGS) $@.cc -o $@ $(U8STR_LIBS)
+tests/fuzz/fuzz_u8ident : tests/fuzz/fuzz_u8ident.cc $(wildcard tests/fuzz/*.h tests/fuzz/*.hh) $(H)
+	$(FUZZ_CXX) $(FUZZ_FLAGS) $(U8STR_CFLAGS) $(U8ID_CFLAGS) $@.cc -o $@ $(U8ID_LIBS) $(U8STR_LIBS)
 tests/fuzz/fuzz_% : tests/fuzz/fuzz_%.cc $(wildcard tests/fuzz/*.h tests/fuzz/*.hh) $(H)
 	$(FUZZ_CXX) $(FUZZ_FLAGS) $@.cc -o $@
 
@@ -512,6 +537,8 @@ tests/func/test_generic_iter2: .cflags $(H) tests/test.h tests/func/test_generic
 	$(CXX) $(CXXFLAGS) -o $@ $@.cc
 tests/func/test_u8string: tests/func/test_u8string.c .cflags $(H) tests/test.h
 	$(CC) $(CFLAGS) $(U8STR_CFLAGS) -o $@ $@.c $(U8STR_LIBS)
+tests/func/test_u8ident: tests/func/test_u8ident.c .cflags $(H) tests/test.h
+	$(CC) $(CFLAGS) $(U8STR_CFLAGS) $(U8ID_CFLAGS) -o $@ $@.c $(U8ID_LIBS) $(U8STR_LIBS)
 tests/func/%: tests/func/%.c .cflags $(H) tests/test.h
 	$(CC) $(CFLAGS) -o $@ $@.c
 tests/func/%: tests/func/%.cc .cflags $(H) tests/test.h

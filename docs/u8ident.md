@@ -9,8 +9,6 @@ language, a user or file name. A `u8id` is either a valid identifier in the
 sense of [UTS #39](http://unicode.org/reports/tr39/), Unicode Security
 Mechanisms, or it is empty and tells why not.
 
-**Status: specification, for review.**
-
 # SYNOPSIS
 
     #include <ctl/u8ident.h>
@@ -32,12 +30,13 @@ Mechanisms, or it is empty and tells why not.
 The check is done by libu8ident. With its default profile, **TR39 profile 4,
 Moderately Restrictive**, a string is a valid identifier if all of this holds:
 
-1. It is not empty and is well-formed UTF-8. Unlike [u8string](u8string.md),
-   ill-formed input is **rejected**, not repaired: `U8ID_ERR_ENCODING`.
-2. It starts with an identifier start character and continues with identifier
-   continue characters (UAX #31 `XID_Start`, `XID_Continue`), and every
-   character has the Identifier_Status *Allowed* of UTS #39. Else
-   `U8ID_ERR_XID`.
+1. It is not empty and is well-formed UTF-8 without a NUL byte. Unlike
+   [u8string](u8string.md), ill-formed input is **rejected**, not repaired:
+   `U8ID_ERR_ENCODING`. u8ident checks this itself, before libu8ident.
+2. It starts with an identifier start character or `_` and continues with
+   identifier continue characters (UAX #31), and every character has the
+   Identifier_Status *Allowed* of UTS #39 (libu8ident's `U8ID_TR31_ALLOWED`).
+   Else `U8ID_ERR_XID`.
 3. All its characters are from Recommended scripts. Else `U8ID_ERR_SCRIPT`.
 4. Its scripts may be mixed only as the profile allows. Else
    `U8ID_ERR_SCRIPTS`. Allowed are:
@@ -48,7 +47,8 @@ Moderately Restrictive**, a string is a valid identifier if all of this holds:
 5. Combining marks follow a base they can combine with. Else
    `U8ID_ERR_COMBINE`.
 
-Pure ASCII identifiers, `[A-Za-z_][A-Za-z0-9_]*`, are always valid.
+Pure ASCII identifiers, `[A-Za-z_][A-Za-z0-9_]*`, are valid in every context
+which has not seen a script that may not be mixed with Latin.
 
 ## Contexts: scripts are remembered
 
@@ -79,9 +79,10 @@ identifiers both agree, as they are in NFC.
 ## Invalid input
 
 There are no errors to catch. An invalid identifier is an **empty** `u8id`
-with `u8id_error` set to the reason. `u8id_valid` is false, all accessors work
-on the empty string. With assertions nothing asserts: rejecting bad input is
-the purpose of the type.
+with `u8id_error` set to the reason. `u8id_valid` is false, `c_str`, `data`,
+`str`, `size`, `length` and the iterators work on the empty string. Nothing
+asserts on bad input: rejecting it is the purpose of the type. Only `at`,
+`front` and `back` need a character, as in [u8string](u8string.md).
 
 A modifier which would make the identifier invalid leaves it unchanged and
 returns false.
@@ -94,17 +95,39 @@ extended with `append`, each checking the whole result.
 
 ## Backends
 
-u8ident needs libu8ident: either the full library `-lu8ident`, or
-**libu8ident_c**, `-lu8ident_c`, its small single-file variant with the fixed
-TR39 profile 4 and NFC, made for compilers. Define `CTL_U8ID_LIBU8IDENT_C`
-before the include for the latter.
+u8ident needs libu8ident 0.5.3 or later, which fixed its normalization: either
+the full library `-lu8ident`, or **libu8ident_c**, `-lu8ident_c`, its small
+single-file variant with the fixed TR39 profile 4 and NFC, made for compilers.
+Define `CTL_U8ID_LIBU8IDENT_C` before the include for the latter.
+
+u8ident initializes libu8ident at its first use, with profile 4, NFC and
+`U8ID_TR31_ALLOWED`. Do not call `u8ident_init` yourself, it deletes all
+contexts: use `u8id_set_profile`.
 
 With the full library another profile can be selected with `u8id_set_profile`,
-see [libu8ident](https://github.com/rurban/libu8ident) for profiles 2 to 6 and
-C11. libu8ident_c has only its one profile.
+see [libu8ident](https://github.com/rurban/libu8ident) for profiles 1 to 6 and
+C11.
 
-The normalization backend of [u8string](u8string.md) is independent and can be
-libunistring.
+**libu8ident_c** differs:
+
+* It has only its one profile, TR39 profile 4.
+* It does not normalize. Its identifier characters are all stable under NFC,
+  and it rejects the others with `U8ID_ERR_XID`: the decomposed `e` U+0301 is
+  not normalized to `é`, it is invalid. `u8id_normalized` is never true.
+* It rejects Greek letters which are confusable with Latin with
+  `U8ID_ERR_CONFUS`.
+* [u8string](u8string.md) cannot use it as normalization backend, and needs
+  libunistring or a `CTL_U8STR_NORMALIZE` then.
+
+The normalization backend of [u8string](u8string.md) is independent. If it is
+libu8ident too (`CTL_U8STR_LIBU8IDENT`, the default without libunistring), then
+a u8string method which normalizes to another form than NFC deletes all u8ident
+contexts. The profile stays selected. The methods of u8ident itself only
+normalize to NFC.
+
+With `CTL_U8ID_CUSTOM` no library is needed: `<ctl/u8ident.h>` then declares
+the types and the five functions `u8ident_init`, `u8ident_check_buf`,
+`u8ident_new_ctx`, `u8ident_set_ctx` and `u8ident_free_ctx`, which you define.
 
 # Member types
 
@@ -121,6 +144,7 @@ libunistring.
     U8ID_ERR_SCRIPTS = -3   scripts may not be mixed
     U8ID_ERR_ENCODING = -4  ill-formed UTF-8, or empty
     U8ID_ERR_COMBINE = -5   a combining mark without a matching base
+    U8ID_ERR_CONFUS = -6    confusable, only with libu8ident_c
 
 `u8id_ctx_t`           a context, from libu8ident
 
@@ -178,12 +202,13 @@ switches to a context. False if there is no such context.
 
     bool u8id_free_ctx (u8id_ctx_t ctx)
 
-deletes a context.
+deletes a context. False if there is no such context.
 
     bool u8id_set_profile (int profile)
 
 selects the TR39 profile for all following checks, and deletes all contexts.
-False if the backend does not have it; libu8ident_c only has 4.
+False and no change if the backend does not have it; libu8ident_c only has 4,
+also as its `U8ID_PROFILE_TR39_4`.
 
 ## Element access
 
@@ -201,7 +226,7 @@ the NUL-terminated UTF-8 bytes; the empty string if invalid.
     char32_t back (u8id* self)
 
 code points, with positions as in [u8string](u8string.md): byte offsets on
-character boundaries.
+character boundaries. Of a valid identifier only: out of range asserts.
 
 ## Iterators
 
@@ -253,6 +278,25 @@ by the stored bytes.
     size_t hash (u8id* self)
 
 of the stored bytes: usable as key of `unordered_set` and `unordered_map`.
+
+# Known deviations
+
+libu8ident 0.5.3 does not yet do all of the above. The tests keep these cases
+behind `SPEC_BUG` (tests/func/test_u8ident.c, assert them with
+`-DTEST_U8ID_STRICT`) and `KNOWN_` (tests/fuzz/fuzz_u8ident.cc):
+
+* Contexts are a stack: switching to or deleting a context forgets the ones
+  created after it, a new context can start with the scripts of a deleted
+  one, and `u8id_set_profile` only clears the default context.
+* A rejected identifier can leave its scripts in the context.
+* Which scripts may be mixed can depend on their order.
+* At most 4 combining marks in the whole identifier, not in a row.
+* `'`, `-`, `.`, `:` and U+00B7 are accepted, also at the start, and some
+  combining marks alone. `U8ID_ERR_SCRIPT` is not returned with profile 4,
+  such characters are `U8ID_ERR_XID`. Bopomofo is rejected.
+* The characters are checked before normalization: the stored NFC form of a
+  valid identifier can be invalid when checked again.
+* libu8ident_c rejects all Hangul syllables and all combining marks.
 
 # Not provided
 
