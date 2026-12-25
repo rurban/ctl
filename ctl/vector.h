@@ -24,19 +24,16 @@
 #define INIT_SIZE 15
 #endif
 
-// u8str overrides vec
-#ifndef u8str_char8_t
 typedef struct A
 {
-    T* vector;
+    T *vector;
+    void (*free)(T *);
+    T (*copy)(T *);
+    int (*compare)(T *, T *); // 2-way operator<
+    int (*equal)(T *, T *);   // optional
     size_t size;
     size_t capacity;
-    void (*free)(T*);
-    T (*copy)(T*);
-    int (*compare)(T*, T*); // 2-way operator<
-    int (*equal)(T*, T*); // optional
 } A;
-#endif
 
 typedef int (*JOIN(A, compare_fn))(T *, T *);
 
@@ -817,23 +814,20 @@ static inline __attribute__((overloadable)) void insert_index(A *self, size_t in
 static inline __attribute__((overloadable)) I erase_index(A *self, size_t index) { return JOIN(A, erase_index)(self, index); }
 #endif
 
+#undef A
+#undef I
+#undef MUST_ALIGN_16
+#undef INIT_SIZE
 
-// Hold preserves `T`... if other containers
-// (eg. `priority_queue.h`) wish to extend `vector.h`
+// Hold preserves `T` if other containers
+// (eg. `priority_queue.h`) wish to extend `vector.h`.
 #ifdef HOLD
 //#pragma message "vector HOLD"
-# undef HOLD
+#undef HOLD
 #else
-# undef T
-# undef POD
-# undef NOT_INTEGRAL
+#undef C
+#undef T
+#undef POD
+#undef NOT_INTEGRAL
 #endif
-
-// strings needs to keep A, I
-#if !defined(vec_char) && !defined(u8str_char8_t)
-# undef A
-# undef I
-# undef MUST_ALIGN_16
-# undef CTL_VEC
-#endif
-#undef INIT_SIZE
+#undef CTL_VEC

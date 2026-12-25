@@ -1,7 +1,8 @@
 # u8string - CTL - C Container Template library
 
-Defined in header **<ctl/u8string.h>**, CTL prefix **u8str**,
-deriving from [vector](vector.md).
+Defined in header **<ctl/u8string.h>**, CTL prefix **u8str**. Not a template:
+there is no `T`. It does not derive from [vector](vector.md), as the byte
+methods of a vector could split a character.
 
 A Unicode string, stored as UTF-8. Unlike `std::u8string`, which is only a
 container of `char8_t` code units, a `u8str` is always well-formed UTF-8,
@@ -9,23 +10,19 @@ cannot be cut inside a character, and compares by canonical equivalence.
 Positions are byte offsets which must lie on a character boundary, as in
 Rust's `String`: access stays 𝓞(1).
 
-**Status: specification.** The implementation is being brought in line with
-this document; `tests/func/test_u8string`, the `tests/verify/u8str-*` cases and
-`tests/fuzz/fuzz_u8string` test against it.
-
 # SYNOPSIS
 
     #include <ctl/u8string.h>
 
-    u8str s = u8str_init (u8"Gru\u00df");   // "Gruß"
+    u8str s = u8str_init (U8STR ("Gru\u00df")); // "Gruß"
     u8str_push_back (&s, 0x1F600);           // one code point, 4 bytes
     assert (u8str_length (&s) == 5);         // code points
     assert (s.size == 9);                    // bytes
     assert (u8str_at (&s, 3) == 0xdf);       // the ß starts at byte 3
     assert (u8str_is_char_boundary (&s, 5)); // and ends before byte 5
 
-    u8str a = u8str_init (u8"\u00c5");       // Å  LATIN CAPITAL A WITH RING
-    u8str b = u8str_init (u8"A\u030a");      // A + COMBINING RING ABOVE
+    u8str a = u8str_init (U8STR ("\u00c5"));  // Å  LATIN CAPITAL A WITH RING
+    u8str b = u8str_init (U8STR ("A\u030a")); // A + COMBINING RING ABOVE
     assert (u8str_equal (&a, &b));           // canonically equivalent
     assert (!u8str_equal_bytes (&a, &b));    // but different bytes
 
@@ -109,10 +106,12 @@ U+0041 U+030A, or U+212B. A proper string treats them as equal.
 
 Normalization forms:
 
-    enum u8str_norm { NORM_NONE, NFD, NFC, NFKD, NFKC, FCD, FCC };
+    enum u8str_norm { U8STR_NORM_NONE, U8STR_NFD, U8STR_NFC, U8STR_NFKD,
+                      U8STR_NFKC, U8STR_FCD, U8STR_FCC };
 
-NFC is always available. The other forms need the libunistring backend, see
-[Backends](#backends); without it requesting them fails with an assertion.
+All forms but FCD and FCC are available with both [backends](#backends); FCD
+and FCC only with libu8ident. Requesting an unsupported form fails with an
+assertion.
 
 Compatibility forms (NFKC, NFKD) lose information (`ﬁ` becomes `fi`, `²`
 becomes `2`) and are never applied implicitly.
@@ -120,7 +119,7 @@ becomes `2`) and are never applied implicitly.
 ## Search
 
 Searches match **code point sequences exactly as stored**, without
-normalization: `find (s, u8"A\u030a")` does not find U+00C5. Normalize both
+normalization: `find (s, U8STR ("A\u030a"))` does not find U+00C5. Normalize both
 sides first if equivalence is wanted. UTF-8 is self-synchronizing, so a match
 always starts and ends at a code point boundary.
 
@@ -145,24 +144,36 @@ With n bytes:
 
 Normalization needs Unicode data.
 
-**Open, to be decided.** The shipped `ctl/u8ident-tr39.c` (libu8ident_c)
-checks identifiers but contains no normalization code, so it cannot provide
-NFC. Candidates:
+One of two libraries must be installed and linked:
 
-* the normalization part of [libu8ident](https://github.com/rurban/libu8ident)
-  (`u8idnorm.c` and its tables), shipped with the CTL: all forms, nothing to
-  install.
-* **libunistring**, with `-lunistring`: all forms, an external dependency.
+* [libu8ident](https://github.com/rurban/libu8ident), `-lu8ident`: all forms.
+  The normalization form is global state of libu8ident; u8str sets it with
+  `u8ident_init`, which resets the libu8ident contexts.
+* [libunistring](https://www.gnu.org/software/libunistring/), `-lunistring`:
+  NFC, NFD, NFKC, NFKD.
 
-`u8str_unicode_version ()` returns the major Unicode version of the backend.
+Define `CTL_U8STR_LIBU8IDENT` or `CTL_U8STR_UNISTRING` before the include to
+select one. Without, the header takes libu8ident if `<u8ident.h>` is found,
+else libunistring. `CTL_U8STR_BACKEND` is the name of the one in use.
+
+A third backend can be plugged in with
+
+    #define CTL_U8STR_NORMALIZE(src, srclen, form, outlenp) my_norm (src, srclen, form, outlenp)
+
+returning the normalized form of the `srclen` well-formed UTF-8 bytes as a
+malloc'ed NUL-terminated string and its size in `*outlenp`, or NULL if the form
+is not supported.
+
+Pure ASCII strings never reach the backend.
 
 # Member types
 
-`T` being `char8_t`     the storage unit, a byte
+`char8_t`     the storage unit, a byte: `unsigned char`, or the builtin type
+in C++20
 
-`A` being `u8str`       container type
+`u8str`       container type
 
-`I` being `u8str_it`    iterator type, iterates code points
+`u8str_it`    iterator type, iterates code points
 
 `char32_t`              a code point
 
@@ -170,10 +181,19 @@ NFC. Candidates:
 
 ## Member functions
 
-    u8str init (const char8_t* c_str)
+    u8str init (const char* c_str)
 
 constructs the string from a NUL-terminated UTF-8 string, repairing ill-formed
-input. `u8str_init (u8"")` is the empty string.
+input. `u8str_init ("")` is the empty string.
+
+    u8str init_n (const char* bytes, size_t n)
+
+constructs from `n` bytes. A NUL byte in them is ill-formed and repaired.
+
+    U8STR ("literal")
+
+a UTF-8 string literal as `const char*` argument, in every C and C++ dialect.
+A plain `u8"..."` is a `const char8_t*` since C++20 and C23.
 
     free (u8str* self)
 
@@ -183,7 +203,7 @@ destructs the string.
 
 returns a copy with the same bytes.
 
-    assign (u8str* self, const char8_t* c_str)
+    assign (u8str* self, const char* c_str)
 
 replaces the contents.
 
@@ -198,19 +218,22 @@ returns the code point which starts at `pos`. Asserts `pos < size`.
 
 the first and last code point. The string must not be empty.
 
-    char8_t* data (u8str* self)
-    char8_t* c_str (u8str* self)
+    const char8_t* data (u8str* self)
+    const char* c_str (u8str* self)
 
-the stored NUL-terminated UTF-8 bytes. Read-only: writing through the pointer
-may break the invariants.
+the stored NUL-terminated UTF-8 bytes.
 
 ## Iterators
 
     u8str_it begin (u8str* self)
     u8str_it end (u8str* self)
 
-iterate code points front to back. `foreach (u8str, &s, it)` visits each code
+iterate code points front to back. `u8str_foreach (&s, it)` visits each code
 point once; `it.ref` points to its first byte.
+
+    int u8str_it_done (u8str_it* it)
+
+true at the end.
 
     char32_t u8str_it_cp (u8str_it* it)
 
@@ -260,11 +283,11 @@ to `size`. Use these to cut a string at a byte limit.
 
 ## Validation
 
-    bool u8str_is_valid_utf8 (const char8_t* c_str)
+    bool u8str_is_valid_utf8 (const char* c_str)
 
 true if the NUL-terminated bytes are well-formed UTF-8. Does not allocate.
 
-    size_t u8str_utf8_length (const char8_t* c_str)
+    size_t u8str_utf8_length (const char* c_str)
 
 the number of code points the bytes would have after repair.
 
@@ -280,7 +303,7 @@ appends one code point, 1 to 4 bytes.
 
 removes the last code point. The string must not be empty.
 
-    append (u8str* self, const char8_t* c_str)
+    append (u8str* self, const char* c_str)
 
 appends a UTF-8 string.
 
@@ -289,7 +312,7 @@ appends a UTF-8 string.
 appends another u8str and frees it.
 
     insert (u8str* self, size_t pos, char32_t cp)
-    insert_str (u8str* self, size_t pos, const char8_t* c_str)
+    insert_str (u8str* self, size_t pos, const char* c_str)
 
 insert at `pos`. `pos == size` appends.
 
@@ -302,7 +325,7 @@ removes the code point which starts at `pos`. Asserts `pos < size`.
 removes `count` bytes starting at `pos`. `count` is clamped to the end; the
 end `pos + count` must be a boundary.
 
-    replace (u8str* self, size_t pos, size_t count, const char8_t* c_str)
+    replace (u8str* self, size_t pos, size_t count, const char* c_str)
 
 replaces `count` bytes starting at `pos` by `c_str`, with `count` as for
 `erase_n`.
@@ -334,12 +357,10 @@ returns a new string in the normalization form.
 
 true if the stored bytes already are in that form.
 
-    int u8str_unicode_version ()
-
 ## Lookup
 
-    size_t find (u8str* self, const char8_t* needle)
-    size_t rfind (u8str* self, const char8_t* needle)
+    size_t find (u8str* self, const char* needle)
+    size_t rfind (u8str* self, const char* needle)
 
 the position of the first or last occurrence of `needle`. The empty needle
 is found at 0, resp. at `size`.
@@ -348,10 +369,10 @@ is found at 0, resp. at `size`.
 
 the position of the first occurrence of a code point.
 
-    size_t find_first_of (u8str* self, const char8_t* set)
-    size_t find_last_of (u8str* self, const char8_t* set)
-    size_t find_first_not_of (u8str* self, const char8_t* set)
-    size_t find_last_not_of (u8str* self, const char8_t* set)
+    size_t find_first_of (u8str* self, const char* set)
+    size_t find_last_of (u8str* self, const char* set)
+    size_t find_first_not_of (u8str* self, const char* set)
+    size_t find_last_not_of (u8str* self, const char* set)
 
 the position of the first or last code point which is, resp. is not, one of
 the code points of `set`.
@@ -367,7 +388,7 @@ end; `pos` and `pos + count` must be boundaries.
 
 ## Observers
 
-    int compare (u8str* self, const char8_t* c_str)
+    int compare (u8str* self, const char* c_str)
     int key_compare (u8str* self, u8str* other)
 
 negative, 0 or positive, by the code point order of the NFC forms.

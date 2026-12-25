@@ -182,6 +182,24 @@ TESTS += \
 	tests/func/test_unordered_map
 endif
 
+# u8string.h needs a normalization backend: libu8ident or libunistring.
+# Override with U8STR_BACKEND=u8ident or U8STR_BACKEND=unistring.
+ifeq ($(U8STR_BACKEND),)
+U8STR_BACKEND := $(shell pkg-config --exists libu8ident 2>/dev/null && echo u8ident || \
+  { printf '%cinclude <uninorm.h>\n' 35 | $(CC) -E -x c - >/dev/null 2>&1 && echo unistring; })
+endif
+ifeq ($(U8STR_BACKEND),u8ident)
+U8STR_CFLAGS := -DCTL_U8STR_LIBU8IDENT $(shell pkg-config --cflags libu8ident)
+U8STR_LIBS := $(shell pkg-config --libs libu8ident)
+endif
+ifeq ($(U8STR_BACKEND),unistring)
+U8STR_CFLAGS := -DCTL_U8STR_UNISTRING
+U8STR_LIBS := -lunistring
+endif
+ifneq ($(U8STR_LIBS),)
+TESTS += tests/func/test_u8string
+endif
+
 EXAMPLES = \
 	examples/astar \
 	examples/postfix \
@@ -304,11 +322,16 @@ verify-coverage: api.lst
 # container and compares with the STL (tests/fuzz/fuzz.h). make fuzz builds
 # and runs each for FUZZ_TIME seconds on its corpus tests/fuzz/corpus/<name>.
 FUZZ = $(patsubst %.cc,%, $(wildcard tests/fuzz/fuzz_*.cc))
+ifeq ($(U8STR_LIBS),)
+FUZZ := $(filter-out tests/fuzz/fuzz_u8string, $(FUZZ))
+endif
 FUZZ_CXX ?= clang++
 FUZZ_TIME ?= 60
 FUZZ_FLAGS = -std=c++20 -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer,address,undefined \
   -fno-sanitize-recover=undefined -I. -Itests/fuzz
 
+tests/fuzz/fuzz_u8string : tests/fuzz/fuzz_u8string.cc $(wildcard tests/fuzz/*.h tests/fuzz/*.hh) $(H)
+	$(FUZZ_CXX) $(FUZZ_FLAGS) $(U8STR_CFLAGS) $@.cc -o $@ $(U8STR_LIBS)
 tests/fuzz/fuzz_% : tests/fuzz/fuzz_%.cc $(wildcard tests/fuzz/*.h tests/fuzz/*.hh) $(H)
 	$(FUZZ_CXX) $(FUZZ_FLAGS) $@.cc -o $@
 
@@ -384,8 +407,6 @@ help:
 	@echo " <file>.i:   expand the file with -DT=int for debugging"
 
 ctl/string.i:
-	$(call expand,$(subst .i,,$@))
-ctl/u8string.i:
 	$(call expand,$(subst .i,,$@))
 ctl/map.i:
 	$(call expand,$(subst .i,,$@),-DT=strint -DPOD)
@@ -489,6 +510,8 @@ tests/func/test_generic_iter: .cflags $(H) tests/test.h tests/func/test_generic_
 tests/func/test_generic_iter2: .cflags $(H) tests/test.h tests/func/test_generic_iter.h \
                           tests/func/test_generic_iter2.cc
 	$(CXX) $(CXXFLAGS) -o $@ $@.cc
+tests/func/test_u8string: tests/func/test_u8string.c .cflags $(H) tests/test.h
+	$(CC) $(CFLAGS) $(U8STR_CFLAGS) -o $@ $@.c $(U8STR_LIBS)
 tests/func/%: tests/func/%.c .cflags $(H) tests/test.h
 	$(CC) $(CFLAGS) -o $@ $@.c
 tests/func/%: tests/func/%.cc .cflags $(H) tests/test.h

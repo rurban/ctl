@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # Verify coverage: which public container methods are called in tests/verify/*.c.
 # Methods come from api.lst (make api.lst), without _-prefixed and _N helpers, plus the
-# non-template bvector.h, strv.h and string.h functions, which api.lst lacks.
+# non-template bvector.h, strv.h, string.h and u8string.h functions, which api.lst lacks.
 # A method of header H counts as verified when a verify test calls it through
 # a container prefix instantiating H (e.g. stack_int_push_back covers deque.h
 # push_back). algorithm.h and numeric.h methods count for any container.
@@ -40,6 +40,7 @@ my %prefixes = (
     'hive.h'           => [qw(hive)],
     'span.h'           => [qw(span)],
     'strv.h'           => [qw(strv)],
+    'u8string.h'       => [qw(u8str)],
     'swisstable.h'     => [qw(swiss)],
     'hashmap.h'        => [qw(hmap)],
     'algorithm.h'      => ['\w+?'],
@@ -54,7 +55,7 @@ while (<$api>) {
     $methods{$1}{$2} = 1;
 }
 close $api;
-for (['bvector.h', 'bvec'], ['strv.h', 'strv'], ['string.h', 'str']) {
+for (['bvector.h', 'bvec'], ['strv.h', 'strv'], ['string.h', 'str'], ['u8string.h', 'u8str']) {
     my ($h, $p) = @$_;
     open my $fh, '<', "ctl/$h" or die "ctl/$h: $!\n";
     while (<$fh>) {

@@ -137,6 +137,26 @@ TESTS += \
 	tests/func/test_unordered_map
 .endif
 
+# u8string.h needs a normalization backend: libu8ident or libunistring.
+# Override with U8STR_BACKEND=u8ident or U8STR_BACKEND=unistring.
+.ifndef U8STR_BACKEND
+U8STR_BACKEND != pkg-config --exists libu8ident 2>/dev/null && echo u8ident || \
+  { printf '%cinclude <uninorm.h>\n' 35 | ${CC} -E -x c - >/dev/null 2>&1 && echo unistring; } || true
+.endif
+.if ${U8STR_BACKEND} == "u8ident"
+U8STR_CFLAGS != pkg-config --cflags libu8ident
+U8STR_CFLAGS += -DCTL_U8STR_LIBU8IDENT
+U8STR_LIBS != pkg-config --libs libu8ident
+.elif ${U8STR_BACKEND} == "unistring"
+U8STR_CFLAGS = -DCTL_U8STR_UNISTRING
+U8STR_LIBS = -lunistring
+.endif
+.if ${U8STR_BACKEND} != ""
+TESTS += tests/func/test_u8string
+.endif
+tests/func/test_u8string: tests/func/test_u8string.c .cflags ${H} tests/test.h
+	${CC} ${CFLAGS} ${U8STR_CFLAGS} -o $@ $@.c ${U8STR_LIBS}
+
 EXAMPLES = \
 	examples/astar \
 	examples/postfix \
@@ -229,14 +249,12 @@ help:
 	@echo " clean:      the tests, perf, examples and manpages"
 	@echo " <file>.i:   expand the file with -DT=int for debugging"
 
-ctl/string.i ctl/u8string.i:
-	@${CXX} ${CFLAGS} $< -P -E | clang-format -style=webkit
 .h.i:
-	@${CC} ${CFLAGS} -DPOD -DT=int $< -E | clang-format -style=webkit
+	@${CC} ${CFLAGS} -DT=int $< -E | clang-format -style=webkit
 .c.i:
-	@${CC} ${CFLAGS} -DPOD -DT=int $< -E | clang-format -style=webkit
+	@${CC} ${CFLAGS} -DT=int $< -E | clang-format -style=webkit
 .cc.i:
-	@${CXX} ${CFLAGS} -DPOD -DT=int $< -P -E | clang-format -style=webkit
+	@${CXX} ${CFLAGS} -DT=int $< -P -E | clang-format -style=webkit
 ctl/unordered_map.i ctl/map.i:
 	@${CXX} ${CFLAGS} $< -DT=strint -P -E | clang-format -style=webkit
 
@@ -304,9 +322,11 @@ FUZZ_FLAGS = -std=c++20 -g -O1 -fno-omit-frame-pointer -fsanitize=fuzzer,address
   -fno-sanitize-recover=undefined -I. -Itests/fuzz
 FUZZ_H != echo tests/fuzz/*.h tests/fuzz/*.hh
 
+fuzz_u8string_CFLAGS = ${U8STR_CFLAGS}
+fuzz_u8string_LIBS = ${U8STR_LIBS}
 .for srcf in ${FUZZ}
 ${srcf} : ${srcf}.cc ${FUZZ_H} ${H}
-	${FUZZ_CXX} ${FUZZ_FLAGS} $@.cc -o $@
+	${FUZZ_CXX} ${FUZZ_FLAGS} ${${srcf:T}_CFLAGS} $@.cc -o $@ ${${srcf:T}_LIBS}
 .endfor
 
 fuzz-regress: ${FUZZ}
@@ -382,9 +402,6 @@ tests/func/test_string:   .cflags ${COMMON_H} tests/test.h ctl/string.h ctl/vect
 	${CXX} ${CXXFLAGS} -o $@ $@.cc
 tests/func/test_str_capacity: .cflags ${COMMON_H} tests/test.h ctl/string.h ctl/vector.h \
                           tests/func/test_str_capacity.cc
-	${CXX} ${CXXFLAGS} -o $@ $@.cc
-tests/func/test_u8string:   .cflags ${COMMON_H} ctl/u8string.h ctl/string.h \
-                          tests/func/test_u8string.cc
 	${CXX} ${CXXFLAGS} -o $@ $@.cc
 tests/func/test_vec_capacity: .cflags ${COMMON_H} tests/test.h ctl/vector.h \
                           tests/func/test_vec_capacity.cc
