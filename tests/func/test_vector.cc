@@ -1721,7 +1721,7 @@ int main(void)
                 {
                     // CTL stops when the range, pos or dest is exhausted; untouched dest stays 0
                     size_t n = last_b1 - first_b1;
-                    size_t m = std::min(n, b.size() - 1);
+                    size_t m = (std::min)(n, b.size() - 1);
                     bb.resize(n);
                     std::transform(first_b1, first_b1 + m, iter, bb.begin(), DIGI_bintrans);
                 }
