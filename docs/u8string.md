@@ -4,9 +4,10 @@ Defined in header **<ctl/u8string.h>**, CTL prefix **u8str**,
 deriving from [vector](vector.md).
 
 A Unicode string, stored as UTF-8. Unlike `std::u8string`, which is only a
-container of `char8_t` code units, a `u8str` is always well-formed UTF-8, is
-indexed by code point, cannot be cut inside a character, and compares by
-canonical equivalence.
+container of `char8_t` code units, a `u8str` is always well-formed UTF-8,
+cannot be cut inside a character, and compares by canonical equivalence.
+Positions are byte offsets which must lie on a character boundary, as in
+Rust's `String`: access stays 𝓞(1).
 
 **Status: specification.** The implementation is being brought in line with
 this document; `tests/func/test_u8string`, the `tests/verify/u8str-*` cases and
@@ -20,6 +21,8 @@ this document; `tests/func/test_u8string`, the `tests/verify/u8str-*` cases and
     u8str_push_back (&s, 0x1F600);           // one code point, 4 bytes
     assert (u8str_length (&s) == 5);         // code points
     assert (s.size == 9);                    // bytes
+    assert (u8str_at (&s, 3) == 0xdf);       // the ß starts at byte 3
+    assert (u8str_is_char_boundary (&s, 5)); // and ends before byte 5
 
     u8str a = u8str_init (u8"\u00c5");       // Å  LATIN CAPITAL A WITH RING
     u8str b = u8str_init (u8"A\u030a");      // A + COMBINING RING ABOVE
@@ -34,11 +37,11 @@ this document; `tests/func/test_u8string`, the `tests/verify/u8str-*` cases and
 
 Three units are kept apart, and every method states which one it uses:
 
-* **byte**, the UTF-8 code unit `char8_t`. Storage only: `size`, `capacity`,
-  `reserve`, `data`, `c_str`.
+* **byte**, the UTF-8 code unit `char8_t`. The unit of `size`, `capacity`,
+  and of every index, count and position, passed or returned.
 * **code point**, a Unicode scalar value `char32_t`: U+0000..U+D7FF and
-  U+E000..U+10FFFF. This is the *character* of this API. Every index, count
-  and position argument, and every position returned, is in code points.
+  U+E000..U+10FFFF. This is the *character* of this API: the unit of values
+  (`at`, `push_back`, the iterator) and of `length`.
 * **grapheme cluster**, the user-perceived character of UAX #29. Not
   supported, see [Not provided](#not-provided).
 
@@ -55,8 +58,18 @@ After every public method returns, a `u8str` holds:
    (below). Normalization never rewrites the stored bytes implicitly; only
    `normalize` does, explicitly.
 
-No method can split a code point: there is no public method which takes a
-byte offset.
+## Positions
+
+A position is a byte offset, 0 to `size`. It must be a **character
+boundary**: 0, `size`, or the offset of the first byte of a code point.
+
+Every method which takes a position asserts that it is a boundary and in
+range. So no method can split a code point, and an offset computed wrongly is
+caught at once, not turned into garbage. Without assertions (`NDEBUG`) a bad
+position is undefined behaviour, as an out of range index is for `vector`.
+
+Positions come from the searches, the iterator, `floor_char_boundary` and
+`ceil_char_boundary`, or from adding the `size` of what was inserted.
 
 ## Invalid input
 
@@ -70,9 +83,9 @@ by the WHATWG decoder. So `u8str_init ("a\xff" "b")` holds `a`, U+FFFD, `b`.
 
 Callers which must reject instead check first with `u8str_is_valid_utf8`.
 
-Methods which take a code point (`push_back`, `insert`, `resize`, `count`,
-`find_cp`) store U+FFFD for a value which is not a scalar value (a surrogate,
-or above U+10FFFF) and for U+0000.
+Methods which take a code point (`push_back`, `insert`, `count`, `find_cp`)
+use U+FFFD for a value which is not a scalar value (a surrogate, or above
+U+10FFFF) and for U+0000.
 
 ## Normalization and comparison
 
@@ -113,17 +126,17 @@ always starts and ends at a code point boundary.
 
 The `_of` searches take a set of *code points*, not a set of bytes.
 
-All searches return a code point index, or `SIZE_MAX` if nothing is found.
+All searches return a position, or `SIZE_MAX` if nothing is found.
 
 ## Complexity
 
-With n bytes and an index i in code points:
+With n bytes:
 
-* `size`, `capacity`, `empty`, `c_str`, `data`, `back` - constant 𝓞(1)
-* `length`, `at`, `front`..`at(i)`, any indexed access or modifier - 𝓞(n),
-  as a code point index has to be converted to a byte offset by scanning.
-  Iterate with the iterator instead of `at (i)` in a loop.
+* `size`, `capacity`, `empty`, `c_str`, `data`, `at`, `front`, `back`,
+  `is_char_boundary`, the iterator steps - constant 𝓞(1)
+* `length` - 𝓞(n)
 * `push_back`, `append`, `pop_back` - amortized constant in the bytes added
+* `insert`, `erase`, `replace` - linear in the distance to the end 𝓞(n)
 * `compare`, `equal`, `hash` - 𝓞(n); the NFC form is cached until the string
   is modified
 * searches - 𝓞(n·m)
@@ -132,11 +145,14 @@ With n bytes and an index i in code points:
 
 Normalization needs Unicode data.
 
-* **libu8ident_c**, the default: the single-file amalgam of
-  [libu8ident](https://github.com/rurban/libu8ident), shipped with the CTL.
-  Provides NFC. Nothing to install or link.
-* **libunistring**, with `#define CTL_U8STR_UNISTRING` before the include and
-  `-lunistring`: provides all forms.
+**Open, to be decided.** The shipped `ctl/u8ident-tr39.c` (libu8ident_c)
+checks identifiers but contains no normalization code, so it cannot provide
+NFC. Candidates:
+
+* the normalization part of [libu8ident](https://github.com/rurban/libu8ident)
+  (`u8idnorm.c` and its tables), shipped with the CTL: all forms, nothing to
+  install.
+* **libunistring**, with `-lunistring`: all forms, an external dependency.
 
 `u8str_unicode_version ()` returns the major Unicode version of the backend.
 
@@ -173,10 +189,9 @@ replaces the contents.
 
 ## Element access
 
-    char32_t at (u8str* self, size_t index)
+    char32_t at (u8str* self, size_t pos)
 
-returns the code point at code point index `index`. Asserts
-`index < length`. 𝓞(n).
+returns the code point which starts at `pos`. Asserts `pos < size`.
 
     char32_t front (u8str* self)
     char32_t back (u8str* self)
@@ -208,7 +223,7 @@ step one code point forward or backward.
 
     size_t u8str_it_index (u8str_it* it)
 
-the code point index of the iterator. 𝓞(n).
+the position of the iterator.
 
 ## Capacity
 
@@ -229,6 +244,19 @@ the number of **code points**. 𝓞(n).
     shrink_to_fit (u8str* self)
 
 in bytes, as for [string](string.md).
+
+## Positions
+
+    bool is_char_boundary (u8str* self, size_t pos)
+
+true for 0, `size`, and the offset of the first byte of a code point. False
+if `pos > size`.
+
+    size_t floor_char_boundary (u8str* self, size_t pos)
+    size_t ceil_char_boundary (u8str* self, size_t pos)
+
+the nearest boundary at or before, resp. at or after `pos`. `pos` is clamped
+to `size`. Use these to cut a string at a byte limit.
 
 ## Validation
 
@@ -260,28 +288,34 @@ appends a UTF-8 string.
 
 appends another u8str and frees it.
 
-    insert (u8str* self, size_t index, char32_t cp)
-    insert_str (u8str* self, size_t index, const char8_t* c_str)
+    insert (u8str* self, size_t pos, char32_t cp)
+    insert_str (u8str* self, size_t pos, const char8_t* c_str)
 
-insert before the code point at `index`. `index == length` appends. Asserts
-`index <= length`.
+insert at `pos`. `pos == size` appends.
 
-    erase (u8str* self, size_t index)
+    erase (u8str* self, size_t pos)
 
-removes the code point at `index`. Asserts `index < length`.
+removes the code point which starts at `pos`. Asserts `pos < size`.
 
-    erase_n (u8str* self, size_t index, size_t count)
+    erase_n (u8str* self, size_t pos, size_t count)
 
-removes up to `count` code points starting at `index`, clamped to the end.
+removes `count` bytes starting at `pos`. `count` is clamped to the end; the
+end `pos + count` must be a boundary.
 
-    replace (u8str* self, size_t index, size_t count, const char8_t* c_str)
+    replace (u8str* self, size_t pos, size_t count, const char8_t* c_str)
 
-replaces up to `count` code points starting at `index` by `c_str`.
+replaces `count` bytes starting at `pos` by `c_str`, with `count` as for
+`erase_n`.
 
-    resize (u8str* self, size_t length, char32_t cp)
+    truncate (u8str* self, size_t size)
 
-sets the length in code points, cutting whole code points at the end or
-appending `cp`.
+shortens to `size` bytes, which must be a boundary. Nothing if
+`size >= self->size`.
+
+    resize (u8str* self, size_t size, char32_t cp)
+
+shortens as `truncate`, or grows by appending `cp`. When growing, the bytes
+to add must be a multiple of the UTF-8 length of `cp`.
 
     swap (u8str* self, u8str* other)
 
@@ -307,29 +341,29 @@ true if the stored bytes already are in that form.
     size_t find (u8str* self, const char8_t* needle)
     size_t rfind (u8str* self, const char8_t* needle)
 
-the code point index of the first or last occurrence of `needle`. The empty
-needle is found at 0, resp. at `length`.
+the position of the first or last occurrence of `needle`. The empty needle
+is found at 0, resp. at `size`.
 
     size_t find_cp (u8str* self, char32_t cp)
 
-the index of the first occurrence of a code point.
+the position of the first occurrence of a code point.
 
     size_t find_first_of (u8str* self, const char8_t* set)
     size_t find_last_of (u8str* self, const char8_t* set)
     size_t find_first_not_of (u8str* self, const char8_t* set)
     size_t find_last_not_of (u8str* self, const char8_t* set)
 
-the index of the first or last code point which is, resp. is not, one of the
-code points of `set`.
+the position of the first or last code point which is, resp. is not, one of
+the code points of `set`.
 
     size_t count (u8str* self, char32_t cp)
 
 the number of occurrences of a code point.
 
-    u8str substr (u8str* self, size_t index, size_t count)
+    u8str substr (u8str* self, size_t pos, size_t count)
 
-a new string of up to `count` code points starting at `index`, clamped to the
-end. Asserts `index <= length`.
+a new string of `count` bytes starting at `pos`. `count` is clamped to the
+end; `pos` and `pos + count` must be boundaries.
 
 ## Observers
 
@@ -353,9 +387,10 @@ a hash of the NFC form: `equal` strings have equal hashes.
 
 # Not provided
 
-* **Grapheme clusters** (UAX #29). A code point index can still fall between
-  a base letter and its combining mark, or inside an emoji sequence or a
-  flag. `length` counts code points, not what the user sees as characters.
+* **Grapheme clusters** (UAX #29). A character boundary can still fall
+  between a base letter and its combining mark, or inside an emoji sequence
+  or a flag. `length` counts code points, not what the user sees as
+  characters.
 * **Case mapping and case folding**. `toupper`, `tolower` and caseless
   comparison are locale- and context-dependent and need more tables.
 * **Collation** (UCA, UTS #10). `compare` is not a dictionary order, and not
@@ -372,10 +407,9 @@ a hash of the NFC form: `equal` strings have equal hashes.
 | contents | any `char8_t` sequence | always well-formed UTF-8 |
 | ill-formed input | stored as is | repaired with U+FFFD |
 | `size` | code units | bytes; `length` gives code points |
-| index, `at`, `substr`, `erase`, `insert` | code units, can split a character | code points |
-| `find` result | code unit offset | code point index |
+| positions | any code unit offset, can split a character | byte offsets, asserted to be character boundaries |
+| `at`, `front`, `back`, iterator | one code unit | one code point |
 | `find_first_of` set | code units | code points |
-| `push_back` | one code unit | one code point |
+| `push_back`, `pop_back`, `erase` | one code unit | one code point |
 | `==`, `<`, hash | code units | canonical equivalence (NFC) |
 | normalization | none | `normalize`, `normalized`, `is_normalized` |
-| random access | 𝓞(1) | 𝓞(n) |
