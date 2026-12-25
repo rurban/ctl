@@ -65,6 +65,11 @@ Revision history for CTL, the C Container Template library
 
   New:
   - unordered_set remove_if, forward_list transform_it.
+  - u8string.h: u8str, a Unicode string stored as well-formed UTF-8.
+    Ill-formed input is repaired with U+FFFD, positions are byte offsets
+    which must be character boundaries, values are code points, and compare,
+    equal and hash are by canonical equivalence (NFC). Needs libu8ident or
+    libunistring. See docs/u8string.md.
 
   Tests:
   - STL-comparison tests for all remaining x cells of vector, string,

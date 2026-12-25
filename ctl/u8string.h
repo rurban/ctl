@@ -70,10 +70,10 @@ enum u8str_norm
 
 #if !defined CTL_U8STR_NORMALIZE && !defined CTL_U8STR_LIBU8IDENT && !defined CTL_U8STR_UNISTRING
 # if defined __has_include
-#  if __has_include(<u8ident.h>)
-#   define CTL_U8STR_LIBU8IDENT
-#  elif __has_include(<uninorm.h>)
+#  if __has_include(<uninorm.h>)
 #   define CTL_U8STR_UNISTRING
+#  elif __has_include(<u8ident.h>)
+#   define CTL_U8STR_LIBU8IDENT
 #  endif
 # endif
 #endif
@@ -358,6 +358,8 @@ static inline void u8str_reserve(u8str *self, size_t capacity)
 {
     if (capacity > self->capacity || !self->vector)
     {
+        if (capacity < self->size) // never below the size
+            capacity = self->size;
         self->vector = (char8_t *)realloc(self->vector, capacity + 1);
         assert(self->vector || !"out of memory");
         self->capacity = capacity;
@@ -390,10 +392,10 @@ static inline u8str u8str_init_n(const char *bytes, size_t n)
     self.nfc_size = 0;
     self.nfc_state = 0;
     u8str_reserve(&self, size < 15 ? 15 : size);
-    if (valid)
-        memcpy(self.vector, bytes, n);
-    else
+    if (!valid)
         u8str__repair((unsigned char *)self.vector, (const unsigned char *)bytes, n);
+    else if (n)
+        memcpy(self.vector, bytes, n);
     self.size = size;
     self.vector[size] = '\0';
     return self;
@@ -638,13 +640,22 @@ static inline void u8str__erase_bytes(u8str *self, size_t pos, size_t n)
     self->vector[self->size] = '\0';
 }
 
-// insert the bytes of a C string at pos, repairing them
+// does the argument point into the string itself?
+static inline bool u8str__aliases(u8str *self, const char *c_str)
+{
+    const uintptr_t p = (uintptr_t)c_str;
+    const uintptr_t v = (uintptr_t)self->vector;
+    return p >= v && p <= v + self->size;
+}
+
+// insert the bytes of a C string at pos, repairing them. c_str may be the
+// string itself, or a part of it.
 static inline void u8str__insert_cstr(u8str *self, size_t pos, const char *c_str)
 {
     const size_t n = strlen(c_str);
     bool valid;
     const size_t size = u8str__repaired_size((const unsigned char *)c_str, n, &valid);
-    if (valid)
+    if (valid && !u8str__aliases(self, c_str))
         u8str__insert_bytes(self, pos, (const unsigned char *)c_str, n);
     else
     {
@@ -677,9 +688,10 @@ static inline void u8str_append(u8str *self, const char *c_str)
     u8str__insert_cstr(self, self->size, c_str);
 }
 
-// appends other, and frees it
+// appends other, and frees it. other must not be self.
 static inline void u8str_str_push_back(u8str *self, u8str other)
 {
+    assert(other.vector != self->vector || !"other is self");
     u8str__insert_bytes(self, self->size, (const unsigned char *)other.vector, other.size);
     u8str_free(&other);
 }
@@ -717,8 +729,18 @@ static inline void u8str_erase_n(u8str *self, size_t pos, size_t count)
 
 static inline void u8str_replace(u8str *self, size_t pos, size_t count, const char *c_str)
 {
-    u8str_erase_n(self, pos, count);
-    u8str__insert_cstr(self, pos, c_str);
+    if (u8str__aliases(self, c_str))
+    {
+        u8str tmp = u8str_init(c_str);
+        u8str_erase_n(self, pos, count);
+        u8str__insert_bytes(self, pos, (const unsigned char *)tmp.vector, tmp.size);
+        u8str_free(&tmp);
+    }
+    else
+    {
+        u8str_erase_n(self, pos, count);
+        u8str__insert_cstr(self, pos, c_str);
+    }
 }
 
 static inline void u8str_truncate(u8str *self, size_t size)

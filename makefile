@@ -140,8 +140,8 @@ TESTS += \
 # u8string.h needs a normalization backend: libu8ident or libunistring.
 # Override with U8STR_BACKEND=u8ident or U8STR_BACKEND=unistring.
 .ifndef U8STR_BACKEND
-U8STR_BACKEND != pkg-config --exists libu8ident 2>/dev/null && echo u8ident || \
-  { printf '%cinclude <uninorm.h>\n' 35 | ${CC} -E -x c - >/dev/null 2>&1 && echo unistring; } || true
+U8STR_BACKEND != { printf '%cinclude <uninorm.h>\n' 35 | ${CC} -E -x c - >/dev/null 2>&1 && echo unistring; } || \
+  { pkg-config --exists libu8ident 2>/dev/null && echo u8ident; } || true
 .endif
 .if ${U8STR_BACKEND} == "u8ident"
 U8STR_CFLAGS != pkg-config --cflags libu8ident

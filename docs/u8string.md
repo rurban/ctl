@@ -80,6 +80,9 @@ by the WHATWG decoder. So `u8str_init ("a\xff" "b")` holds `a`, U+FFFD, `b`.
 
 Callers which must reject instead check first with `u8str_is_valid_utf8`.
 
+A string argument may be the string itself or a part of it:
+`u8str_append (&s, u8str_c_str (&s))` doubles the string.
+
 Methods which take a code point (`push_back`, `insert`, `count`, `find_cp`)
 use U+FFFD for a value which is not a scalar value (a surrogate, or above
 U+10FFFF) and for U+0000.
@@ -113,6 +116,9 @@ All forms but FCD and FCC are available with both [backends](#backends); FCD
 and FCC only with libu8ident. Requesting an unsupported form fails with an
 assertion.
 
+`U8STR_NORM_NONE` is no normalization: every string is normalized in it, and
+`normalized` returns a copy.
+
 Compatibility forms (NFKC, NFKD) lose information (`ﬁ` becomes `fi`, `²`
 becomes `2`) and are never applied implicitly.
 
@@ -125,7 +131,7 @@ always starts and ends at a code point boundary.
 
 The `_of` searches take a set of *code points*, not a set of bytes.
 
-All searches return a position, or `SIZE_MAX` if nothing is found.
+All searches return a position, or `U8STR_NPOS` (`SIZE_MAX`) if nothing is found.
 
 ## Complexity
 
@@ -152,9 +158,14 @@ One of two libraries must be installed and linked:
 * [libunistring](https://www.gnu.org/software/libunistring/), `-lunistring`:
   NFC, NFD, NFKC, NFKD.
 
+libu8ident 0.5.2 normalizes wrongly, and libunistring is therefore preferred:
+precomposed Hangul syllables are corrupted in every form, NFC, NFKC and FCC
+fail when two or more characters after a starter do not compose, and NFKC and
+NFKD can write one byte past a buffer.
+
 Define `CTL_U8STR_LIBU8IDENT` or `CTL_U8STR_UNISTRING` before the include to
-select one. Without, the header takes libu8ident if `<u8ident.h>` is found,
-else libunistring. `CTL_U8STR_BACKEND` is the name of the one in use.
+select one. Without, the header takes libunistring if `<uninorm.h>` is found,
+else libu8ident. `CTL_U8STR_BACKEND` is the name of the one in use.
 
 A third backend can be plugged in with
 
@@ -189,6 +200,7 @@ input. `u8str_init ("")` is the empty string.
     u8str init_n (const char* bytes, size_t n)
 
 constructs from `n` bytes. A NUL byte in them is ill-formed and repaired.
+`bytes` may be NULL if `n` is 0.
 
     U8STR ("literal")
 
@@ -309,7 +321,7 @@ appends a UTF-8 string.
 
     str_push_back (u8str* self, u8str other)
 
-appends another u8str and frees it.
+appends another u8str and frees it. It must not be the string itself.
 
     insert (u8str* self, size_t pos, char32_t cp)
     insert_str (u8str* self, size_t pos, const char* c_str)

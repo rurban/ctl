@@ -56,7 +56,7 @@ all containers in ISO C99/C11:
 | [ctl/set.h](set.md)                       | std::set             | set      |
 | [ctl/stack.h](stack.md)                   | std::stack           | stack    |
 | [ctl/string.h](string.md)                 | std::string          | str      |
-| [ctl/u8string.h](u8string.md)             | std::string          | str      |
+| [ctl/u8string.h](u8string.md)             | std::u8string        | u8str    |
 | [ctl/vector.h](vector.md)                 | std::vector          | vec      |
 | [ctl/bvector.h](bvector.md)               | packed boolean vector | bvec     |
 | [ctl/btree_set.h](btree_set.md)           | B-tree set           | btset    |
@@ -86,7 +86,6 @@ type prefix from `vector.h` and `unordered_set.h` calls, via clang's
 In work:
 
 [ctl/pair.h](pair.md),
-[ctl/u8string.h](u8string.md),
 [ctl/u8ident.h](u8ident.md).
 
 Some C++ methods, algorithms are in work still.
@@ -305,7 +304,9 @@ The verify cases call every public method (100%) of all containers: vector,
 string, array, deque, list, forward_list, stack/queue, priority_queue, set,
 map, unordered_set, unordered_map, flat_set, flat_map, flat_multiset,
 flat_multimap, btree_set, bvector, inplace_vector, hive, span, strv,
-swisstable and hashmap, plus all `algorithm.h` and `numeric.h` algorithms.
+u8string, swisstable and hashmap, plus all `algorithm.h` and `numeric.h`
+algorithms. The u8string cases use a small model as normalization backend,
+as the checkers cannot see into libunistring or libu8ident.
 
 #### Status / TODO
 
@@ -318,7 +319,7 @@ time out) would not be counted; currently every case finishes. The slower
 cases (`VERIFY_SLOW`: uset-1, umap-1, ivec-cov4, btst-1, btst-cov6 and the btst-iter* cases) get
 `VERIFY_TIMEOUT_SLOW` (600s), and vec-sort runs with `--unwind 4`, which is
 complete for sorting 3 values. CI runs it in the verify job.
-**All 694 public methods are verified: 100%.**
+**All 755 public methods are verified: 100%.**
 
 | header             | verified |  public |       % |
 |--------------------|---------:|--------:|--------:|
@@ -342,10 +343,11 @@ complete for sorting 3 values. CI runs it in the verify job.
 | `string.h`         |       21 |      21 |    100% |
 | `strv.h`           |       23 |      23 |    100% |
 | `swisstable.h`     |       20 |      20 |    100% |
+| `u8string.h`       |       60 |      60 |    100% |
 | `unordered_map.h`  |        3 |       3 |    100% |
-| `unordered_set.h`  |       48 |      48 |    100% |
+| `unordered_set.h`  |       49 |      49 |    100% |
 | `vector.h`         |       39 |      39 |    100% |
-| **total**          |  **694** | **694** | **100.0%** |
+| **total**          |  **755** | **755** | **100.0%** |
 
 TODO:
 
@@ -397,7 +399,6 @@ make ctl/queue.i
 make ctl/set.i
 make ctl/stack.i
 make ctl/string.i
-make ctl/u8string.i
 make ctl/vector.i
 make ctl/array.i
 make ctl/map.i
@@ -432,7 +433,7 @@ STL variants of multi-sets and multi-maps will not be implemented because
 similar behaviour can be implemented as an amalgamation of a `set` and `list`.
 See `tests/func/test_container_composing.cc`
 
-UTF-8 strings and identifiers are in work. Wide, UTF-16 or UTF-32
+UTF-8 strings are in `u8string.h`, UTF-8 identifiers are in work. Wide, UTF-16 or UTF-32
 not. Parallel variants of all containers and algos in `pctl` with openmp are in
 planning.
 
@@ -494,7 +495,7 @@ And in its grandiosity (esp. not header-only):
     array.h:            stack/heap allocated
     vector.h:           realloc
     string.h:           vector.h
-    u8string.h:         vector.h ++
+    u8string.h:         realloc
     deque.h:            realloc (paged)
     queue.h:            deque.h
     stack.h:            deque.h
@@ -1074,16 +1075,19 @@ Thus the bucket interface methods will not be defined for all hashmap variants,
 except maybe `max_bucket_count`. hashmap policies are compile-time defined via
 `#define CTL_USET_...` and `#define CTL_HMAP_...`
 
-**u8string** will get proper utf-8/unicode support, exceeding C++ STL.
-`compare`/`equal`/hashing check u8strings by NFD-normalizing a *temporary
-copy*; the stored bytes are never rewritten in place (raised in
+**u8string** has proper utf-8/unicode support, exceeding C++ STL, see
+[docs/u8string.md](u8string.md). It is always well-formed UTF-8 (ill-formed
+input is repaired with U+FFFD), positions are byte offsets which must be
+character boundaries, and it needs libu8ident or libunistring for normalization.
+`compare`/`equal`/`hash` check u8strings by NFC-normalizing a *temporary or
+cached copy*; the stored bytes are never rewritten in place (raised in
 [#23](https://github.com/rurban/ctl/issues/23)). Two distinct code points
-that both normalize to the same NFD sequence (e.g. `Å` U+00C5 vs `Å`
+that both normalize to the same NFC sequence (e.g. `Å` U+00C5 vs `Å`
 U+212B) therefore compare equal under the default `compare`/`equal` —
 this is canonical-equivalence, not codepoint identity, and is a
 deliberate policy, not a bug. Callers who need strict codepoint identity
-(e.g. security-sensitive identifier comparisons) must use a raw
-byte-compare method instead of the default NFD-normalizing one, or use
+(e.g. security-sensitive identifier comparisons) must use `compare_bytes`
+or `equal_bytes` instead of the default NFC-normalizing ones, or use
 **u8ident**'s confusable detection below.
 No wstring, u16string and u32string (most likely).
 
