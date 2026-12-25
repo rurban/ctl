@@ -7,7 +7,6 @@
      re-checking a stored identifier is U8ID_EOK, a rejected modifier changes
      nothing, comparison by bytes, check and init agree.
    NFC is asked from libunistring, if u8string uses it.
-   Deviations of libu8ident from the spec are skipped at the KNOWN_ macros.
    SPDX-License-Identifier: MIT */
 #include "fuzz.h"
 #include <map>
@@ -22,82 +21,6 @@
 #define MAX_BYTES 64   // no growth by append beyond
 #define MAX_BIG 3000   // libu8ident's default maxlength is 1024
 #define MAX_OPS 64
-
-// --- KNOWN: deviations of libu8ident 0.6 from docs/u8ident.md. With 0 the
-// harness asserts the spec there, and fails with tests/fuzz/regress/u8ident-<n>.
-
-// KNOWN: u8ident-1. Contexts are a stack, not a set: u8ident_set_ctx (i) and
-// u8ident_free_ctx (i) forget all contexts above i, u8id_set_ctx to one of
-// them is false then. And u8ident_new_ctx reuses their ids without clearing
-// the remembered scripts: the new context is not fresh.
-// Likewise u8ident_init, so u8id_set_profile, only clears the default
-// context: the others keep their scripts for the next u8ident_new_ctx.
-// Skipped by freeing the contexts above i first, from the top.
-#ifndef KNOWN_CTX_STACK
-#define KNOWN_CTX_STACK 1
-#endif
-// KNOWN: u8ident-2. With 5 or more contexts they are on the heap, and leak:
-// u8ident_free (u8ident_init, so u8id_set_profile) does not free them, and
-// the next 5th u8ident_new_ctx after falling below 5 allocates anew.
-// Skipped by never creating a context with an id above 4.
-#ifndef KNOWN_CTX_HEAP
-#define KNOWN_CTX_HEAP 1
-#endif
-// KNOWN: u8ident-3. More than 4 nonspacing marks in the whole identifier
-// are U8ID_ERR_COMBINE, not only more than 4 in a row (TR39 5.4): seq_mn is
-// not reset by a base character. "e" U+0301 is valid, 5 times "e" U+0301 is
-// rejected, 5 times U+00E9 is valid.
-#ifndef KNOWN_MARKS_TOTAL
-#define KNOWN_MARKS_TOTAL 1
-#endif
-// u8ident-5: the medials at the start and in a row. u8ident rejects them itself.
-// KNOWN: u8ident-8, u8ident-9, u8ident-12. The characters and marks are
-// checked before the normalization, so the stored identifier need not be
-// valid itself, and canonically equivalent strings are not judged alike:
-// "y" U+0307 is U8ID_EOK_NORM and stored as U+1E8F, which is not Allowed:
-// U8ID_ERR_XID. "e" U+0301 U+0307 U+0301 is stored as U+00E9 U+0307 U+0301,
-// an acute on a base which has one: U8ID_ERR_COMBINE.
-// "a" U+0E48 U+030A is U8ID_ERR_COMBINE, its NFC form U+00E5 U+0E48 and
-// "a" U+030A U+0E48 are valid.
-#ifndef KNOWN_CHECK_BEFORE_NFC
-#define KNOWN_CHECK_BEFORE_NFC 1
-#endif
-// KNOWN: u8ident-10. The allowed mixes of scripts depend on the order: Han
-// is accepted behind Latin and one other script. "a" U+0622 U+4E2D, Latin
-// Arabic Han, is U8ID_EOK, U+0622 U+4E2D "a" is U8ID_ERR_SCRIPTS. So after
-// "a" the Arabic and Han U+0622 U+4E2D is accepted in that context, but
-// not in a fresh one.
-// libu8ident_c, u8ident-13: Latin behind Greek is accepted, Greek behind
-// Latin is U8ID_ERR_CONFUS. After U+03BF and "a" the mixed "a" U+03BF is
-// accepted in that context, alone it is U8ID_ERR_CONFUS.
-// Skipped for the identifiers which were not accepted in a fresh context.
-#ifndef KNOWN_SCRIPTS_ORDER
-#define KNOWN_SCRIPTS_ORDER 1
-#endif
-// KNOWN: u8ident-11. A combining mark with a script of its own is accepted
-// as first character by the full library: the Thai U+0E48 and U+0E34, the
-// Devanagari U+093F and U+094D alone are U8ID_EOK. The marks of the script
-// Inherited, as U+0301, are U8ID_ERR_COMBINE there.
-#ifndef KNOWN_MARK_START
-#define KNOWN_MARK_START 1
-#endif
-// KNOWN: u8ident-7, u8ident-14. The scripts of a rejected identifier are
-// remembered too, up to the character which is rejected: after the Greek
-// and Latin U+03BF U+00FC (U8ID_ERR_SCRIPTS), or after U+0430 " "
-// (U8ID_ERR_XID), "a" is U8ID_ERR_SCRIPTS in that context.
-// Skipped by expecting nothing of ASCII identifiers after that.
-#ifndef KNOWN_REJECTED_REMEMBERED
-#define KNOWN_REJECTED_REMEMBERED 1
-#endif
-// libu8ident_c has the others only: u8ident-1, 2, 13 and 14
-#ifdef CTL_U8ID_LIBU8IDENT_C
-#undef KNOWN_MARKS_TOTAL
-#undef KNOWN_CHECK_BEFORE_NFC
-#undef KNOWN_MARK_START
-#define KNOWN_MARKS_TOTAL 0
-#define KNOWN_CHECK_BEFORE_NFC 0
-#define KNOWN_MARK_START 0
-#endif
 
 // a failure of the backend or of the header: with the string involved
 #define U8ID_ASSERT(cond, str)                                                                                         \
@@ -282,10 +205,6 @@ static expect expected(std::string_view s, bool in_mixed)
 #ifndef CTL_U8ID_LIBU8IDENT_C
         if (profile != 4)
             return ANY;
-#if KNOWN_MARK_START
-        if (cps[0] >= 0x900 && cps[0] < 0xE80)
-            return ANY;
-#endif
 #endif
         return is_mark(cps[0]) ? MARK_FIRST : ANY;
     }
@@ -331,10 +250,6 @@ static void agree_error(std::string_view in, expect e, int err, bool in_mixed)
 // the current context remembers the scripts of an accepted identifier
 static void remember(std::string_view in, bool accepted)
 {
-#if KNOWN_REJECTED_REMEMBERED
-    std::u32string cps;
-    accepted = decode(in, &cps);
-#endif
     if (!accepted)
         return;
     used.insert(cur);
@@ -374,11 +289,7 @@ static u8id_ctx_t top(void)
 
 static u8id_ctx_t max_ctx(void)
 {
-#if KNOWN_CTX_HEAP
-    return 4;
-#else
     return 12;
-#endif
 }
 
 static void reset_ctxs(void)
@@ -390,36 +301,17 @@ static void reset_ctxs(void)
     cur = 0;
 }
 
-#if KNOWN_CTX_STACK
-static void drop_above(u8id_ctx_t id)
-{
-    while (top() > id)
-    {
-        const u8id_ctx_t c = top();
-        FUZZ_ASSERT(u8id_free_ctx(c));
-        live.erase(c);
-        mixed.erase(c);
-        used.erase(c);
-    }
-}
-#endif
 
 static u8id_ctx_t new_ctx(void)
 {
     const u8id_ctx_t c = u8id_new_ctx();
     FUZZ_ASSERT(!live.count(c));
-#if KNOWN_CTX_HEAP
-    FUZZ_ASSERT(c <= max_ctx());
-#endif
     return c;
 }
 
 // a fresh context for one check, the current one stays
 static u8id_ctx_t fresh_begin(void)
 {
-#if KNOWN_CTX_STACK
-    drop_above(cur);
-#endif
     return new_ctx();
 }
 
@@ -521,15 +413,6 @@ static void check(u8id *x, const shadow &s)
     {
         const enum u8id_errors again = fresh_check(c_str);
         bool same = again == U8ID_EOK;
-#if KNOWN_SCRIPTS_ORDER
-        same |= again == U8ID_ERR_SCRIPTS && !s.fresh;
-#ifdef CTL_U8ID_LIBU8IDENT_C
-        same |= again == U8ID_ERR_CONFUS && !s.fresh;
-#endif
-#endif
-#if KNOWN_CHECK_BEFORE_NFC
-        same |= (again == U8ID_ERR_XID || again == U8ID_ERR_COMBINE) && err == U8ID_EOK_NORM;
-#endif
         U8ID_ASSERT(same, s.bytes);
     }
     FUZZ_ASSERT(bytes(x) == s.bytes);
@@ -674,16 +557,10 @@ static void do_agree(const std::string &s, unsigned times)
         for (unsigned i = 0; i < times; i++)
             r += s;
         const enum u8id_errors e3 = fresh_check(r.c_str());
-#if KNOWN_MARKS_TOTAL
-        if (e3 != U8ID_ERR_COMBINE)
-#endif
-#if KNOWN_SCRIPTS_ORDER
-        if (e3 != U8ID_ERR_SCRIPTS) // U+30FC and Cyrillic, but not Cyrillic and U+30FC
-#endif
             U8ID_ASSERT(e3 >= 0, r);
     }
 
-#if defined CTL_U8STR_UNISTRING && !KNOWN_CHECK_BEFORE_NFC
+#ifdef CTL_U8STR_UNISTRING
     // The NFC form of a string is the same identifier. Only a character
     // which is not allowed may be rejected in one of them.
     if (e != ENCODING)
@@ -799,9 +676,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         case 17: {
             if (top() + 1 >= max_ctx()) // one more for the fresh checks
                 break;
-#if KNOWN_CTX_STACK
-            drop_above(cur);
-#endif
             cur = new_ctx();
             FUZZ_ASSERT(cur != 0);
             live.insert(cur);
@@ -810,10 +684,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         case 18: {
             const u8id_ctx_t id = sel % 16;
             const bool known = live.count(id);
-#if KNOWN_CTX_STACK
-            if (known)
-                drop_above(id);
-#endif
             FUZZ_ASSERT(u8id_set_ctx(id) == known);
             if (known)
                 cur = id;
@@ -824,10 +694,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         case 19: {
             const u8id_ctx_t id = sel % 16;
             const bool known = live.count(id);
-#if KNOWN_CTX_STACK
-            if (known)
-                drop_above(id);
-#endif
             FUZZ_ASSERT(u8id_free_ctx(id) == known);
             if (known)
             {
@@ -849,10 +715,6 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
             const bool has = n >= 1 && n <= 8;
 #endif
             const bool ok = has && !(sel & 128 && n);
-#if KNOWN_CTX_STACK
-            if (ok)
-                drop_above(0);
-#endif
             FUZZ_ASSERT(u8id_set_profile(sel & 128 ? -n : n) == ok);
             if (ok)
             {
@@ -893,8 +755,5 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
     for (int i = 0; i < NOBJ; i++)
         u8id_free(&obj[i]);
-#if KNOWN_CTX_STACK
-    drop_above(0); // u8id_set_profile of the next run does not
-#endif
     return 0;
 }

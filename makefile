@@ -157,10 +157,10 @@ TESTS += tests/func/test_u8string
 tests/func/test_u8string: tests/func/test_u8string.c .cflags ${H} tests/test.h
 	${CC} ${CFLAGS} ${U8STR_CFLAGS} -o $@ $@.c ${U8STR_LIBS}
 
-# u8ident.h needs libu8ident >= 0.6, or with U8ID_BACKEND=u8ident_c its
+# u8ident.h needs libu8ident >= 0.7, or with U8ID_BACKEND=u8ident_c its
 # libu8ident_c, which cannot normalize for u8string.h: with libunistring only.
 .ifndef U8ID_BACKEND
-U8ID_BACKEND != { pkg-config --atleast-version=0.6 libu8ident 2>/dev/null && echo u8ident; } || true
+U8ID_BACKEND != { pkg-config --atleast-version=0.7 libu8ident 2>/dev/null && echo u8ident; } || true
 .endif
 U8ID_LIBS =
 .if ${U8ID_BACKEND} == "u8ident" && ${U8STR_BACKEND} != ""

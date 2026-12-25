@@ -1095,7 +1095,7 @@ No wstring, u16string and u32string (most likely).
 
 **u8ident**, see [docs/u8ident.md](u8ident.md), is such a secure
 identifier: a `u8id` is either a valid identifier, checked by
-[libu8ident](https://github.com/rurban/libu8ident) (0.6 or later) and stored
+[libu8ident](https://github.com/rurban/libu8ident) (0.7 or later) and stored
 NFC-normalized, or it is empty with the reason why not. Ill-formed UTF-8 is
 rejected, not repaired, `compare`/`equal`/`hash` are by bytes, and every change
 is checked again.

@@ -36,7 +36,8 @@ Moderately Restrictive**, a string is a valid identifier if all of this holds:
 2. It starts with an identifier start character or `_` and continues with
    identifier continue characters (UAX #31), and every character has the
    Identifier_Status *Allowed* of UTS #39 (libu8ident's `U8ID_TR31_ALLOWED`).
-   Else `U8ID_ERR_XID`.
+   Else `U8ID_ERR_XID`. So are the Bopomofo letters: their script is
+   Recommended, but they are of the Identifier_Type Limited_Use.
 
    The five *medial* characters `'` `-` `.` `:` and U+00B7 MIDDLE DOT are
    valid between two other characters only, as in UAX #31:
@@ -55,8 +56,11 @@ Moderately Restrictive**, a string is a valid identifier if all of this holds:
    * Latin + Han + Hiragana + Katakana, Latin + Han + Bopomofo,
      Latin + Han + Hangul,
    * Latin and one other Recommended script, except Cyrillic and Greek.
-5. Combining marks follow a base they can combine with. Else
-   `U8ID_ERR_COMBINE`.
+5. Combining marks follow a base they can combine with: a mark with a script
+   of its own needs a base of that script, and a base has at most 4 marks.
+   Else `U8ID_ERR_COMBINE`.
+6. Rules 3 to 5 are judged on the normalized form: canonically equivalent
+   strings get the same result, and the stored identifier is valid itself.
 
 Pure ASCII identifiers, `[A-Za-z_][A-Za-z0-9_]*`, are valid in every context
 which has not seen a script that may not be mixed with Latin.
@@ -106,7 +110,7 @@ extended with `append`, each checking the whole result.
 
 ## Backends
 
-u8ident needs libu8ident 0.6 or later, which fixed its normalization: either
+u8ident needs libu8ident 0.7 or later, which does all of the above: either
 the full library `-lu8ident`, or **libu8ident_c**, `-lu8ident_c`, its small
 single-file variant with the fixed TR39 profile 4 and NFC, made for compilers.
 Define `CTL_U8ID_LIBU8IDENT_C` before the include for the latter.
@@ -125,6 +129,8 @@ C11.
 * It does not normalize. Its identifier characters are all stable under NFC,
   and it rejects the others with `U8ID_ERR_XID`: the decomposed `e` U+0301 is
   not normalized to `é`, it is invalid. `u8id_normalized` is never true.
+  Of the combining marks it has those which never compose, as the Thai,
+  Devanagari and Arabic ones.
 * It rejects Greek letters which are confusable with Latin with
   `U8ID_ERR_CONFUS`.
 * [u8string](u8string.md) cannot use it as normalization backend, and needs
@@ -289,24 +295,6 @@ by the stored bytes.
     size_t hash (u8id* self)
 
 of the stored bytes: usable as key of `unordered_set` and `unordered_map`.
-
-# Known deviations
-
-libu8ident 0.6 does not yet do all of the above. The tests keep these cases
-behind `SPEC_BUG` (tests/func/test_u8ident.c, assert them with
-`-DTEST_U8ID_STRICT`) and `KNOWN_` (tests/fuzz/fuzz_u8ident.cc):
-
-* Contexts are a stack: switching to or deleting a context forgets the ones
-  created after it, a new context can start with the scripts of a deleted
-  one, and `u8id_set_profile` only clears the default context.
-* A rejected identifier can leave its scripts in the context.
-* Which scripts may be mixed can depend on their order.
-* At most 4 combining marks in the whole identifier, not in a row.
-* Some combining marks are accepted alone. `U8ID_ERR_SCRIPT` is not returned
-  with profile 4, such characters are `U8ID_ERR_XID`. Bopomofo is rejected.
-* The characters are checked before normalization: the stored NFC form of a
-  valid identifier can be invalid when checked again.
-* libu8ident_c rejects all Hangul syllables and all combining marks.
 
 # Not provided
 

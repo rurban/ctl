@@ -5,7 +5,7 @@
    its Moderately Restrictive profile and stored NFC-normalized, or empty
    with the reason why not.
 
-   Needs libu8ident >= 0.6, -lu8ident. Or define CTL_U8ID_LIBU8IDENT_C for
+   Needs libu8ident >= 0.7, -lu8ident. Or define CTL_U8ID_LIBU8IDENT_C for
    libu8ident_c, -lu8ident_c. Or define CTL_U8ID_CUSTOM and provide the
    functions declared below yourself.
 
@@ -87,8 +87,8 @@ extern "C" {
 }
 # endif
 # if !defined U8IDENT_VERSION_PATCH || \
-    U8IDENT_VERSION_MAJOR * 10000 + U8IDENT_VERSION_MINOR * 100 + U8IDENT_VERSION_PATCH < 600
-#  error "<ctl/u8ident.h> needs libu8ident 0.6 or later"
+    U8IDENT_VERSION_MAJOR * 10000 + U8IDENT_VERSION_MINOR * 100 + U8IDENT_VERSION_PATCH < 700
+#  error "<ctl/u8ident.h> needs libu8ident 0.7 or later"
 # endif
 # ifdef CTL_U8ID_LIBU8IDENT_C
 #  define CTL_U8ID_BACKEND "libu8ident_c"

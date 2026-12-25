@@ -5,15 +5,6 @@
 
 #include <stdbool.h>
 
-// Behaviour the specification demands, which libu8ident 0.6 does not have.
-// -DTEST_U8ID_STRICT asserts it.
-#ifndef SPEC_BUG
-# ifdef TEST_U8ID_STRICT
-#  define SPEC_BUG(cond) assert(cond)
-# else
-#  define SPEC_BUG(cond) ((void)(cond))
-# endif
-#endif
 
 #define LEN(a) (sizeof(a) / sizeof *(a))
 
@@ -47,8 +38,6 @@ static bool medial(int c)
 }
 
 // The default profile and no contexts but the empty default one.
-// libu8ident 0.6 only forgets the scripts of the contexts which were deleted
-// with u8id_free_ctx, the last one first: so the tests do that.
 static void fresh(void)
 {
     assert(u8id_set_profile(4));
@@ -261,9 +250,7 @@ static void test_rule_script(void)
             u8id a;
             fresh();
             a = u8id_init(others[i]);
-            assert(u8id_error(&a) == U8ID_ERR_SCRIPT || u8id_error(&a) == U8ID_ERR_XID);
-            invalid(&a, u8id_error(&a));
-            SPEC_BUG(u8id_error(&a) == U8ID_ERR_SCRIPT);
+            invalid(&a, U8ID_ERR_SCRIPT);
             u8id_free(&a);
         }
     }
@@ -278,12 +265,7 @@ static void test_rule_scripts(void)
     accepted(THAI THAI);
     accepted(CYRILLIC "9");
     accepted(THAI "_");
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    fresh();
-    SPEC_BUG(u8id_check("_" CYRILLIC "9") == U8ID_EOK); // _ is not Latin
-#else
-    accepted("_" CYRILLIC "9");
-#endif
+    accepted("_" CYRILLIC "9"); // _ is not Latin
     // Latin + Han + Hiragana + Katakana
     accepted("a" HAN HIRAGANA KATAKANA);
     accepted(HAN "a" KATAKANA);
@@ -314,35 +296,32 @@ static void test_rule_scripts(void)
     rejected("a" THAI DEVANAGARI, U8ID_ERR_SCRIPTS);
     rejected(HAN THAI, U8ID_ERR_SCRIPTS);
 
-    // Latin + Han + Hangul, Latin + Han + Bopomofo
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    fresh();
-    SPEC_BUG(u8id_check(HANGUL) == U8ID_EOK);
-#else
+    // Latin + Han + Hangul
     accepted(HANGUL);
-#endif
-    fresh();
-    SPEC_BUG(u8id_check("a" HAN HANGUL) == U8ID_EOK);
-    fresh();
-    SPEC_BUG(u8id_check(HAN HANGUL) == U8ID_EOK);
-    fresh();
-    SPEC_BUG(u8id_check(BOPOMOFO) == U8ID_EOK);
-    fresh();
-    SPEC_BUG(u8id_check("a" HAN BOPOMOFO) == U8ID_EOK);
+    accepted("a" HAN HANGUL);
+    accepted(HAN HANGUL);
+    rejected(HIRAGANA HANGUL, U8ID_ERR_SCRIPTS);
+    // Latin + Han + Bopomofo is a valid mix of Recommended scripts, but the
+    // Bopomofo letters are of the Identifier_Type Limited_Use: rule 2
+    rejected(BOPOMOFO, U8ID_ERR_XID);
+    rejected("a" HAN BOPOMOFO, U8ID_ERR_XID);
 }
 
 static void test_rule_combine(void)
 {
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    // libu8ident_c has no marks at all: not stable under NFC
-    rejected(ACUTE, U8ID_ERR_XID);
-    rejected("a" ARABIC_FATHA, U8ID_ERR_XID);
-    rejected(THAI THAI_MAI_EK, U8ID_ERR_XID);
-    rejected("e" ACUTE, U8ID_ERR_XID);
-#else
-    u8id a;
     accepted(THAI THAI_MAI_EK);
     accepted(DEVANAGARI "\xE0\xA4\xBE"); // U+093E Devanagari vowel sign aa
+    accepted(ARABIC ARABIC_FATHA);
+    rejected("a" ARABIC_FATHA, U8ID_ERR_COMBINE); // not the script of the base
+    rejected("a" THAI_MAI_EK, U8ID_ERR_COMBINE);
+#ifdef CTL_U8ID_LIBU8IDENT_C
+    // libu8ident_c cannot normalize: it has only the marks which never compose
+    rejected(ACUTE, U8ID_ERR_XID);
+    rejected("e" ACUTE, U8ID_ERR_XID);
+    rejected("x" ACUTE, U8ID_ERR_XID);
+    rejected(THAI_MAI_EK, U8ID_ERR_XID);
+#else
+    u8id a;
     fresh();
     assert(u8id_check("e" ACUTE) == U8ID_EOK_NORM);
     fresh();
@@ -353,17 +332,13 @@ static void test_rule_combine(void)
 
     rejected(ACUTE, U8ID_ERR_COMBINE); // no base
     rejected(ACUTE "a", U8ID_ERR_COMBINE);
-    fresh();
-    SPEC_BUG(u8id_check(THAI_MAI_EK) == U8ID_ERR_COMBINE);
-    fresh();
-    SPEC_BUG(u8id_check("a" THAI_MAI_EK) == U8ID_ERR_COMBINE); // a Latin base
+    rejected(THAI_MAI_EK, U8ID_ERR_COMBINE);
     rejected("_" ACUTE, U8ID_ERR_COMBINE);
-    rejected("a" ARABIC_FATHA, U8ID_ERR_COMBINE); // not the script of the base
     rejected("e" ACUTE ACUTE, U8ID_ERR_COMBINE);
 
     // marks after different bases
     fresh();
-    SPEC_BUG(u8id_check("a\xCC\x88" "b\xCC\x88" "c\xCC\xA7" "d\xCC\xA3" "e" ACUTE "f") == U8ID_EOK_NORM);
+    assert(u8id_check("a\xCC\x88" "b\xCC\x88" "c\xCC\xA7" "d\xCC\xA3" "e" ACUTE "f") == U8ID_EOK_NORM);
 #endif
 }
 
@@ -419,7 +394,7 @@ static void test_contexts(void)
     // only the scripts of accepted identifiers are remembered
     fresh();
     assert(u8id_check("p" CYR_A "ypal") == U8ID_ERR_SCRIPTS);
-    SPEC_BUG(u8id_check(CYRILLIC) == U8ID_EOK);
+    assert(u8id_check(CYRILLIC) == U8ID_EOK);
     fresh();
     assert(u8id_check("9" CYR_A) == U8ID_ERR_XID);
     assert(u8id_check("abc") == U8ID_EOK);
@@ -455,7 +430,7 @@ static void test_contexts(void)
     assert(u8id_check("abc") == U8ID_EOK);
     // and back
     back = u8id_set_ctx(c1);
-    SPEC_BUG(back);
+    assert(back);
     if (back)
     {
         assert(u8id_check("abc") == U8ID_ERR_SCRIPTS);
@@ -464,14 +439,14 @@ static void test_contexts(void)
     }
     c3 = u8id_new_ctx();
     assert(c3 != 0);
-    SPEC_BUG(c3 != c1);                      // c1 was not deleted
-    SPEC_BUG(u8id_check(GREEK) == U8ID_EOK); // without remembered scripts
+    assert(c3 != c1);                      // c1 was not deleted
+    assert(u8id_check(GREEK) == U8ID_EOK); // without remembered scripts
     assert(u8id_free_ctx(c3));
     assert(!u8id_set_ctx(c3));
     if (c3 != c1)
     {
         back = u8id_set_ctx(c1);
-        SPEC_BUG(back);
+        assert(back);
         assert(u8id_free_ctx(c1));
     }
     assert(!u8id_set_ctx(c1));
@@ -494,7 +469,7 @@ static void test_profile(void)
     assert(u8id_check(GREEK) == U8ID_EOK); // the default context forgot Latin
     c = u8id_new_ctx();
     assert(c != 0);
-    SPEC_BUG(u8id_check("abc") == U8ID_EOK); // and c is not the old one
+    assert(u8id_check("abc") == U8ID_EOK); // and c is not the old one
     assert(u8id_free_ctx(c));
 
     c = u8id_new_ctx();
@@ -1408,11 +1383,11 @@ static void test_long(void)
 #ifdef CTL_U8ID_LIBU8IDENT_C
     invalid(&b, U8ID_ERR_XID); // does not normalize
 #else
-    // libu8ident 0.6 has not more than 4 marks in an identifier
-    SPEC_BUG(u8id_valid(&b) && u8id_normalized(&b));
-    SPEC_BUG(u8id_size(&b) == 2 * M && u8id_length(&b) == M);
-    SPEC_BUG(u8id_equal(&a, &b) && u8id_hash(&a) == u8id_hash(&b));
-    SPEC_BUG(u8id_check(nfd) == U8ID_EOK_NORM);
+    // 4 marks at most per base character, not in the identifier
+    assert(u8id_valid(&b) && u8id_normalized(&b));
+    assert(u8id_size(&b) == 2 * M && u8id_length(&b) == M);
+    assert(u8id_equal(&a, &b) && u8id_hash(&a) == u8id_hash(&b));
+    assert(u8id_check(nfd) == U8ID_EOK_NORM);
     u8id_free(&b);
     // the same with only its last character decomposed
     strcpy(nfd, nfc);
@@ -1433,7 +1408,7 @@ static void test_long(void)
     assert(u8id_size(&b) == 2 * M + 2 && u8id_length(&b) == M + 1 && u8id_back(&b) == 0xE9);
     assert(memcmp(u8id_c_str(&b), nfc, 2 * M) == 0);
     u8id_free(&b);
-    // 513 bytes, 512 in NFC: libu8ident 0.6 normalizes up to 512 bytes itself
+    // 513 bytes, 512 in NFC: libu8ident normalizes up to 512 bytes itself
     memcpy(nfd, nfc, 2 * S - 2);
     strcpy(nfd + 2 * S - 2, "e" ACUTE);
     u8id_free(&a);
