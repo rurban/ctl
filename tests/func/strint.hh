@@ -86,4 +86,10 @@ strint_equal(strint* a, strint* b)
     return str_key_compare (&a->key, &b->key) == 0;
 }
 
+static inline int
+strint_value_equal(strint* a, strint* b)
+{
+    return a->value == b->value;
+}
+
 #endif

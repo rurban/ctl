@@ -201,7 +201,13 @@ Hash method `int hash(T*)`
 
     .equal
 
-equal method `int equal(T*, T*)`
+equal method `int equal(T*, T*)`, comparing the keys only.
+
+    .value_equal
+
+optional method `int value_equal(T*, T*)` comparing the mapped values,
+used by `equal`. NULL by default; set it with `set_value_equal`.
+Propagated by `copy` and `init_from`.
 
 ## Lookup
 
@@ -230,6 +236,16 @@ sets [lower, upper) to the range of pairs with the key of `key` (one or none).
 `key` is borrowed.
 
     int equal (A* self, A* other)
+
+returns 1 if both maps have the same size and every pair of self has a pair
+with an equal key in other whose value is also equal, as
+`std::unordered_map::operator==`. Values are compared with `value_equal`;
+without it, POD pairs are compared with memcmp, and non-POD pairs compare
+keys only.
+
+    set_value_equal (A* self, int value_equal(T*, T*))
+
+sets the mapped value comparison used by `equal`.
 
 ## Bucket interface
 

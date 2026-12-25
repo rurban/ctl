@@ -13,6 +13,8 @@ int main(void) {
     assert(map.size == 256 && swiss_int_int_size(&map) == 256);
     for (int i = 0; i < 256; i++) assert(*swiss_int_int_find(&map, i) == i * 2);
     assert(!swiss_int_int_insert(&map, 4, 99));
+    assert(*swiss_int_int_find(&map, 4) == 8);
+    assert(!swiss_int_int_insert_or_assign(&map, 4, 99));
     assert(*swiss_int_int_find(&map, 4) == 99);
     assert(swiss_int_int_erase(&map, 4));
     assert(!swiss_int_int_contains(&map, 4));

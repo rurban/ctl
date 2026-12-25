@@ -93,12 +93,12 @@ With `2`/`3`, override `CTL_USET_SECURITY_ACTION`, which defaults to
     TK* it_key(I* it)
     T* it_ref(I* it)
 
-`insert` returns true for a new key and false when it replaces an existing
-value. Lookup and erase keys are borrowed. `insert_or_assign` is the same
-as `insert`. `emplace` (and `emplace_hint`, whose hint is ignored) follow
+`insert` returns true for a new key and false when the key exists, which
+keeps its value (as `std::unordered_map`). Lookup and erase keys are
+borrowed. `insert_or_assign` also replaces an existing value. `emplace` (and `emplace_hint`, whose hint is ignored) follow
 `std::unordered_map`: an existing key keeps its value; both return an
-iterator to the key's entry. `insert_range` inserts (replacing) the entries
-from an iterator of another map up to its end. `at` asserts the key exists.
+iterator to the key's entry. `insert_range` inserts the entries
+from an iterator of another map up to its end; existing keys keep their value. `at` asserts the key exists.
 `extract` removes a key and hands its value back in `*value`. `merge` moves
 the entries whose keys are absent from `self` out of `other`; duplicates
 stay in `other`. `erase_if` returns the number of erased entries. `equal`

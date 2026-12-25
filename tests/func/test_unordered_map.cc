@@ -338,10 +338,20 @@ int main(void)
             break;
         }
         case TEST_EQUAL: {
+            umap_strint_set_value_equal(&a, strint_value_equal);
             umap_strint aa = umap_strint_copy(&a);
             std::unordered_map<std::string, int> bb = b;
             assert(umap_strint_equal(&a, &aa));
             assert(b == bb);
+            if (aa.size)
+            {
+                // same keys, one different value: unequal, as in the STL
+                umap_strint_it it = umap_strint_begin(&aa);
+                it.ref->value++;
+                bb[std::string(str_c_str(&it.ref->key))]++;
+                assert(!umap_strint_equal(&a, &aa));
+                assert(!(b == bb));
+            }
             umap_strint_free(&aa);
             CHECK(a, b);
             break;

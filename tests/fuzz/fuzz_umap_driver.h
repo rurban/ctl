@@ -18,6 +18,10 @@ static int FZ_F(_fz_equal)(FZ_T *a, FZ_T *b)
 {
     return FZ_KEY(a) == FZ_KEY(b);
 }
+static int FZ_F(_fz_value_equal)(FZ_T *a, FZ_T *b)
+{
+    return a->value == b->value;
+}
 static int FZ_F(_fz_pred_v)(int k, int v)
 {
     int m = FZ_F(_fz_mod);
@@ -88,16 +92,6 @@ static void FZ_F(_fz_check_new)(FZ_A *s, const model &m)
     FZ_F(free)(s);
 }
 
-static bool FZ_F(_fz_keys_equal)(const model &a, const model &b)
-{
-    if (a.size() != b.size())
-        return false;
-    for (auto &p : a)
-        if (!b.count(p.first))
-            return false;
-    return true;
-}
-
 static void FZ_RUN(fuzz_in *in)
 {
     FZ_F(_fz_weak) = fuzz_u8(in) & 1;
@@ -105,7 +99,10 @@ static void FZ_RUN(fuzz_in *in)
     FZ_A s[2];
     model m[2];
     for (int i = 0; i < 2; i++)
+    {
         s[i] = FZ_F(init)(FZ_F(_fz_hash), FZ_F(_fz_equal));
+        FZ_F(set_value_equal)(&s[i], FZ_F(_fz_value_equal));
+    }
     const int R = 40;
     while (fuzz_more(in))
     {
@@ -297,8 +294,8 @@ static void FZ_RUN(fuzz_in *in)
             FZ_F(swap)(a, b);
             std::swap(ma, mb);
             break;
-        case 18: // equal: keys only
-            FUZZ_ASSERT(FZ_F(equal)(a, b) == FZ_F(_fz_keys_equal)(ma, mb));
+        case 18: // equal
+            FUZZ_ASSERT(FZ_F(equal)(a, b) == (ma == mb));
             break;
         case 19: { // union, merge: a's value wins
             bool mg = fuzz_u8(in) & 1;
@@ -533,6 +530,7 @@ static void FZ_RUN(fuzz_in *in)
             ma.clear();
             FZ_F(_fz_check)(a, ma);
             *a = FZ_F(init)(FZ_F(_fz_hash), FZ_F(_fz_equal));
+            FZ_F(set_value_equal)(a, FZ_F(_fz_value_equal));
             break;
         case 35: { // inserter
             int k = fuzz_int(in, R), v = fuzz_int(in, 1000);

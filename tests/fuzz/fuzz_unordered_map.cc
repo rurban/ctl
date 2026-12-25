@@ -1,7 +1,6 @@
 /* libFuzzer harness: ctl/unordered_map.h vs std::unordered_map, with a POD
    {int key, int value} pair and a {str key, int value} pair owning its key,
    strong and weak (key % 8) hashes.
-   Deviation from the STL modelled here: umap equal compares keys only.
    SPDX-License-Identifier: MIT */
 #include "fuzz.h"
 

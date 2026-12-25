@@ -121,8 +121,9 @@ unordered_map); selecting them for `hashmap.h` is a compile error. With
     TK* it_key(I* it)
     T* it_ref(I* it)
 
-`insert` returns true for a new key and false when it replaces an
-existing value. Lookup and erase keys are borrowed. See
+`insert` returns true for a new key and false when the key exists, which
+keeps its value (as `std::unordered_map`); `insert_or_assign` replaces it.
+Lookup and erase keys are borrowed. See
 [swisstable](swisstable.md#api) for `equal_range`/`count`/`rehash`/
 `reserve`/`swap`/`emplace`/`insert_range`/`extract`/`merge`/`erase_if`/
 `equal`/`init_from`/iteration semantics — identical here.

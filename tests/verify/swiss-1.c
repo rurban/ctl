@@ -1,4 +1,4 @@
-/* swisstable: insert/overwrite, find, erase, extract, at */
+/* swisstable: insert keeps, insert_or_assign overwrites, find, erase, extract, at */
 #include "verify.h"
 
 #define POD
@@ -25,6 +25,8 @@ int main(void)
     assert(swiss_int_int_insert(&m, k1, 10));
     assert(swiss_int_int_insert(&m, k2, 20));
     assert(!swiss_int_int_insert(&m, k1, 11));
+    assert(m.size == 2 && *swiss_int_int_at(&m, k1) == 10);
+    assert(!swiss_int_int_insert_or_assign(&m, k1, 11));
     assert(m.size == 2 && *swiss_int_int_at(&m, k1) == 11);
     int v = 0;
     assert(swiss_int_int_extract(&m, k2, &v) && v == 20);

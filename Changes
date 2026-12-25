@@ -1,6 +1,6 @@
 Revision history for CTL, the C Container Template library
 
-4.1 (202612) 2026-12-24
+4.1 (202613) 2026-12-26
 
   Every method in the README grid now has a test against the STL (no x
   cells left).
@@ -18,6 +18,11 @@ Revision history for CTL, the C Container Template library
     after it (e.g. after copy_if).
   - set: intersection_range ignored the bounds of the first range;
     generate_range gave a different size than the STL for duplicate values.
+  - swisstable, hashmap: insert and insert_range kept overwriting the value
+    of an existing key; like std::unordered_map they now keep it (use
+    insert_or_assign to replace).
+  - unordered_map: equal compared keys only; it now also compares the mapped
+    values, via the new set_value_equal hook (memcmp for POD pairs).
 
   Fuzzing:
   - make fuzz: libFuzzer harnesses (tests/fuzz/) for every container plus

@@ -364,14 +364,16 @@ static inline E *JOIN(A, _insert_entry)(A *self, TK key, T value, bool assign, b
     *inserted = true;
     return &self->entries[slot];
 }
-// Inserts, or replaces the value of an existing key. True if newly inserted.
+// std semantics: an existing key keeps its value. True if newly inserted.
 static inline bool JOIN(A, insert)(A *self, TK key, T value)
 {
     bool inserted;
-    JOIN(A, _insert_entry)(self, key, value, true, &inserted);
+    JOIN(A, _insert_entry)(self, key, value, false, &inserted);
     return inserted;
 }
-static inline bool JOIN(A, insert_or_assign)(A *self, TK key, T value) { return JOIN(A, insert)(self, key, value); }
+static inline bool JOIN(A, insert_or_assign)(A *self, TK key, T value) {
+    bool inserted; JOIN(A, _insert_entry)(self, key, value, true, &inserted); return inserted;
+}
 // std semantics: an existing key keeps its value. Returns the key's entry.
 static inline I JOIN(A, emplace)(A *self, TK key, T *value)
 {
@@ -379,7 +381,7 @@ static inline I JOIN(A, emplace)(A *self, TK key, T *value)
     return JOIN(A, _iter)(self, JOIN(A, _insert_entry)(self, key, *value, false, &inserted));
 }
 static inline I JOIN(A, emplace_hint)(I *pos, TK key, T *value) { return JOIN(A, emplace)(pos->container, key, value); }
-// Inserts (replacing) every entry from range up to its end, from another map.
+// Inserts (std: existing keys keep their value) every entry from range up to its end, from another map.
 static inline void JOIN(A, insert_range)(A *self, I *range)
 {
     if (range->container == self)

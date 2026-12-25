@@ -125,6 +125,9 @@ typedef struct A
     size_t (*hash)(T *);
 #endif
     int (*equal)(T *, T *);
+#ifdef CTL_UMAP
+    int (*value_equal)(T *, T *); // optional: compares the mapped values
+#endif
 #if CTL_USET_SECURITY_COLLCOUNTING == 4
     bool is_sorted_vector;
 #elif CTL_USET_SECURITY_COLLCOUNTING == 5
@@ -612,16 +615,23 @@ static inline A JOIN(A, init_from)(A *copy)
     self.hash = copy->hash;
 #endif
     self.equal = copy->equal;
+#ifdef CTL_UMAP
+    self.value_equal = copy->value_equal;
+#endif
     return self;
 }
 
 static inline A JOIN(A, _init_like)(A *source)
 {
 #ifdef CTL_USET_STATIC_HASH
-    return JOIN(A, init)(source->equal);
+    A self = JOIN(A, init)(source->equal);
 #else
-    return JOIN(A, init)(source->hash, source->equal);
+    A self = JOIN(A, init)(source->hash, source->equal);
 #endif
+#ifdef CTL_UMAP
+    self.value_equal = source->value_equal;
+#endif
+    return self;
 }
 
 static inline void JOIN(A, rehash)(A *self, size_t desired_count)
@@ -1284,10 +1294,35 @@ static inline int JOIN(A, equal)(A *self, A *other)
     if (self->size != other->size)
         return 0;
     foreach (A, self, it)
+#ifdef CTL_UMAP
+    {
+        B *found = JOIN(A, find_node)(other, *it.ref);
+        if (!found)
+            return 0;
+        if (self->value_equal)
+        {
+            if (!self->value_equal(&found->value, it.ref))
+                return 0;
+        }
+#ifdef POD
+        else if (memcmp(&found->value, it.ref, sizeof(T)) != 0)
+            return 0;
+#endif
+    }
+#else
         if (!JOIN(A, find_node)(other, *it.ref))
             return 0;
+#endif
     return 1;
 }
+
+#ifdef CTL_UMAP
+// std::unordered_map operator== also compares the mapped values.
+static inline void JOIN(A, set_value_equal)(A *self, int (*value_equal)(T *, T *))
+{
+    self->value_equal = value_equal;
+}
+#endif
 
 static inline void JOIN(A, swap)(A *self, A *other)
 {

@@ -42,6 +42,8 @@ int main(void)
     for (int i = 0; i < 256; i++)
         assert(*hmap_int_int_find(&map, i) == i * 2);
     assert(!hmap_int_int_insert(&map, 4, 99));
+    assert(*hmap_int_int_find(&map, 4) == 8);
+    assert(!hmap_int_int_insert_or_assign(&map, 4, 99));
     assert(*hmap_int_int_find(&map, 4) == 99);
     assert(hmap_int_int_erase(&map, 4));
     assert(!hmap_int_int_contains(&map, 4));
@@ -184,7 +186,9 @@ int main(void)
     for (int i = 0; i < 100; i++)
         assert(hmap_int_int_insert(&w, i, i));
     assert(w.size == 100);
-    assert(!hmap_int_int_insert(&w, 105, 7)); // assigns key 5
+    assert(!hmap_int_int_insert(&w, 105, 7)); // keeps key 5
+    assert(*hmap_int_int_find(&w, 5) == 5);
+    assert(!hmap_int_int_insert_or_assign(&w, 105, 7)); // assigns key 5
     assert(w.size == 100);
     assert(*hmap_int_int_find(&w, 5) == 7);
     assert(*hmap_int_int_find(&w, 205) == 7);
@@ -206,6 +210,8 @@ int main(void)
     for (int i = 0; i < 256; i++)
         assert(*hmap_charp_int_find(&smap, buf[i]) == i);
     assert(!hmap_charp_int_insert(&smap, buf[4], 99));
+    assert(*hmap_charp_int_find(&smap, buf[4]) == 4);
+    assert(!hmap_charp_int_insert_or_assign(&smap, buf[4], 99));
     assert(*hmap_charp_int_find(&smap, buf[4]) == 99);
     assert(hmap_charp_int_erase(&smap, buf[4]));
     assert(!hmap_charp_int_contains(&smap, buf[4]));

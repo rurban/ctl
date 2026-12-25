@@ -4,8 +4,8 @@
 #define __CTL_H__
 
 // release date as YYYYMM, always > 202000 (the old glouw ctl is lower)
-#define CTL_VERSION 202612
-#define CTL_VERSION_STRING "4.0"
+#define CTL_VERSION 202613
+#define CTL_VERSION_STRING "4.1"
 
 #include <stdint.h>
 #include <stdlib.h>

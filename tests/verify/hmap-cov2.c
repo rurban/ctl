@@ -25,10 +25,10 @@ int main(void)
     hmap_int_int_merge(&a, &b);
     assert(a.size == 2 && *hmap_int_int_at(&a, k1) == 1 && *hmap_int_int_at(&a, k2) == 2);
     assert(b.size == 1 && *hmap_int_int_at(&b, k1) == 5);
-    // insert_range replaces
+    // insert_range keeps existing keys
     hmap_int_int_it r = hmap_int_int_begin(&b);
     hmap_int_int_insert_range(&a, &r);
-    assert(a.size == 2 && *hmap_int_int_at(&a, k1) == 5);
+    assert(a.size == 2 && *hmap_int_int_at(&a, k1) == 1);
     assert(hmap_int_int_reserve(&a, 10));
     assert(a.capacity * a.max_load_factor >= 10);
     assert(hmap_int_int_rehash(&b, 16) && b.capacity >= 16);

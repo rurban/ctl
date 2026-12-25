@@ -25,10 +25,10 @@ int main(void)
     swiss_int_int_merge(&a, &b);
     assert(a.size == 2 && *swiss_int_int_at(&a, k1) == 1 && *swiss_int_int_at(&a, k2) == 2);
     assert(b.size == 1 && *swiss_int_int_at(&b, k1) == 5);
-    // insert_range replaces
+    // insert_range keeps existing keys
     swiss_int_int_it r = swiss_int_int_begin(&b);
     swiss_int_int_insert_range(&a, &r);
-    assert(a.size == 2 && *swiss_int_int_at(&a, k1) == 5);
+    assert(a.size == 2 && *swiss_int_int_at(&a, k1) == 1);
     assert(swiss_int_int_reserve(&a, 10));
     assert(a.capacity * a.max_load_factor >= 10);
     assert(swiss_int_int_rehash(&b, 16) && b.capacity >= 16);

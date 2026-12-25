@@ -2,8 +2,7 @@
    ctl/hashmap.h (identical API) with int keys and values.
    Define before including: FZ_A (e.g. swiss_int_int), FZ_INIT(hash, equal)
    returning a fresh map (hash NULL: the container's default), FZ_RUN.
-   Model: std::unordered_map<int, int>. Deviations from the STL modelled here:
-   insert and insert_range replace the value of an existing key.
+   Model: std::unordered_map<int, int>.
    SPDX-License-Identifier: MIT */
 
 #define FZ_IT JOIN(FZ_A, it)
@@ -84,12 +83,16 @@ static void FZ_RUN(fuzz_in *in)
         switch (op)
         {
         case 0:
-        case 1: { // insert / insert_or_assign: replace
+        case 1: { // insert keeps, insert_or_assign replaces
             int k = fuzz_int(in, R), v = fuzz_int(in, 1000);
             if (full) break;
-            bool r = op ? FZ_F(insert_or_assign)(a, k, v) : FZ_F(insert)(a, k, v);
-            FUZZ_ASSERT(r == !ma.count(k));
-            ma[k] = v;
+            if (op)
+            {
+                FUZZ_ASSERT(FZ_F(insert_or_assign)(a, k, v) == !ma.count(k));
+                ma[k] = v;
+            }
+            else
+                FUZZ_ASSERT(FZ_F(insert)(a, k, v) == ma.insert({k, v}).second);
             break;
         }
         case 2: { // emplace: keeps
@@ -162,7 +165,7 @@ static void FZ_RUN(fuzz_in *in)
             FUZZ_ASSERT(n == ma.count(k));
             break;
         }
-        case 8: { // insert_range from b at an advanced position: replace
+        case 8: { // insert_range from b at an advanced position: keeps
             if (ma.size() + mb.size() > FUZZ_MAX_SIZE) break;
             size_t j = fuzz_index(in, mb.size() + 1);
             auto o = fz_order(b);
@@ -171,7 +174,7 @@ static void FZ_RUN(fuzz_in *in)
                 FZ_F(it_next)(&r);
             FZ_F(insert_range)(a, &r);
             for (size_t i = j; i < o.size(); i++)
-                ma[o[i].first] = o[i].second;
+                ma.insert(o[i]);
             break;
         }
         case 9: { // insert_range from itself is a no-op
@@ -240,7 +243,7 @@ static void FZ_RUN(fuzz_in *in)
             if (mc.size() < FUZZ_MAX_SIZE)
             {
                 FZ_F(insert)(&c, k, 1);
-                mc[k] = 1;
+                mc.insert({k, 1});
                 fz_check(&c, mc);
                 fz_check(a, ma);
             }
@@ -297,7 +300,7 @@ static void FZ_RUN(fuzz_in *in)
             for (int i = 0; i < n && ma.size() < FUZZ_MAX_SIZE; i++)
             {
                 FZ_F(insert)(a, k + i, i);
-                ma[k + i] = i;
+                ma.insert({k + i, i});
             }
             break;
         }
