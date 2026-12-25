@@ -157,10 +157,10 @@ TESTS += tests/func/test_u8string
 tests/func/test_u8string: tests/func/test_u8string.c .cflags ${H} tests/test.h
 	${CC} ${CFLAGS} ${U8STR_CFLAGS} -o $@ $@.c ${U8STR_LIBS}
 
-# u8ident.h needs libu8ident >= 0.5.3, or with U8ID_BACKEND=u8ident_c its
+# u8ident.h needs libu8ident >= 0.6, or with U8ID_BACKEND=u8ident_c its
 # libu8ident_c, which cannot normalize for u8string.h: with libunistring only.
 .ifndef U8ID_BACKEND
-U8ID_BACKEND != { pkg-config --atleast-version=0.5.3 libu8ident 2>/dev/null && echo u8ident; } || true
+U8ID_BACKEND != { pkg-config --atleast-version=0.6 libu8ident 2>/dev/null && echo u8ident; } || true
 .endif
 U8ID_LIBS =
 .if ${U8ID_BACKEND} == "u8ident" && ${U8STR_BACKEND} != ""
@@ -299,6 +299,9 @@ VERIFY_TIMEOUT_umap-1 = ${VERIFY_TIMEOUT_SLOW}
 VERIFY_TIMEOUT_btst-1 = ${VERIFY_TIMEOUT_SLOW}
 VERIFY_TIMEOUT_ivec-cov4 = ${VERIFY_TIMEOUT_SLOW}
 VERIFY_TIMEOUT_btst-cov6 = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_u8id-append = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_u8id-append-bad = ${VERIFY_TIMEOUT_SLOW}
+VERIFY_TIMEOUT_u8id-append4 = ${VERIFY_TIMEOUT_SLOW}
 .for s in btst-iter btst-iter-prev btst-iter-pos btst-iter-adv btst-iter-dist \
   btst-iter-range btst-iter-range2
 VERIFY_TIMEOUT_${s} = ${VERIFY_TIMEOUT_SLOW}

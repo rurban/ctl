@@ -200,10 +200,10 @@ ifneq ($(U8STR_LIBS),)
 TESTS += tests/func/test_u8string
 endif
 
-# u8ident.h needs libu8ident >= 0.5.3, or with U8ID_BACKEND=u8ident_c its
+# u8ident.h needs libu8ident >= 0.6, or with U8ID_BACKEND=u8ident_c its
 # libu8ident_c, which cannot normalize for u8string.h: with libunistring only.
 ifeq ($(U8ID_BACKEND),)
-U8ID_BACKEND := $(shell pkg-config --atleast-version=0.5.3 libu8ident 2>/dev/null && echo u8ident)
+U8ID_BACKEND := $(shell pkg-config --atleast-version=0.6 libu8ident 2>/dev/null && echo u8ident)
 endif
 ifeq ($(U8ID_BACKEND),u8ident)
 U8ID_CFLAGS := $(shell pkg-config --cflags libu8ident)
@@ -294,7 +294,8 @@ VERIFY_UNWIND ?= 6
 VERIFY_TIMEOUT ?= 120
 # tests known to need more than VERIFY_TIMEOUT per checker run
 VERIFY_SLOW = $(addprefix tests/verify/, uset-1 umap-1 ivec-cov4 btst-1 btst-cov6 btst-iter btst-iter-prev \
-  btst-iter-pos btst-iter-adv btst-iter-dist btst-iter-range btst-iter-range2)
+  btst-iter-pos btst-iter-adv btst-iter-dist btst-iter-range btst-iter-range2 \
+  u8id-append u8id-append-bad u8id-append4)
 VERIFY_TIMEOUT_SLOW ?= 600
 $(VERIFY_SLOW): VERIFY_TIMEOUT = $(VERIFY_TIMEOUT_SLOW)
 # sorting 3 values recurses at most 3 deep: unwind 4 is complete (checked

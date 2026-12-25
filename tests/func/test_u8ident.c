@@ -5,7 +5,7 @@
 
 #include <stdbool.h>
 
-// Behaviour the specification demands, which libu8ident 0.5.3 does not have.
+// Behaviour the specification demands, which libu8ident 0.6 does not have.
 // -DTEST_U8ID_STRICT asserts it.
 #ifndef SPEC_BUG
 # ifdef TEST_U8ID_STRICT
@@ -39,20 +39,15 @@
 #define RUNIC "\xE1\x9A\xA0"       // U+16A0, an Excluded script
 #define SYRIAC "\xDC\x90"          // U+0710, a Limited Use script
 
-// ' - . and : are Allowed, but no identifier characters of UAX #31.
-// libu8ident 0.5.3 has them, libu8ident_c not.
+// The medial characters of UAX #31 are valid between two others only.
+// U+00B7 is the fifth.
 static bool medial(int c)
 {
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    (void)c;
-    return false;
-#else
     return c == '\'' || c == '-' || c == '.' || c == ':';
-#endif
 }
 
 // The default profile and no contexts but the empty default one.
-// libu8ident 0.5.3 only forgets the scripts of the contexts which were deleted
+// libu8ident 0.6 only forgets the scripts of the contexts which were deleted
 // with u8id_free_ctx, the last one first: so the tests do that.
 static void fresh(void)
 {
@@ -193,7 +188,8 @@ static void test_rule_xid(void)
     rejected("\xEF\xAC\x81", U8ID_ERR_XID);     // U+FB01 ligature fi
     rejected("a\xE2\x80\xAE", U8ID_ERR_XID);    // U+202E right-to-left override
 
-    // Pure ASCII identifiers, [A-Za-z_][A-Za-z0-9_]*, are always valid. And no other pure ASCII.
+    // Pure ASCII identifiers, [A-Za-z_][A-Za-z0-9_]*(['.:-][A-Za-z0-9_]+)*, are always valid.
+    // And no other pure ASCII.
     fresh();
     for (int c1 = 1; c1 < 128; c1++)
     {
@@ -201,37 +197,47 @@ static void test_rule_xid(void)
         char s[4];
         s[0] = (char)c1;
         s[1] = '\0';
-        if (medial(c1))
-            SPEC_BUG(u8id_check(s) == U8ID_ERR_XID);
-        else
-            assert(u8id_check(s) == (start ? U8ID_EOK : U8ID_ERR_XID));
+        assert(u8id_check(s) == (start ? U8ID_EOK : U8ID_ERR_XID));
         s[2] = '\0';
         for (int c2 = 1; c2 < 128; c2++)
         {
             const bool cont = (c2 >= 'A' && c2 <= 'Z') || (c2 >= 'a' && c2 <= 'z') || c2 == '_' ||
                               (c2 >= '0' && c2 <= '9');
             s[1] = (char)c2;
-            if (medial(c1) || medial(c2))
-                SPEC_BUG(u8id_check(s) == U8ID_ERR_XID);
-            else
-                assert(u8id_check(s) == (start && cont ? U8ID_EOK : U8ID_ERR_XID));
+            assert(u8id_check(s) == (start && cont ? U8ID_EOK : U8ID_ERR_XID));
         }
     }
     for (int c = 1; c < 128; c++)
     {
         const bool cont = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || (c >= '0' && c <= '9');
         char s[4] = {'a', (char)c, 'b', '\0'};
-        if (medial(c))
-            SPEC_BUG(u8id_check(s) == U8ID_ERR_XID);
-        else
-            assert(u8id_check(s) == (cont ? U8ID_EOK : U8ID_ERR_XID));
+        assert(u8id_check(s) == (cont || medial(c) ? U8ID_EOK : U8ID_ERR_XID));
     }
-    // U+00B7 middle dot: Allowed, and a continue character
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    fresh();
-    SPEC_BUG(u8id_check("a\xC2\xB7" "b") == U8ID_EOK);
-#else
-    accepted("a\xC2\xB7" "b");
+    // medials: between two others only
+    accepted("a:b:c");
+    accepted("a-b.c'd:e_f");
+    accepted("a-1");
+    accepted("a\xC2\xB7" "b"); // U+00B7 middle dot
+    accepted("caf\xC3\xA9-\xC3\xA9t\xC3\xA9");
+    {
+        static const char *const misplaced[] = {"-",  ":a", "-a", "'1", "a:", "a-b-", "_-",   "a::b",
+                                                "a--b", "a-.b", "\xC2\xB7", "\xC2\xB7" "a", "a\xC2\xB7",
+                                                "a\xC2\xB7\xC2\xB7" "b", "a-\xC2\xB7" "b", "\xC3\xA9-"};
+        for (size_t i = 0; i < sizeof misplaced / sizeof *misplaced; i++)
+        {
+            fresh();
+            assert(u8id_check(misplaced[i]) == U8ID_ERR_XID);
+        }
+    }
+    // and they do not take part in the normalization
+#ifndef CTL_U8ID_LIBU8IDENT_C // which rejects all combining marks
+    {
+        fresh();
+        assert(u8id_check("e" ACUTE "-e" ACUTE) == U8ID_EOK_NORM);
+        u8id a = u8id_init("e" ACUTE "-e" ACUTE);
+        assert(u8id_valid(&a) && u8id_normalized(&a) && u8id_compare(&a, "\xC3\xA9-\xC3\xA9") == 0);
+        u8id_free(&a);
+    }
 #endif
 }
 
@@ -1306,9 +1312,7 @@ static void test_ill_formed(void)
         const char byte[2] = {(char)c, '\0'};
         const bool start = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
         a = u8id_init_n(byte, 1);
-        if (medial(c))
-            SPEC_BUG(!u8id_valid(&a) && u8id_error(&a) == U8ID_ERR_XID);
-        else if (start)
+        if (start)
             assert(u8id_valid(&a) && u8id_size(&a) == 1 && u8id_front(&a) == (char32_t)c);
         else
             invalid(&a, c == 0 || c >= 0x80 ? U8ID_ERR_ENCODING : U8ID_ERR_XID);
@@ -1404,7 +1408,7 @@ static void test_long(void)
 #ifdef CTL_U8ID_LIBU8IDENT_C
     invalid(&b, U8ID_ERR_XID); // does not normalize
 #else
-    // libu8ident 0.5.3 has not more than 4 marks in an identifier
+    // libu8ident 0.6 has not more than 4 marks in an identifier
     SPEC_BUG(u8id_valid(&b) && u8id_normalized(&b));
     SPEC_BUG(u8id_size(&b) == 2 * M && u8id_length(&b) == M);
     SPEC_BUG(u8id_equal(&a, &b) && u8id_hash(&a) == u8id_hash(&b));
@@ -1429,7 +1433,7 @@ static void test_long(void)
     assert(u8id_size(&b) == 2 * M + 2 && u8id_length(&b) == M + 1 && u8id_back(&b) == 0xE9);
     assert(memcmp(u8id_c_str(&b), nfc, 2 * M) == 0);
     u8id_free(&b);
-    // 513 bytes, 512 in NFC: libu8ident 0.5.3 normalizes up to 512 bytes itself
+    // 513 bytes, 512 in NFC: libu8ident 0.6 normalizes up to 512 bytes itself
     memcpy(nfd, nfc, 2 * S - 2);
     strcpy(nfd + 2 * S - 2, "e" ACUTE);
     u8id_free(&a);

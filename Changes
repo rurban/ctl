@@ -74,7 +74,9 @@ Revision history for CTL, the C Container Template library
     Either valid, checked by libu8ident with the Moderately Restrictive
     profile and stored NFC-normalized, or empty with the error. Ill-formed
     UTF-8 is rejected, comparison is by bytes, scripts are remembered per
-    context. Needs libu8ident 0.5.3, or libu8ident_c. See docs/u8ident.md.
+    context. The medials ' - . : and U+00B7 are valid between two other
+    characters only, as in a:b:c. Needs libu8ident 0.6, or libu8ident_c.
+    See docs/u8ident.md.
 
   Tests:
   - STL-comparison tests for all remaining x cells of vector, string,

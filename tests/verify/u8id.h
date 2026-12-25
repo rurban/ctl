@@ -9,7 +9,9 @@
    * '_' starts and continues, ASCII digits continue; both have no script
    * U+030A COMBINING RING ABOVE (CC 8A) continues after a letter or another
      mark, else U8ID_ERR_COMBINE. It has no script.
-   * everything else, and a digit at the start: U8ID_ERR_XID
+   * everything else, and a digit at the start: U8ID_ERR_XID. So also the
+     medials ' - . : and U+00B7 (C2 B7), as libu8ident_c: u8ident checks their
+     place itself, and passes them as '_'.
    * Latin and Cyrillic in one context: U8ID_ERR_SCRIPTS. Only the scripts of
      accepted identifiers are remembered.
    * 'A' U+030A is valid but not NFC: U8ID_EOK_NORM with U+00C5, the pair of
@@ -194,6 +196,17 @@ static inline enum u8id_errors verify_id_expect(const unsigned char *s, size_t n
             cp[k] = ((char32_t)(s[i] & 0x1F) << 6) | (s[i + 1] & 0x3F), i += 2;
         else
             cp[k] = 0xFFFF, i += 3; // not in the model: the value does not matter
+    }
+    // 0. the medials are valid between two others only, like a '_' there.
+    // In 3 bytes only one can be.
+    for (size_t j = 0; j < k; j++)
+    {
+        if (cp[j] == '\'' || cp[j] == '-' || cp[j] == '.' || cp[j] == ':' || cp[j] == 0xB7)
+        {
+            if (j == 0 || j + 1 == k)
+                return U8ID_ERR_XID;
+            cp[j] = '_';
+        }
     }
     // 1. the characters
     for (size_t j = 0; j < k; j++)

@@ -1,8 +1,8 @@
 /* libFuzzer harness: u8id (ctl/u8ident.h) as specified in docs/u8ident.md.
    The verdict of libu8ident has no independent oracle. Asserted are:
    - a partial model: strict well-formedness (Unicode Table 3-7, no NUL), the
-     ASCII identifiers [A-Za-z_][A-Za-z0-9_]*, a shadow std::string per
-     object, the set of contexts and the profile;
+     ASCII identifiers [A-Za-z_][A-Za-z0-9_]* with single medials between, a
+     shadow std::string per object, the set of contexts and the profile;
    - properties: valid <=> not empty <=> error >= 0, stored in NFC,
      re-checking a stored identifier is U8ID_EOK, a rejected modifier changes
      nothing, comparison by bytes, check and init agree.
@@ -23,7 +23,7 @@
 #define MAX_BIG 3000   // libu8ident's default maxlength is 1024
 #define MAX_OPS 64
 
-// --- KNOWN: deviations of libu8ident 0.5.3 from docs/u8ident.md. With 0 the
+// --- KNOWN: deviations of libu8ident 0.6 from docs/u8ident.md. With 0 the
 // harness asserts the spec there, and fails with tests/fuzz/regress/u8ident-<n>.
 
 // KNOWN: u8ident-1. Contexts are a stack, not a set: u8ident_set_ctx (i) and
@@ -50,14 +50,7 @@
 #ifndef KNOWN_MARKS_TOTAL
 #define KNOWN_MARKS_TOTAL 1
 #endif
-// KNOWN: u8ident-5. With U8ID_TR31_ALLOWED the full library accepts the
-// ASCII characters ' - . : and U+00B7 as first character and between two
-// others: "-", ".a", "a-b" and "'1" are U8ID_EOK, "--" and "a-" are not.
-// They are Allowed in UTS #39, but not identifier start or continue
-// characters. libu8ident_c rejects them.
-#ifndef KNOWN_ASCII_PUNCT
-#define KNOWN_ASCII_PUNCT 1
-#endif
+// u8ident-5: the medials at the start and in a row. u8ident rejects them itself.
 // KNOWN: u8ident-8, u8ident-9, u8ident-12. The characters and marks are
 // checked before the normalization, so the stored identifier need not be
 // valid itself, and canonically equivalent strings are not judged alike:
@@ -99,11 +92,9 @@
 // libu8ident_c has the others only: u8ident-1, 2, 13 and 14
 #ifdef CTL_U8ID_LIBU8IDENT_C
 #undef KNOWN_MARKS_TOTAL
-#undef KNOWN_ASCII_PUNCT
 #undef KNOWN_CHECK_BEFORE_NFC
 #undef KNOWN_MARK_START
 #define KNOWN_MARKS_TOTAL 0
-#define KNOWN_ASCII_PUNCT 0
 #define KNOWN_CHECK_BEFORE_NFC 0
 #define KNOWN_MARK_START 0
 #endif
@@ -194,19 +185,38 @@ static bool is_ascii(std::string_view s)
     return true;
 }
 
-// [A-Za-z_][A-Za-z0-9_]*
+// The medial characters ' - . : and U+00B7 are valid between two others only:
+// <Start> <Continue>* (<Medial> <Continue>+)*
+static bool is_medial(char32_t c)
+{
+    return c == '\'' || c == '-' || c == '.' || c == ':' || c == 0xB7;
+}
+static bool medial_misplaced(const std::u32string &cps)
+{
+    bool after = true;
+    for (const char32_t c : cps)
+    {
+        if (is_medial(c) && after)
+            return true;
+        after = is_medial(c);
+    }
+    return after;
+}
+
+// [A-Za-z_][A-Za-z0-9_]*(['.:-][A-Za-z0-9_]+)*
 static bool ascii_ident(std::string_view s)
 {
-    if (s.empty())
-        return false;
+    bool after = true;
     for (size_t i = 0; i < s.size(); i++)
     {
         const char c = s[i];
         const bool letter = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
-        if (!letter && !(i > 0 && c >= '0' && c <= '9'))
+        const bool medial = is_medial((unsigned char)c);
+        if (medial ? after : !letter && !(i > 0 && c >= '0' && c <= '9'))
             return false;
+        after = medial;
     }
-    return true;
+    return !after;
 }
 
 // the combining marks (Mn, Mc) of interesting[]
@@ -256,7 +266,8 @@ enum expect
     ENCODING,     // empty, ill-formed or with NUL: U8ID_ERR_ENCODING
     ASCII_VALID,   // U8ID_EOK
     ASCII_INVALID, // U8ID_ERR_XID
-    MARK_FIRST     // invalid: a combining mark without a base
+    MARK_FIRST,    // invalid: a combining mark without a base
+    MEDIAL         // U8ID_ERR_XID: a medial at the start, the end or after another
 };
 
 static expect expected(std::string_view s, bool in_mixed)
@@ -264,6 +275,8 @@ static expect expected(std::string_view s, bool in_mixed)
     std::u32string cps;
     if (s.empty() || !decode(s, &cps))
         return ENCODING;
+    if (medial_misplaced(cps))
+        return MEDIAL;
     if (!is_ascii(s))
     {
 #ifndef CTL_U8ID_LIBU8IDENT_C
@@ -282,10 +295,6 @@ static expect expected(std::string_view s, bool in_mixed)
         if (profile != 4) // the spec is about profile 4. 1 allows $
             return ANY;
 #endif
-#if KNOWN_ASCII_PUNCT
-        if (s.find_first_of("'-.:") != s.npos)
-            return ANY;
-#endif
         return ASCII_INVALID;
     }
     return in_mixed ? ANY : ASCII_VALID;
@@ -293,7 +302,7 @@ static expect expected(std::string_view s, bool in_mixed)
 
 static void agree(std::string_view in, expect e, bool accepted)
 {
-    if (e == ENCODING || e == ASCII_INVALID || e == MARK_FIRST)
+    if (e == ENCODING || e == ASCII_INVALID || e == MARK_FIRST || e == MEDIAL)
         U8ID_ASSERT(!accepted, in);
     if (e == ASCII_VALID)
         U8ID_ASSERT(accepted, in);
@@ -313,6 +322,8 @@ static void agree_error(std::string_view in, expect e, int err, bool in_mixed)
     if (e == ASCII_VALID)
         U8ID_ASSERT(err == U8ID_EOK, in);
     if (e == ASCII_INVALID && !in_mixed)
+        U8ID_ASSERT(err == U8ID_ERR_XID, in);
+    if (e == MEDIAL)
         U8ID_ASSERT(err == U8ID_ERR_XID, in);
     FUZZ_ASSERT(u8id_error_str((enum u8id_errors)err)[0] != 'u'); // not unknown
 }
@@ -665,9 +676,6 @@ static void do_agree(const std::string &s, unsigned times)
         const enum u8id_errors e3 = fresh_check(r.c_str());
 #if KNOWN_MARKS_TOTAL
         if (e3 != U8ID_ERR_COMBINE)
-#endif
-#if KNOWN_ASCII_PUNCT
-        if (e3 != U8ID_ERR_XID) // a valid "-"
 #endif
 #if KNOWN_SCRIPTS_ORDER
         if (e3 != U8ID_ERR_SCRIPTS) // U+30FC and Cyrillic, but not Cyrillic and U+30FC

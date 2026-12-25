@@ -37,6 +37,17 @@ Moderately Restrictive**, a string is a valid identifier if all of this holds:
    identifier continue characters (UAX #31), and every character has the
    Identifier_Status *Allowed* of UTS #39 (libu8ident's `U8ID_TR31_ALLOWED`).
    Else `U8ID_ERR_XID`.
+
+   The five *medial* characters `'` `-` `.` `:` and U+00B7 MIDDLE DOT are
+   valid between two other characters only, as in UAX #31:
+
+       <Start> <Continue>* (<Medial> <Continue>+)*
+
+   `a:b:c`, `a-b`, `x.y'z` and `a-1` are valid. A medial at the start (`-a`,
+   `:`), at the end (`a-`) or after another one (`a::b`, `a-.b`) is
+   `U8ID_ERR_XID`. u8ident checks this itself, with every backend and
+   profile: the libraries disagree here. A medial has no script and does not
+   take part in the normalization.
 3. All its characters are from Recommended scripts. Else `U8ID_ERR_SCRIPT`.
 4. Its scripts may be mixed only as the profile allows. Else
    `U8ID_ERR_SCRIPTS`. Allowed are:
@@ -95,7 +106,7 @@ extended with `append`, each checking the whole result.
 
 ## Backends
 
-u8ident needs libu8ident 0.5.3 or later, which fixed its normalization: either
+u8ident needs libu8ident 0.6 or later, which fixed its normalization: either
 the full library `-lu8ident`, or **libu8ident_c**, `-lu8ident_c`, its small
 single-file variant with the fixed TR39 profile 4 and NFC, made for compilers.
 Define `CTL_U8ID_LIBU8IDENT_C` before the include for the latter.
@@ -281,7 +292,7 @@ of the stored bytes: usable as key of `unordered_set` and `unordered_map`.
 
 # Known deviations
 
-libu8ident 0.5.3 does not yet do all of the above. The tests keep these cases
+libu8ident 0.6 does not yet do all of the above. The tests keep these cases
 behind `SPEC_BUG` (tests/func/test_u8ident.c, assert them with
 `-DTEST_U8ID_STRICT`) and `KNOWN_` (tests/fuzz/fuzz_u8ident.cc):
 
@@ -291,9 +302,8 @@ behind `SPEC_BUG` (tests/func/test_u8ident.c, assert them with
 * A rejected identifier can leave its scripts in the context.
 * Which scripts may be mixed can depend on their order.
 * At most 4 combining marks in the whole identifier, not in a row.
-* `'`, `-`, `.`, `:` and U+00B7 are accepted, also at the start, and some
-  combining marks alone. `U8ID_ERR_SCRIPT` is not returned with profile 4,
-  such characters are `U8ID_ERR_XID`. Bopomofo is rejected.
+* Some combining marks are accepted alone. `U8ID_ERR_SCRIPT` is not returned
+  with profile 4, such characters are `U8ID_ERR_XID`. Bopomofo is rejected.
 * The characters are checked before normalization: the stored NFC form of a
   valid identifier can be invalid when checked again.
 * libu8ident_c rejects all Hangul syllables and all combining marks.

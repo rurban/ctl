@@ -5,7 +5,7 @@
    its Moderately Restrictive profile and stored NFC-normalized, or empty
    with the reason why not.
 
-   Needs libu8ident >= 0.5.3, -lu8ident. Or define CTL_U8ID_LIBU8IDENT_C for
+   Needs libu8ident >= 0.6, -lu8ident. Or define CTL_U8ID_LIBU8IDENT_C for
    libu8ident_c, -lu8ident_c. Or define CTL_U8ID_CUSTOM and provide the
    functions declared below yourself.
 
@@ -87,8 +87,8 @@ extern "C" {
 }
 # endif
 # if !defined U8IDENT_VERSION_PATCH || \
-    U8IDENT_VERSION_MAJOR * 10000 + U8IDENT_VERSION_MINOR * 100 + U8IDENT_VERSION_PATCH < 503
-#  error "<ctl/u8ident.h> needs libu8ident 0.5.3 or later"
+    U8IDENT_VERSION_MAJOR * 10000 + U8IDENT_VERSION_MINOR * 100 + U8IDENT_VERSION_PATCH < 600
+#  error "<ctl/u8ident.h> needs libu8ident 0.6 or later"
 # endif
 # ifdef CTL_U8ID_LIBU8IDENT_C
 #  define CTL_U8ID_BACKEND "libu8ident_c"
@@ -188,15 +188,58 @@ static inline bool u8id__wellformed(const char *bytes, size_t n)
     return wellformed;
 }
 
+// The byte length of the UAX #31 medial character at s, or 0: ' - . : U+00B7
+static inline size_t u8id__medial(const char *s, size_t n)
+{
+    if (*s == '\'' || *s == '-' || *s == '.' || *s == ':')
+        return 1;
+    return n > 1 && (unsigned char)s[0] == 0xC2 && (unsigned char)s[1] == 0xB7 ? 2 : 0;
+}
+
 // Checks the n well-formed bytes at c_str in the current context. They must
 // be NUL-terminated: libu8ident reads up to the NUL. If valid and not in NFC
 // *norm is the malloc'ed NFC form, else NULL.
 static inline enum u8id_errors u8id__check(const char *c_str, size_t n, char **norm)
 {
     enum u8id_errors err;
+    size_t medials = 0;
+    bool after = true; // at the start or after a medial
     *norm = NULL;
+    // <Start> <Continue>* (<Medial> <Continue>+)*
+    for (size_t i = 0; i < n;)
+    {
+        const size_t m = u8id__medial(&c_str[i], n - i);
+        if (m && after)
+            return U8ID_ERR_XID;
+        after = m != 0;
+        medials += after;
+        i += m ? m : 1;
+    }
+    if (medials && after)
+        return U8ID_ERR_XID;
     u8id__init();
-    err = u8ident_check_buf(c_str, (int)n, norm);
+    if (medials)
+    {
+        // The libraries disagree on the medials, and none has this rule.
+        // A medial between two others is as valid as a _ there.
+        size_t len = 0;
+        char *copy = (char *)malloc(n + 1);
+        if (!copy)
+            return U8ID_ERR_XID;
+        for (size_t i = 0; i < n;)
+        {
+            const size_t m = u8id__medial(&c_str[i], n - i);
+            copy[len++] = m ? '_' : c_str[i];
+            i += m ? m : 1;
+        }
+        copy[len] = '\0';
+        err = u8ident_check_buf(copy, (int)len, norm);
+        free(copy);
+        free(*norm); // of the copy. The medials do not take part in the NFC
+        *norm = NULL;
+    }
+    else
+        err = u8ident_check_buf(c_str, (int)n, norm);
     if (err < 0)
     {
         free(*norm);
