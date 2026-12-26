@@ -61,6 +61,15 @@ int main(void)
         for (; !bvec_it_done(&first); bvec_it_next(&first))
             n++;
         assert(n == 110);
+        // out of range advances to the end
+        first = bvec_it_iter(&v, 5);
+        bvec_it_advance(&first, -6);
+        assert(bvec_it_done(&first));
+        assert(bvec_it_index(&first) == 129);
+        first = bvec_it_iter(&v, 5);
+        bvec_it_advance(&first, 125);
+        assert(bvec_it_done(&first));
+        assert(bvec_it_index(&first) == 129);
         bvec_it it = bvec_it_iter(&v, 5);
         bool b = bvec_it_ref(&it);
         bvec_it_flip(&it);
@@ -75,6 +84,11 @@ int main(void)
     bvec_flip_at(&c, 100);
     assert(!bvec_equal(&c, &v));
     bvec_flip_at(&c, 100);
+    assert(bvec_equal(&c, &v));
+    // differs in the last, partial word only
+    bvec_flip_at(&c, 128);
+    assert(!bvec_equal(&c, &v));
+    bvec_flip_at(&c, 128);
     assert(bvec_equal(&c, &v));
     bvec e = bvec_init_from(&v);
     assert(bvec_empty(&e));

@@ -195,16 +195,6 @@ static inline A *JOIN(A, copy_range)(GI *range, A *out)
 #if defined(CTL_LIST) || defined(CTL_VEC) || defined(CTL_STR) || defined(CTL_DEQ)
 // set/uset have optimized implementations.
 
-static inline int JOIN(A, _found)(A *a, T *ref)
-{
-#ifdef CTL_STR
-    return strchr(a->vector, *ref) ? 1 : 0;
-#else
-    JOIN(A, it) iter = JOIN(A, find)(a, *ref);
-    return !JOIN(I, done)(&iter);
-#endif
-}
-
 /* These require sorted containers via operator< and push_back. */
 
 /*
@@ -305,17 +295,9 @@ static inline A JOIN(A, intersection_range)(I *r1, GI *r2)
 
 static inline A JOIN(A, intersection)(A *a, A *b)
 {
-#if 0
-    A self = JOIN(A, init_from)(a);
-    foreach(A, a, it)
-        if(JOIN(A, _found)(b, it.ref))
-            JOIN(A, inserter)(&self, self.copy(it.ref));
-    return self;
-#else
     JOIN(A, it) r1 = JOIN(A, begin)(a);
     JOIN(A, it) r2 = JOIN(A, begin)(b);
     return JOIN(A, intersection_range)(&r1, &r2);
-#endif
 }
 #endif // LIST, VEC, STR, DEQ
 
@@ -386,34 +368,15 @@ static inline A JOIN(A, symmetric_difference_range)(I *r1, GI *r2)
 #if defined(CTL_LIST) || defined(CTL_VEC) || defined(CTL_STR) || defined(CTL_DEQ)
 static inline A JOIN(A, difference)(A *a, A *b)
 {
-#if 0
-    A self = JOIN(A, init_from)(a);
-    foreach(A, a, it)
-        if(!JOIN(A, _found)(b, it.ref))
-            JOIN(A, inserter)(&self, self.copy(it.ref));
-    return self;
-#else
     JOIN(A, it) r1 = JOIN(A, begin)(a);
     JOIN(A, it) r2 = JOIN(A, begin)(b);
     return JOIN(A, difference_range)(&r1, &r2);
-#endif
 }
 static inline A JOIN(A, symmetric_difference)(A *a, A *b)
 {
-#if 0
-    A self = JOIN(A, init_from)(a);
-    foreach(A, a, it1)
-        if(!JOIN(A, _found)(b, it1.ref))
-            JOIN(A, inserter)(&self, self.copy(it1.ref));
-    foreach(A, b, it2)
-        if(!JOIN(A, _found)(a, it2.ref))
-            JOIN(A, inserter)(&self, self.copy(it2.ref));
-    return self;
-#else
     JOIN(A, it) r1 = JOIN(A, begin)(a);
     JOIN(A, it) r2 = JOIN(A, begin)(b);
     return JOIN(A, symmetric_difference_range)(&r1, &r2);
-#endif
 }
 
 #endif // LIST, VEC, STR, DEQ
@@ -1065,7 +1028,7 @@ static inline I JOIN(A, search_n)(A *self, size_t count, T value)
     {
         if (self->free)
             self->free(&value);
-        return count ? JOIN(A, end)(self) : JOIN(A, begin)(self);
+        return JOIN(A, end)(self);
     }
     I range = JOIN(A, begin)(self);
     return *JOIN(A, search_n_range)(&range, count, value);

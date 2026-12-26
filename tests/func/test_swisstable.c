@@ -147,6 +147,21 @@ int main(void) {
     assert(a.size == 21 && swiss_int_int_contains(&a, 2) && !swiss_int_int_contains(&a, 11));
     for (int i = 10; i < 50; i += 2) assert(*swiss_int_int_at(&a, i) == i);
 
+    // end: where the iteration stops
+    swiss_int_int_it end = swiss_int_int_end(&a);
+    assert(swiss_int_int_it_done(&end));
+    swiss_int_int_it ai = swiss_int_int_begin(&a);
+    assert(ai.entry != end.entry);
+    size_t aseen = 0;
+    for (; !swiss_int_int_it_done(&ai); swiss_int_int_it_next(&ai)) aseen++;
+    assert(aseen == a.size);
+    assert(ai.entry == end.entry && ai.container == end.container);
+    // empty: begin is end
+    swiss_int_int_clear(&a);
+    ai = swiss_int_int_begin(&a);
+    end = swiss_int_int_end(&a);
+    assert(ai.entry == end.entry);
+
     swiss_int_int_free(&a);
     swiss_int_int_free(&b);
 }

@@ -83,3 +83,12 @@ a.out
 !/tests/fuzz/*.h
 !/tests/fuzz/*.hh
 !/tests/fuzz/regress/
+*.gcda
+*.gcno
+*.gcov
+/tests/func/test_algorithm_cov
+/tests/func/test_hash_funcs
+/tests/func/test_list_c
+/tests/func/test_seq_coverage
+/tests/func/test_seq_noassert
+/tests/func/test_unordered_set_api

@@ -733,6 +733,7 @@ static void test_error_str(void)
     static const enum u8id_errors errors[] = {
         U8ID_EOK,          U8ID_EOK_NORM,     U8ID_ERR_XID,     U8ID_ERR_SCRIPT,
         U8ID_ERR_SCRIPTS,  U8ID_ERR_ENCODING, U8ID_ERR_COMBINE, U8ID_ERR_CONFUS,
+        U8ID_EOK_WARN_CONFUS, U8ID_EOK_NORM_WARN_CONFUS,
     };
     assert(U8ID_EOK == 0 && U8ID_EOK_NORM == 1 && U8ID_ERR_XID == -1 && U8ID_ERR_SCRIPT == -2);
     assert(U8ID_ERR_SCRIPTS == -3 && U8ID_ERR_ENCODING == -4 && U8ID_ERR_COMBINE == -5 && U8ID_ERR_CONFUS == -6);
@@ -1394,6 +1395,47 @@ static void test_long(void)
     free(nfc);
 }
 
+// Without any u8id_set_profile the first check selects the default profile 4.
+// Must run first: the profile is global state.
+static void test_default_profile(void)
+{
+    u8id a;
+    assert(u8id_check("_x") == U8ID_EOK);
+    assert(u8id_check("a" THAI) == U8ID_EOK); // not with the profiles 2 and 3
+    assert(u8id_check(CYRILLIC) == U8ID_ERR_SCRIPTS);
+    assert(u8id_check(RUNIC) == U8ID_ERR_SCRIPT);
+    a = u8id_init(CAFE_NFD);
+    is(&a, CAFE_NFC);
+    u8id_free(&a);
+}
+
+// The state of libu8ident is shared by the whole program: another source file
+// may include <ctl/u8string.h> with CTL_U8STR_LIBU8IDENT, and normalize to
+// another form than NFC. That resets the library and marks the profile, as here.
+#if !defined CTL_U8STR_LIBU8IDENT && !defined CTL_U8ID_CUSTOM && !defined CTL_U8ID_LIBU8IDENT_C
+static void test_shared_state(void)
+{
+    u8id a;
+    assert(u8id_set_profile(2));
+    assert(u8id_check("a" THAI) == U8ID_ERR_SCRIPTS);
+    assert(ctl_u8ident_profile_ == 2 && ctl_u8ident_norm_ == (int)U8ID_NFC);
+    assert(u8ident_init(U8ID_PROFILE_DEFAULT, U8ID_NFD, 0) == 0);
+    ctl_u8ident_norm_ = (int)U8ID_NFD;
+    ctl_u8ident_profile_ = -ctl_u8ident_profile_;
+    // the next check selects profile 2, NFC and the Allowed characters again
+    assert(u8id_check("a" THAI) == U8ID_ERR_SCRIPTS);
+    assert(ctl_u8ident_profile_ == 2 && ctl_u8ident_norm_ == (int)U8ID_NFC);
+    assert(u8id_check("\xC2\xAA") == U8ID_ERR_XID);
+    assert(u8id_check(CAFE_NFD) == U8ID_EOK_NORM);
+    a = u8id_init(CAFE_NFD);
+    is(&a, CAFE_NFC);
+    assert(u8id_normalized(&a));
+    u8id_free(&a);
+    assert(u8id_set_profile(4));
+    assert(u8id_check("a" THAI) == U8ID_EOK);
+}
+#endif
+
 // u8string normalizes with libu8ident too: to another form than NFC it
 // initializes the library again. u8ident then selects its profile again.
 #ifdef CTL_U8STR_LIBU8IDENT
@@ -1464,6 +1506,7 @@ static void test_u8string_backend(void)
 
 int main(void)
 {
+    test_default_profile();
     test_synopsis();
     test_rule_encoding();
     test_rule_xid();
@@ -1485,6 +1528,9 @@ int main(void)
     test_long();
 #ifdef CTL_U8STR_LIBU8IDENT
     test_u8string_backend();
+#endif
+#if !defined CTL_U8STR_LIBU8IDENT && !defined CTL_U8ID_CUSTOM && !defined CTL_U8ID_LIBU8IDENT_C
+    test_shared_state();
 #endif
 #ifndef CTL_U8ID_CUSTOM
     u8ident_free();

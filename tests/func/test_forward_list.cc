@@ -315,12 +315,435 @@ static void get_random_iters(slist_digi *a, slist_digi_it *first_a, std::forward
     first_a->end = last_a.node;
 }
 
+static slist_digi slist_of(const std::vector<int> &v)
+{
+    slist_digi a = slist_digi_init();
+    a.equal = digi_equal;
+    a.compare = digi_compare;
+    for (size_t i = v.size(); i > 0; i--)
+        slist_digi_push_front(&a, digi_init(v[i - 1]));
+    return a;
+}
+
+static void expect_slist(slist_digi *a, const std::vector<int> &v)
+{
+    size_t i = 0;
+    assert(!slist_digi_has_cycle(a));
+    foreach(slist_digi, a, it)
+    {
+        assert(i < v.size());
+        assert(*it.ref->value == v[i]);
+        i++;
+    }
+    assert(i == v.size());
+    assert(slist_digi_length(a) == v.size());
+}
+
+// deterministic paths the random sequences with random values seldom reach
+static void test_edge_cases(void)
+{
+    slist_digi a, b;
+    slist_digi_it first, last, pos;
+    slist_digi_node *node;
+    digi key;
+
+    // iterator and node helpers
+    a = slist_of({1, 2, 3, 4});
+    first = slist_digi_begin(&a);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 2);
+    slist_digi_it_range(&first, &last);
+    assert(first.end == last.node);
+    assert(last.end == last.node);
+    assert(slist_digi_it_distance_range(&first) == 2);
+    pos = slist_digi_begin(&a);
+    slist_digi_it_set_pos(&pos, &last);
+    assert(pos.node == last.node);
+    assert(*slist_digi_it_ref(&pos)->value == 3);
+    assert(slist_digi_node_next(a.head) == a.head->next);
+    assert(*slist_digi_node_next(a.head)->value.value == 2);
+    assert(slist_digi_node_next(slist_digi_tail(&a)) == NULL);
+
+    slist_digi_node_insert_after(a.head, digi_init(9));
+    expect_slist(&a, {1, 9, 2, 3, 4});
+    slist_digi_node_insert_after(slist_digi_tail(&a), digi_init(8));
+    expect_slist(&a, {1, 9, 2, 3, 4, 8});
+
+    // insert_after end() only drops the value
+    pos = slist_digi_end(&a);
+    slist_digi_insert_after(&pos, digi_init(6));
+    expect_slist(&a, {1, 9, 2, 3, 4, 8});
+    pos = slist_digi_begin(&a);
+    slist_digi_it_advance(&pos, 5);
+    slist_digi_insert_after(&pos, digi_init(6));
+    expect_slist(&a, {1, 9, 2, 3, 4, 8, 6});
+    slist_digi_erase_after(&a, pos.node);
+    expect_slist(&a, {1, 9, 2, 3, 4, 8});
+
+    // equal: same, differing value, differing length, empty
+    b = slist_digi_copy(&a);
+    assert(slist_digi_equal(&a, &b));
+    *b.head->next->next->value.value = 7;
+    assert(!slist_digi_equal(&a, &b));
+    *b.head->next->next->value.value = 2;
+    slist_digi_pop_front(&b);
+    assert(!slist_digi_equal(&a, &b));
+    assert(!slist_digi_equal(&b, &a));
+    slist_digi_clear(&b);
+    assert(!slist_digi_equal(&a, &b));
+    assert(!slist_digi_equal(&b, &a));
+    assert(slist_digi_equal(&b, &b));
+    slist_digi_free(&b);
+
+    // connect before a non-head node, and after into an empty list
+    slist_digi_connect_before(&a, a.head->next, slist_digi_node_init(digi_init(7)));
+    expect_slist(&a, {1, 7, 9, 2, 3, 4, 8});
+    b = slist_digi_init();
+    slist_digi_connect_after(&b, NULL, slist_digi_node_init(digi_init(5)));
+    expect_slist(&b, {5});
+    slist_digi_free(&b);
+    slist_digi_free(&a);
+
+    // has_cycle and the cycle-safe length
+    a = slist_digi_init();
+    assert(!slist_digi_has_cycle(&a));
+    assert(slist_digi_length(&a) == 0);
+    slist_digi_push_front(&a, digi_init(1));
+    assert(!slist_digi_has_cycle(&a));
+    slist_digi_free(&a);
+    a = slist_of({1, 2, 3, 4, 5});
+    assert(!slist_digi_has_cycle(&a));
+    node = slist_digi_tail(&a);
+    node->next = a.head->next;
+    assert(slist_digi_has_cycle(&a));
+    assert(slist_digi_length(&a) == 0);
+    node->next = a.head; // full circle
+    assert(slist_digi_has_cycle(&a));
+    node->next = NULL;
+    expect_slist(&a, {1, 2, 3, 4, 5});
+    slist_digi_free(&a);
+
+    // resize: grow, clear, grow from empty
+    a = slist_of({1, 2});
+    slist_digi_resize(&a, 4, digi_init(7));
+    expect_slist(&a, {1, 2, 7, 7});
+    slist_digi_resize(&a, 0, digi_init(0));
+    expect_slist(&a, {});
+    slist_digi_resize(&a, 2, digi_init(3));
+    expect_slist(&a, {3, 3});
+    // assign: overwrite and grow, shrink, clear, grow from empty
+    slist_digi_assign(&a, 3, digi_init(6));
+    expect_slist(&a, {6, 6, 6});
+    slist_digi_assign(&a, 1, digi_init(4));
+    expect_slist(&a, {4});
+    slist_digi_assign(&a, 0, digi_init(1));
+    expect_slist(&a, {});
+    slist_digi_assign(&a, 2, digi_init(5));
+    expect_slist(&a, {5, 5});
+    slist_digi_free(&a);
+
+    // remove and erase by value: head, middle and tail matches
+    a = slist_of({1, 2, 1, 3, 1});
+    assert(slist_digi_remove(&a, digi_init(1)) == 3);
+    expect_slist(&a, {2, 3});
+    assert(slist_digi_remove(&a, digi_init(1)) == 0);
+    key = digi_init(2);
+    assert(slist_digi_erase(&a, &key) == 1); // consumes the key
+    expect_slist(&a, {3});
+    slist_digi_free(&a);
+
+    // find
+    a = slist_of({1, 2, 3});
+    key = digi_init(2);
+    pos = slist_digi_find(&a, key);
+    assert(pos.node == a.head->next);
+    assert(*pos.ref->value == 2);
+    *key.value = 4;
+    pos = slist_digi_find(&a, key);
+    assert(slist_digi_it_done(&pos));
+    digi_free(&key);
+    slist_digi_free(&a);
+
+    // merge variants
+    a = slist_digi_init();
+    a.compare = digi_compare;
+    a.equal = digi_equal;
+    b = slist_of({1, 2});
+    slist_digi_merge(&a, &b);
+    expect_slist(&a, {1, 2});
+    expect_slist(&b, {});
+    slist_digi_free(&a);
+    slist_digi_free(&b);
+
+    a = slist_of({1, 3, 5});
+    b = slist_of({0, 2, 3, 4, 6, 7});
+    slist_digi_broken_merge(&a, &b);
+    expect_slist(&a, {0, 1, 2, 3, 3, 4, 5, 6, 7});
+    expect_slist(&b, {});
+    slist_digi_free(&a);
+    a = slist_digi_init();
+    a.compare = digi_compare;
+    a.equal = digi_equal;
+    b = slist_of({2, 4});
+    slist_digi_broken_merge(&a, &b);
+    expect_slist(&a, {2, 4});
+    expect_slist(&b, {});
+    slist_digi_broken_merge(&a, &b); // nothing to merge
+    expect_slist(&a, {2, 4});
+    slist_digi_free(&a);
+    slist_digi_free(&b);
+
+    // sort variants
+    for (int n = 0; n < 40; n++)
+    {
+        std::vector<int> v;
+        for (int i = 0; i < n; i++)
+            v.push_back(TEST_RAND(20));
+        std::vector<int> sorted = v;
+        std::sort(sorted.begin(), sorted.end());
+        a = slist_of(v);
+        slist_digi_fast_sort(&a);
+        expect_slist(&a, sorted);
+        slist_digi_free(&a);
+        a = slist_of(v);
+        slist_digi_stable_sort(&a);
+        expect_slist(&a, sorted);
+        slist_digi_free(&a);
+    }
+    // stable: equal elements keep their order
+    a = slist_of({2, 1, 2, 1});
+    {
+        slist_digi_node *one = a.head->next, *two = a.head;
+        slist_digi_stable_sort(&a);
+        expect_slist(&a, {1, 1, 2, 2});
+        assert(a.head == one);
+        assert(a.head->next->next == two);
+    }
+    slist_digi_free(&a);
+
+    // sort_range from the head, with a tail behind
+    a = slist_of({4, 3, 2, 1, 0});
+    first = slist_digi_begin(&a);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 3);
+    slist_digi_it_range(&first, &last);
+    slist_digi_sort_range(&first);
+    expect_slist(&a, {2, 3, 4, 1, 0});
+    assert(first.node == a.head);
+    assert(*first.ref->value == 2);
+    slist_digi_free(&a);
+
+    // reverse_range from the head and in the middle
+    a = slist_of({1, 2, 3, 4, 5});
+    first = slist_digi_begin(&a);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 3);
+    slist_digi_it_range(&first, &last);
+    slist_digi_reverse_range(&first);
+    expect_slist(&a, {3, 2, 1, 4, 5});
+    assert(first.node == a.head);
+    assert(*first.ref->value == 3);
+    first = slist_digi_begin(&a);
+    slist_digi_it_advance(&first, 2);
+    slist_digi_reverse_range(&first); // until the end
+    expect_slist(&a, {3, 2, 5, 4, 1});
+    assert(*first.ref->value == 5);
+    first = slist_digi_end(&a);
+    slist_digi_reverse_range(&first); // empty
+    expect_slist(&a, {3, 2, 5, 4, 1});
+    slist_digi_free(&a);
+
+    // insert_range, insert_generic: before the head (end() as before_begin), in the middle
+    a = slist_of({3, 4});
+    b = slist_of({1, 2});
+    pos = slist_digi_end(&a);
+    first = slist_digi_begin(&b);
+    slist_digi_insert_range(&pos, &first);
+    expect_slist(&a, {1, 2, 3, 4});
+    expect_slist(&b, {1, 2});
+    pos = slist_digi_begin(&a);
+    first = slist_digi_begin(&b);
+    slist_digi_insert_generic(&pos, &first);
+    expect_slist(&a, {1, 1, 2, 2, 3, 4});
+    pos = slist_digi_begin(&a);
+    first = slist_digi_end(&b); // empty
+    slist_digi_insert_generic(&pos, &first);
+    expect_slist(&a, {1, 1, 2, 2, 3, 4});
+    slist_digi_free(&a);
+    a = slist_digi_init(); // into an empty list
+    pos = slist_digi_end(&a);
+    first = slist_digi_begin(&b);
+    slist_digi_insert_range(&pos, &first);
+    expect_slist(&a, {1, 2});
+
+    // assign_generic
+    slist_digi_free(&b);
+    b = slist_of({7, 8, 9});
+    first = slist_digi_begin(&b);
+    slist_digi_assign_generic(&a, &first);
+    expect_slist(&a, {7, 8, 9});
+    first = slist_digi_begin(&b);
+    slist_digi_it_advance(&first, 2);
+    slist_digi_assign_generic(&a, &first);
+    expect_slist(&a, {9});
+    first = slist_digi_end(&b);
+    slist_digi_assign_generic(&a, &first);
+    expect_slist(&a, {});
+    slist_digi_free(&a);
+    slist_digi_free(&b);
+
+    // merge_range: either range ends first, empty ranges
+    {
+        static const std::vector<int> in1[] = {{1, 3, 5}, {1, 5, 6}, {}, {4}, {}, {2, 2}};
+        static const std::vector<int> in2[] = {{2, 4, 6, 7}, {2}, {1, 2}, {}, {}, {2, 3}};
+        for (size_t i = 0; i < 6; i++)
+        {
+            std::vector<int> merged(in1[i].size() + in2[i].size());
+            std::merge(in1[i].begin(), in1[i].end(), in2[i].begin(), in2[i].end(), merged.begin());
+            a = slist_of(in1[i]);
+            b = slist_of(in2[i]);
+            first = slist_digi_begin(&a);
+            last = slist_digi_begin(&b);
+            slist_digi c = slist_digi_merge_range(&first, &last);
+            expect_slist(&c, merged);
+            expect_slist(&a, in1[i]);
+            expect_slist(&b, in2[i]);
+            slist_digi_free(&c);
+            slist_digi_free(&a);
+            slist_digi_free(&b);
+        }
+    }
+
+    // set algorithms with common elements
+    a = slist_of({1, 2, 3, 5});
+    b = slist_of({2, 3, 4});
+    {
+        slist_digi c = slist_digi_union(&a, &b);
+        expect_slist(&c, {1, 2, 3, 4, 5});
+        slist_digi_free(&c);
+        c = slist_digi_intersection(&a, &b);
+        expect_slist(&c, {2, 3});
+        slist_digi_free(&c);
+        c = slist_digi_difference(&a, &b);
+        expect_slist(&c, {1, 5});
+        slist_digi_free(&c);
+        c = slist_digi_symmetric_difference(&a, &b);
+        expect_slist(&c, {1, 4, 5});
+        slist_digi_free(&c);
+        c = slist_digi_union(&b, &a);
+        expect_slist(&c, {1, 2, 3, 4, 5});
+        slist_digi_free(&c);
+        c = slist_digi_difference(&b, &a);
+        expect_slist(&c, {4});
+        slist_digi_free(&c);
+        c = slist_digi_symmetric_difference(&b, &a);
+        expect_slist(&c, {1, 4, 5});
+        slist_digi_free(&c);
+        c = slist_digi_intersection(&b, &a);
+        expect_slist(&c, {2, 3});
+        slist_digi_free(&c);
+    }
+    expect_slist(&a, {1, 2, 3, 5});
+    expect_slist(&b, {2, 3, 4});
+    slist_digi_free(&a);
+    slist_digi_free(&b);
+
+    // splice_after: before the head, after a node, an empty other
+    a = slist_of({1, 2});
+    b = slist_of({3, 4});
+    slist_digi_splice_after(&a, NULL, &b);
+    expect_slist(&a, {3, 4, 1, 2});
+    expect_slist(&b, {});
+    slist_digi_splice_after(&a, a.head, &b);
+    expect_slist(&a, {3, 4, 1, 2});
+    b = slist_of({5, 6});
+    slist_digi_splice_after(&a, a.head, &b);
+    expect_slist(&a, {3, 5, 6, 4, 1, 2});
+    expect_slist(&b, {});
+    b = slist_of({7});
+    slist_digi_splice_after(&a, slist_digi_tail(&a), &b);
+    expect_slist(&a, {3, 5, 6, 4, 1, 2, 7});
+    slist_digi_splice_after(&b, NULL, &a); // into an empty list
+    expect_slist(&b, {3, 5, 6, 4, 1, 2, 7});
+    expect_slist(&a, {});
+    slist_digi_free(&a);
+    slist_digi_free(&b);
+
+    // unique and unique_range with runs
+    a = slist_of({1, 1, 1, 2, 2, 3});
+    slist_digi_unique(&a);
+    expect_slist(&a, {1, 2, 3});
+    slist_digi_free(&a);
+    a = slist_of({1, 1, 2, 2, 2, 3, 3});
+    first = slist_digi_begin(&a);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 6);
+    slist_digi_it_range(&first, &last);
+    pos = slist_digi_unique_range(&first);
+    expect_slist(&a, {1, 2, 3, 3});
+    assert(pos.node == last.node);
+    assert(pos.node == slist_digi_tail(&a));
+    slist_digi_free(&a);
+
+    // move_range: from the middle to a filled list, from the head to an empty one
+    a = slist_of({1, 2, 3, 4, 5});
+    b = slist_of({9});
+    first = slist_digi_begin(&a);
+    slist_digi_it_advance(&first, 1);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 3);
+    slist_digi_it_range(&first, &last);
+    assert(slist_digi_move_range(&first, &b) == &b);
+    expect_slist(&a, {1, 4, 5});
+    expect_slist(&b, {9, 2, 3});
+    assert(first.node == last.node);
+    assert(slist_digi_move_range(&first, &b) == &b); // empty range
+    expect_slist(&a, {1, 4, 5});
+    expect_slist(&b, {9, 2, 3});
+    slist_digi_free(&b);
+    b = slist_digi_init();
+    first = slist_digi_begin(&a);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 1);
+    slist_digi_it_range(&first, &last);
+    slist_digi_move_range(&first, &b);
+    expect_slist(&a, {4, 5});
+    expect_slist(&b, {1});
+    first = slist_digi_begin(&a); // all until the end
+    slist_digi_move_range(&first, &b);
+    expect_slist(&a, {});
+    expect_slist(&b, {1, 4, 5});
+    first = slist_digi_begin(&a); // from an empty list
+    slist_digi_move_range(&first, &b);
+    expect_slist(&b, {1, 4, 5});
+    slist_digi_free(&a);
+    slist_digi_free(&b);
+
+    // shuffle keeps all elements
+    for (int n = 0; n < 12; n++)
+    {
+        std::vector<int> v;
+        for (int i = 0; i < n; i++)
+            v.push_back(i);
+        a = slist_of(v);
+        for (int i = 0; i < 20; i++)
+        {
+            slist_digi_shuffle(&a);
+            assert(slist_digi_length(&a) == (size_t)n);
+        }
+        slist_digi_sort(&a);
+        expect_slist(&a, v);
+        slist_digi_free(&a);
+    }
+}
+
 int
 main(void)
 {
     int fail = 0;
     INIT_SRAND;
     INIT_TEST_LOOPS(10,false);
+    test_edge_cases();
     for(size_t loop = 0; loop < loops; loop++)
     {
         slist_digi a, aa, aaa;

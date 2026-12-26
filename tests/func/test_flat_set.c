@@ -311,8 +311,55 @@ static void test_flat_set_more(void)
     fset_int_free(&b);
 }
 
+static void test_flat_set_ranges(void)
+{
+    /* set: equal_range of a present and of a missing key */
+    fset_int a = fset_int_init(NULL);
+    for (int i = 0; i < 10; i += 2)
+        fset_int_insert(&a, i); /* 0 2 4 6 8 */
+    fset_int_it lo, hi;
+    fset_int_equal_range(&a, 4, &lo, &hi);
+    assert(fset_int_it_index(&lo) == 2 && fset_int_it_index(&hi) == 3 && *lo.ref == 4 && *hi.ref == 6);
+    fset_int_equal_range(&a, 5, &lo, &hi);
+    assert(fset_int_it_index(&lo) == 3 && fset_int_it_index(&hi) == 3);
+    fset_int_equal_range(&a, 9, &lo, &hi);
+    assert(fset_int_it_done(&lo) && fset_int_it_done(&hi));
+    fset_int_free(&a);
+
+    /* multiset: insert_found keeps the duplicate, after its equals */
+    fmset_int m = fmset_int_init(NULL);
+    int found = -1;
+    fmset_int_it it = fmset_int_insert_found(&m, 3, &found);
+    assert(found == 0 && *it.ref == 3 && fmset_int_size(&m) == 1);
+    fmset_int_insert_found(&m, 5, &found);
+    assert(found == 0);
+    it = fmset_int_insert_found(&m, 3, &found);
+    assert(found == 1 && *it.ref == 3 && fmset_int_it_index(&it) == 1 && fmset_int_size(&m) == 3);
+    /* multiset replace accepts duplicates */
+    fmset_int n = fmset_int_init(NULL);
+    fmset_int_insert(&n, 7);
+    fmset_int_insert(&n, 7);
+    fmset_int_insert(&n, 1);
+    fmset_int_replace(&m, &n);
+    assert(fmset_int_size(&m) == 3 && fmset_int_size(&n) == 0);
+    assert(m.vector[0] == 1 && m.vector[1] == 7 && m.vector[2] == 7);
+    fmset_int_free(&m);
+    fmset_int_free(&n);
+
+    /* non-POD insert_found frees the rejected duplicate */
+    fset_own o = fset_own_init(own_cmp);
+    o.equal = own_eq;
+    fset_own_it oi = fset_own_insert_found(&o, own_make("fig"), &found);
+    assert(found == 0 && !strcmp(oi.ref->s, "fig"));
+    char *stored = oi.ref->s;
+    oi = fset_own_insert_found(&o, own_make("fig"), &found);
+    assert(found == 1 && oi.ref->s == stored && fset_own_size(&o) == 1);
+    fset_own_free(&o);
+}
+
 int main(void)
 {
+    test_flat_set_ranges();
     test_flat_set_int();
     test_flat_multiset_int();
     test_flat_set_own();

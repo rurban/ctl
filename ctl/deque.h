@@ -64,17 +64,10 @@ static inline T *JOIN(A, at)(A *self, size_t index)
     // allow accessing end (for iters)
     if (index == self->size)
         return NULL;
-    else if (UNLIKELY(self->size == 0 || index > self->size))
+    else if (UNLIKELY(index > self->size))
     {
-        ASSERT(index <= self->size || !"invalid deque index");
-        self->capacity = 1;
-        self->pages = (B **)calloc(1, sizeof(B *));
-        if (!self->pages)
-            return NULL;
-        self->pages[0] = (B *)calloc(1, sizeof(B));
-        if (!self->pages[0])
-            return NULL;
-        return &self->pages[0]->value[0];
+        ASSERT(index <= self->size || !"invalid deque index"); /* LCOV_EXCL_LINE aborts */
+        return NULL;
     }
     else
     {
@@ -591,9 +584,9 @@ static inline I *JOIN(A, insert_count)(I *pos, size_t count, T value)
 #endif
         )
     {
-        ASSERT(self->size + count >= self->size || !"count overflow");
-        ASSERT(index + count >= count || !"pos overflow");
-        ASSERT(self->size + count < JOIN(A, max_size)() || !"max_size overflow");
+        ASSERT(self->size + count >= self->size || !"count overflow");            /* LCOV_EXCL_LINE aborts */
+        ASSERT(index + count >= count || !"pos overflow");                        /* LCOV_EXCL_LINE aborts */
+        ASSERT(self->size + count < JOIN(A, max_size)() || !"max_size overflow"); /* LCOV_EXCL_LINE aborts */
         if (self->free)
             self->free(&value);
         return NULL;

@@ -41,7 +41,8 @@ jobs:
     - name: setup libu8ident for u8ident and u8string
       run: |
         sudo apt install -y --no-install-recommends autoconf automake libtool
-        git clone -q --depth 1 --branch 0.7 https://github.com/rurban/libu8ident /tmp/libu8ident
+        # master, with its tags for the version
+        git clone -q --branch master https://github.com/rurban/libu8ident /tmp/libu8ident
         cd /tmp/libu8ident
         # do not regenerate the tables
         git ls-files -z | xargs -0 touch -c -t 202001010000

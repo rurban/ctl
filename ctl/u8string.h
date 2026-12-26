@@ -334,8 +334,8 @@ static inline unsigned char *u8str__normalize(const unsigned char *s, size_t n, 
     result = (unsigned char *)realloc(tmp, len + 1);
     if (!result)
     {
-        free(tmp);
-        return NULL;
+        free(tmp);   /* LCOV_EXCL_LINE */
+        return NULL; /* LCOV_EXCL_LINE */
     }
     result[len] = '\0';
     *outlen = len;
@@ -363,10 +363,9 @@ static inline size_t u8str_max_size(void)
 
 static inline void u8str_reserve(u8str *self, size_t capacity)
 {
+    // above the capacity, so never below the size. Or freed: empty
     if (capacity > self->capacity || !self->vector)
     {
-        if (capacity < self->size) // never below the size
-            capacity = self->size;
         self->vector = (char8_t *)realloc(self->vector, capacity + 1);
         assert(self->vector || !"out of memory");
         self->capacity = capacity;

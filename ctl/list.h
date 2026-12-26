@@ -308,7 +308,7 @@ static inline void JOIN(A, connect_before)(A *self, B *position, B *node)
     /* error handling? silent ignore or stderr or assert or customizable. */
     else
     {
-        ASSERT(!"list max_size exceeded");
+        ASSERT(!"list max_size exceeded"); /* LCOV_EXCL_LINE */
         // fprintf (stderr, "list max_size exceeded");
     }
 }
@@ -403,7 +403,7 @@ static inline void JOIN(A, connect_after)(A *self, B *position, B *node)
     /* error handling? silent ignore or stderr or assert or customizable. */
     else
     {
-        ASSERT(!"list max_size exceeded");
+        ASSERT(!"list max_size exceeded"); /* LCOV_EXCL_LINE */
         // fprintf (stderr, "list max_size exceeded");
     }
 }

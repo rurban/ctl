@@ -286,6 +286,55 @@ The full CI suite is run via: (1-2 hrs)
 ./ci-all.sh
 ```
 
+### Test coverage
+
+`make coverage` builds the functional tests with gcov, runs them and prints
+the line and function coverage of the `ctl/*.h` headers
+(`tests/coverage.pl`, `-v` lists the functions which were never called, `-md`
+prints this table). A line or function counts as covered if any instantiation
+in any test executed it. `make coverage COVERAGE_MIN=100` fails below that
+percentage of the lines.
+
+Not counted are the vendored `bits/wyhash.h`, of which the CTL uses only a
+part, and the few lines which no test can reach, such as a failed allocation
+or an assertion which always fails there. These are marked with `LCOV_EXCL`
+comments in the headers.
+
+**All lines and functions are covered: 100%.**
+
+| header                | lines         |       % | functions   |       % |
+|:----------------------|--------------:|--------:|------------:|--------:|
+| `algorithm.h`         |   658 /   658 |  100.0% |   75 /   75 |  100.0% |
+| `array.h`             |   341 /   341 |  100.0% |   49 /   49 |  100.0% |
+| `bits/container.h`    |    25 /    25 |  100.0% |    6 /    6 |  100.0% |
+| `bits/integral.h`     |    23 /    23 |  100.0% |    7 /    7 |  100.0% |
+| `bits/prime.h`        |    11 /    11 |  100.0% |    2 /    2 |  100.0% |
+| `bits/stanford_hash.h` |    16 /    16 |  100.0% |    3 /    3 |  100.0% |
+| `btree_set.h`         |   384 /   384 |  100.0% |   62 /   62 |  100.0% |
+| `bvector.h`           |   211 /   211 |  100.0% |   43 /   43 |  100.0% |
+| `deque.h`             |   397 /   397 |  100.0% |   59 /   59 |  100.0% |
+| `flat_map.h`          |    28 /    28 |  100.0% |    3 /    3 |  100.0% |
+| `flat_set.h`          |   151 /   151 |  100.0% |   18 /   18 |  100.0% |
+| `forward_list.h`      |   684 /   684 |  100.0% |   83 /   83 |  100.0% |
+| `hashmap.h`           |   237 /   237 |  100.0% |   51 /   51 |  100.0% |
+| `hive.h`              |   335 /   335 |  100.0% |   42 /   42 |  100.0% |
+| `inplace_vector.h`    |   296 /   296 |  100.0% |   56 /   56 |  100.0% |
+| `list.h`              |   532 /   532 |  100.0% |   67 /   67 |  100.0% |
+| `map.h`               |    16 /    16 |  100.0% |    3 /    3 |  100.0% |
+| `numeric.h`           |   151 /   151 |  100.0% |   24 /   24 |  100.0% |
+| `priority_queue.h`    |    40 /    40 |  100.0% |    6 /    6 |  100.0% |
+| `set.h`               |   693 /   693 |  100.0% |   94 /   94 |  100.0% |
+| `span.h`              |    35 /    35 |  100.0% |   13 /   13 |  100.0% |
+| `string.h`            |   123 /   123 |  100.0% |   21 /   21 |  100.0% |
+| `strv.h`              |    85 /    85 |  100.0% |   24 /   24 |  100.0% |
+| `swisstable.h`        |   170 /   170 |  100.0% |   45 /   45 |  100.0% |
+| `u8ident.h`           |   185 /   185 |  100.0% |   38 /   38 |  100.0% |
+| `u8string.h`          |   499 /   499 |  100.0% |   80 /   80 |  100.0% |
+| `unordered_map.h`     |    22 /    22 |  100.0% |    3 /    3 |  100.0% |
+| `unordered_set.h`     |   568 /   568 |  100.0% |   80 /   80 |  100.0% |
+| `vector.h`            |   385 /   385 |  100.0% |   54 /   54 |  100.0% |
+| **total**             |  7301 /  7301 |  100.0% | 1111 / 1111 |  100.0% |
+
 ### Formal verification
 
 ```shell
@@ -611,6 +660,7 @@ And in its grandiosity (esp. not header-only):
 |`inclusive_scan`                 | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`inclusive_scan_range`           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`init`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   |
+|`init_default`                   | -   | -   | -   | -   | -   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`init_from`                      | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | ✓   | ✓   |
 |`init_with`                      | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`inner_product`                  | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
@@ -621,6 +671,7 @@ And in its grandiosity (esp. not header-only):
 |`insert_found`                   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`insert_generic`                 | ✓   | -   | -   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`insert_index`                   | ✓   | ✓   | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | ✓   | -   |
+|`insert_no_equal`                | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`insert_or_assign`               | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`insert_or_assign_found`         | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`insert_range`                   | ✓   | ✓   | -   | ✓   | ✓   | ✓   | -   | -   | -   | ✓   | ✓   | -   | -   | ✓   | ✓   |
@@ -631,6 +682,7 @@ And in its grandiosity (esp. not header-only):
 |`iota_range`                     | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`is_sorted`                      | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`is_sorted_until`                | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
+|`it_position`                    | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`iter_swap`                      | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |`key_compare`                    | -   | ✓   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   | -   |
 |---------------------------------|---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |---- |
@@ -769,7 +821,7 @@ And in its grandiosity (esp. not header-only):
 |`equal_value`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`erase`                          | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`erase_after`                    | -   | -   | -   | -   | -   | -   | -    | -   |
-|`erase_generic`                  | -   | -   | -   | -   | -   | -   | -    | -   |
+|`erase_generic`                  | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`erase_if`                       | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`erase_index`                    | -   | -   | -   | -   | -   | -   | -    | -   |
 |`erase_it`                       | ✓   | -   | -   | -   | -   | -   | -    | -   |
@@ -809,6 +861,7 @@ And in its grandiosity (esp. not header-only):
 |`inclusive_scan`                 | -   | -   | -   | -   | -   | -   | -    | -   |
 |`inclusive_scan_range`           | -   | -   | -   | -   | -   | -   | -    | -   |
 |`init`                           | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
+|`init_default`                   | -   | -   | -   | -   | -   | -   | -    | -   |
 |`init_from`                      | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
 |`init_with`                      | -   | -   | -   | -   | -   | -   | -    | ✓   |
 |`inner_product`                  | -   | -   | -   | -   | -   | -   | -    | -   |
@@ -819,6 +872,7 @@ And in its grandiosity (esp. not header-only):
 |`insert_found`                   | ✓   | -   | ✓   | ✓   | -   | -   | -    | -   |
 |`insert_generic`                 | ✓   | -   | ✓   | -   | -   | -   | -    | -   |
 |`insert_index`                   | -   | -   | -   | -   | -   | -   | -    | -   |
+|`insert_no_equal`                | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`insert_or_assign`               | -   | ✓   | -   | ✓   | -   | ✓   | ✓    | ✓   |
 |`insert_or_assign_found`         | -   | -   | -   | ✓   | -   | ✓   | -    | -   |
 |`insert_range`                   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓   | ✓    | ✓   |
@@ -829,6 +883,7 @@ And in its grandiosity (esp. not header-only):
 |`iota_range`                     | -   | -   | -   | -   | -   | -   | -    | -   |
 |`is_sorted`                      | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`is_sorted_until`                | ✓   | -   | -   | -   | -   | -   | -    | -   |
+|`it_position`                    | ✓   | -   | -   | -   | -   | -   | -    | -   |
 |`iter_swap`                      | -   | -   | -   | -   | -   | -   | -    | -   |
 |`key_compare`                    | -   | -   | -   | -   | -   | -   | -    | -   |
 |---------------------------------|---- |---- |---- |---- |---- |---- |----- |---- |
@@ -936,7 +991,7 @@ Our version number `CTL_VERSION` is the release date as YYYYMM, greater than
 202000 (starting with `202102`; 4.0 is `202612`), the old ctl is lower than
 202000, starting with `1.0`. `CTL_VERSION_STRING` is the release name, e.g. "4.0".
 
-Added lots of missing methods. We have 285 methods in 1380 stable variants.
+Added lots of missing methods. We have 289 methods in 1384 stable variants.
 glouw has 63 methods in 196 stable variants.
 
 inclusion of numeric via `#define INCLUDE_NUMERIC`. For now algorithm is always loaded.

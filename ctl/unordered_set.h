@@ -553,7 +553,7 @@ static inline void JOIN(A, _reserve)(A *self, const size_t new_size)
     }
     self->bucket_max = new_size - 1;
     if (self->size > 127)
-        self->max_bucket_count = JOIN(A, max_bucket_count(self));
+        self->max_bucket_count = JOIN(A, max_bucket_count(self)); /* LCOV_EXCL_LINE all callers reserve an empty set */
     else
         self->max_bucket_count = new_size; // ignore custom load factors here
     ASSERT(self->buckets && "out of memory");

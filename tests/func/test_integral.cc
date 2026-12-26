@@ -160,5 +160,9 @@ int main(void)
         arr128_int_free(&b);
         arr128_int_free(&a);
     }
+    // detected by the name of the type
+    assert(_deq_int__type_is_integral());
+    assert(_vec_llong__type_is_integral());
+    assert(!_vec_u16__type_is_integral()); // an unknown typedef, from test.h
     TEST_PASS(__FILE__);
 }

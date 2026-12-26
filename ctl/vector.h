@@ -299,7 +299,7 @@ static inline void JOIN(A, reserve)(A *self, const size_t n)
     const size_t max_size = JOIN(A, max_size)();
     if (n > max_size)
     {
-        ASSERT(n < max_size || !"max_size overflow");
+        ASSERT(n < max_size || !"max_size overflow"); /* LCOV_EXCL_LINE aborts */
         return;
     }
 #ifdef CTL_STR
@@ -320,7 +320,7 @@ static inline void JOIN(A, reserve)(A *self, const size_t n)
                 if (actual < 2 * self->capacity)
                     actual = 2 * self->capacity;
                 if (actual > max_size)
-                    actual = max_size;
+                    actual = max_size; /* LCOV_EXCL_LINE capacity > 2GB, and fit asserts < max_size */
 #ifdef _LIBCPP_STD_VER
                 // with libc++ round up to 16
                 // which versions? this is 18 (being 2018 for clang 10)

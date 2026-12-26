@@ -492,11 +492,10 @@ static inline T *JOIN(A, insert)(A *self, T key)
 
 // Moves every value of node into keep, or removes it when selected.
 // Selection: equivalent to *key if key (only once: *key is then set to NULL,
-// as it may alias the removed value), else _match if _match, else not
-// contained in target.
-// Removed values go into target if target, else into *out if out, else are freed.
+// as it may alias the removed value), else _match.
+// Removed values go into *out if out, else are freed.
 // Frees the nodes, not the moved values.
-static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_match)(T *), A *target, T *out)
+static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_match)(T *), T *out)
 {
     size_t removed = 0;
     if (!node)
@@ -504,13 +503,11 @@ static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_m
     for (size_t i = 0; i <= node->count; i++)
     {
         if (!node->leaf)
-            removed += JOIN(B, drain)(self, node->children[i], keep, key, _match, target, out);
+            removed += JOIN(B, drain)(self, node->children[i], keep, key, _match, out);
         if (i == node->count)
             break;
         T *value = &node->keys[i];
-        bool remove = key ? *key && JOIN(A, equivalent)(self, value, *key)
-                    : _match ? _match(value) != 0
-                             : !JOIN(A, contains)(target, *value);
+        bool remove = key ? *key && JOIN(A, equivalent)(self, value, *key) : _match(value) != 0;
         if (!remove)
             JOIN(A, insert)(keep, *value);
         else
@@ -518,9 +515,7 @@ static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_m
             removed++;
             if (key)
                 *key = NULL;
-            if (target)
-                JOIN(A, insert)(target, *value);
-            else if (out)
+            if (out)
                 *out = *value;
 #ifndef POD
             else if (self->free)
@@ -533,12 +528,12 @@ static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_m
 }
 
 // Rebuilds self without the selected values, see drain.
-static inline size_t JOIN(A, _rebuild)(A *self, T *key, int (*_match)(T *), A *target, T *out)
+static inline size_t JOIN(A, _rebuild)(A *self, T *key, int (*_match)(T *), T *out)
 {
     A replacement = JOIN(A, init_from)(self);
     replacement.free = self->free;
     replacement.copy = self->copy;
-    size_t removed = JOIN(B, drain)(self, self->root, &replacement, key ? &key : NULL, _match, target, out);
+    size_t removed = JOIN(B, drain)(self, self->root, &replacement, key ? &key : NULL, _match, out);
     *self = replacement;
     return removed;
 }
@@ -548,14 +543,14 @@ static inline bool JOIN(A, erase)(A *self, T key)
 {
     if (!JOIN(A, find_value)(self, key))
         return false;
-    JOIN(A, _rebuild)(self, &key, NULL, NULL, NULL);
+    JOIN(A, _rebuild)(self, &key, NULL, NULL);
     return true;
 }
 
 // Removes all values matching _match. Returns the number of removed values.
 static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(T *))
 {
-    return self->size ? JOIN(A, _rebuild)(self, NULL, _match, NULL, NULL) : 0;
+    return self->size ? JOIN(A, _rebuild)(self, NULL, _match, NULL) : 0;
 }
 
 // Removes key and returns the stored value without freeing it; the caller owns it.
@@ -566,7 +561,7 @@ static inline T JOIN(A, extract)(A *self, T key, bool *found)
     T result = zero;
     bool present = JOIN(A, find_value)(self, key) != NULL;
     if (present)
-        JOIN(A, _rebuild)(self, &key, NULL, NULL, &result);
+        JOIN(A, _rebuild)(self, &key, NULL, &result);
     if (found)
         *found = present;
     return result;
@@ -645,7 +640,7 @@ static inline I JOIN(A, emplace)(A *self, T *value)
 {
     T *stored = JOIN(A, insert)(self, *value);
     if (!stored)
-        return JOIN(A, end)(self);
+        return JOIN(A, end)(self); /* LCOV_EXCL_LINE */
     return JOIN(A, _bound)(self, stored, false);
 }
 

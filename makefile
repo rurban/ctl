@@ -37,7 +37,7 @@ CXX += -std=c++11
 CC  += -std=c11
 
 .SUFFIXES: .o .i .3 .cc .c .md
-.PHONY: all man install clean doc images perf examples verify cppcheck asan \
+.PHONY: all man install clean doc images perf examples verify coverage gcov cppcheck asan \
         debug stress stress-long ALWAYS
 
 #LONG ?= 0
@@ -69,7 +69,10 @@ CFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer -DHAVE_ASAN
 
 .ifdef GCOV
 Og = 1
-CFLAGS += -fprofile-arcs -ftest-coverage -lgcov
+# keep the unused and the inlined functions, to count them. libstdc++ inline
+# functions kept this way may reference symbols it does not export.
+CFLAGS += -fprofile-arcs -ftest-coverage -fno-inline -fkeep-inline-functions \
+          -Wl,--unresolved-symbols=ignore-in-object-files -lgcov
 .endif
 
 .ifdef Og
@@ -129,18 +132,20 @@ TESTS = \
 	tests/func/test_c11 \
 	tests/func/test_container_composing \
 	tests/func/test_generic_iter \
-	tests/func/test_generic_iter2
-
-.ifdef DEBUG
-TESTS += \
-	tests/func/test_map     \
-	tests/func/test_unordered_map
-.endif
+	tests/func/test_generic_iter2 \
+	tests/func/test_map \
+	tests/func/test_unordered_map \
+	tests/func/test_algorithm_cov \
+	tests/func/test_hash_funcs \
+	tests/func/test_list_c \
+	tests/func/test_seq_coverage \
+	tests/func/test_seq_noassert \
+	tests/func/test_unordered_set_api
 
 # u8string.h needs a normalization backend: libu8ident >= 0.7 or libunistring.
 # Override with U8STR_BACKEND=u8ident or U8STR_BACKEND=unistring.
 .ifndef U8STR_BACKEND
-U8STR_BACKEND != { printf '%cinclude <uninorm.h>\n' 35 | ${CC} -E -x c - >/dev/null 2>&1 && echo unistring; } || \
+U8STR_BACKEND != { printf '\043include <uninorm.h>\n' | ${CC} -E -x c - >/dev/null 2>&1 && echo unistring; } || \
   { pkg-config --atleast-version=0.7 libu8ident 2>/dev/null && echo u8ident; } || true
 .endif
 .if ${U8STR_BACKEND} == "u8ident"
@@ -248,6 +253,7 @@ docs/man/%.h.3 : docs/%.md
 
 clean:
 	@rm -f .cflags .cflags.tmp
+	@rm -f *.gcov *.gcda *.gcno tests/*/*.gcda tests/*/*.gcno tests/perf/*/*.gcda tests/perf/*/*.gcno examples/*.gcda examples/*.gcno
 	@rm -f ${TESTS}
 	@rm -f ${EXAMPLES}
 	@rm -f ${PERFS_C} ${PERFS_CC} ${VERIFIY}
@@ -457,6 +463,14 @@ compile_commands.json : $(H) makefile
 
 asan:
 	$(MAKE) SANITIZE=1
+gcov: clean
+	${MAKE} GCOV=1
+# Line and function coverage of ctl/*.h by the tests/func tests, with gcov.
+# Fails below COVERAGE_MIN percent of the lines.
+COVERAGE_MIN ?= 0
+coverage: clean
+	${MAKE} GCOV=1 check
+	perl tests/coverage.pl --min=${COVERAGE_MIN}
 debug:
 	$(MAKE) DEBUG=1
 stress:

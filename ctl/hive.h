@@ -180,10 +180,23 @@ static inline void JOIN(A, _free_push)(A *self, B *block, size_t index)
     self->freen++;
 }
 
+// insert only appends to the tail block: before a block stops being the tail,
+// hand its never-used slots to the free-list, so that they stay reachable.
+static inline void JOIN(A, _seal_block)(A *self, B *b)
+{
+    for (size_t i = b->cap; i > b->used; i--)
+        JOIN(A, _free_push)(self, b, i - 1);
+    b->used = b->cap;
+}
+
 static inline void JOIN(A, reserve)(A *self, size_t n)
 {
     while (JOIN(A, capacity)(self) < n)
+    {
+        if (self->tail)
+            JOIN(A, _seal_block)(self, self->tail);
         JOIN(A, _append_block)(self);
+    }
 }
 
 static inline I JOIN(A, insert)(A *self, T value)
@@ -504,6 +517,7 @@ static inline void JOIN(A, splice)(A *self, A *other)
         return;
     if (self->tail)
     {
+        JOIN(A, _seal_block)(self, self->tail);
         self->tail->next = other->head;
         other->head->prev = self->tail;
     }

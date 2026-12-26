@@ -1248,8 +1248,8 @@ static inline void JOIN(A, shuffle)(A *self)
             JOIN(I, advance)(&iter2, pick);
             if (iter2.node)
                 JOIN(A, iter_swap)(&iter, &iter2);
-            else
-                iter.node = iter.node->next;
+            else // never: at most n-2 nodes are skipped, n-1 follow
+                iter.node = iter.node->next; /* LCOV_EXCL_LINE */
         }
         else
             iter.node = iter.node->next;

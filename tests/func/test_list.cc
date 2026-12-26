@@ -387,11 +387,276 @@ static void get_random_iters(list_digi *a, list_digi_it *first_a, std::list<DIGI
     first_a->end = last_a.node;
 }
 
+static list_digi list_of(const std::vector<int> &v)
+{
+    list_digi a = list_digi_init();
+    a.equal = digi_equal;
+    a.compare = digi_compare;
+    for (size_t i = 0; i < v.size(); i++)
+        list_digi_push_back(&a, digi_init(v[i]));
+    return a;
+}
+
+static void expect_list(list_digi *a, const std::vector<int> &v)
+{
+    size_t i = 0;
+    list_digi_verify(a);
+    assert(a->size == v.size());
+    for (list_digi_node *n = a->head; n; n = n->next)
+        assert(*n->value.value == v[i++]);
+    assert(i == v.size());
+    for (list_digi_node *n = a->tail; n; n = n->prev)
+        assert(*n->value.value == v[--i]);
+    assert(i == 0);
+}
+
+// deterministic paths the random sequences with random values seldom reach
+static void test_edge_cases(void)
+{
+    list_digi a, b;
+    list_digi_it first, last, it;
+    list_digi_it *pos;
+    digi key;
+
+    // iterator and node helpers
+    a = list_of({1, 2, 3, 4});
+    first = list_digi_begin(&a);
+    last = list_digi_begin(&a);
+    list_digi_it_advance(&last, 2);
+    list_digi_it_range(&first, &last);
+    assert(first.end == last.node);
+    assert(last.end == last.node);
+    assert(list_digi_it_distance_range(&first) == 2);
+    it = list_digi_begin(&a);
+    list_digi_it_set_pos(&it, &last);
+    assert(it.node == last.node);
+    assert(*list_digi_it_ref(&it)->value == 3);
+    assert(list_digi_node_next(a.head) == a.head->next);
+    assert(*list_digi_node_next(a.head)->value.value == 2);
+    assert(list_digi_node_next(a.tail) == NULL);
+
+    // advance backwards, also from end(). NULL before begin
+    it = list_digi_end(&a);
+    assert(list_digi_it_advance(&it, -1) == &it);
+    assert(it.node == a.tail);
+    assert(*it.ref->value == 4);
+    assert(list_digi_it_advance(&it, -2) == &it);
+    assert(*it.ref->value == 2);
+    assert(list_digi_it_advance(&it, -2) == NULL);
+    assert(*it.ref->value == 2);
+    assert(list_digi_it_advance(&it, -1) == &it);
+    assert(it.node == a.head);
+
+    // advance_end forwards, stays when leaving the list
+    it = list_digi_begin(&a);
+    it.end = it.node;
+    list_digi_it_advance_end(&it, 2);
+    assert(it.end == a.head->next->next);
+    assert(list_digi_it_distance_range(&it) == 2);
+    list_digi_it_advance_end(&it, 3); // too far
+    assert(it.end == a.head->next->next);
+    list_digi_it_advance_end(&it, 2);
+    assert(it.end == NULL);
+    list_digi_it_advance_end(&it, 1);
+    assert(it.end == NULL);
+    list_digi_it_advance_end(&it, -1);
+    assert(it.end == a.tail);
+    list_digi_it_advance_end(&it, -4); // before the range start
+    assert(it.end == a.tail);
+    list_digi_it_advance_end(&it, -3);
+    assert(it.end == a.head);
+
+    // connect before end() and after a middle node
+    list_digi_connect_before(&a, NULL, list_digi_node_init(digi_init(5)));
+    expect_list(&a, {1, 2, 3, 4, 5});
+    list_digi_connect_after(&a, a.head, list_digi_node_init(digi_init(9)));
+    expect_list(&a, {1, 9, 2, 3, 4, 5});
+    list_digi_free(&a);
+
+    // insert_count: in the middle, at the end, none
+    a = list_of({1, 2});
+    it = list_digi_begin(&a);
+    list_digi_it_advance(&it, 1);
+    pos = list_digi_insert_count(&it, 2, digi_init(7));
+    assert(pos == &it);
+    expect_list(&a, {1, 7, 7, 2});
+    assert(pos->node == a.head->next);
+    assert(*pos->ref->value == 7);
+    it = list_digi_end(&a);
+    pos = list_digi_insert_count(&it, 2, digi_init(8));
+    expect_list(&a, {1, 7, 7, 2, 8, 8});
+    assert(pos->node == a.tail->prev);
+    assert(*pos->ref->value == 8);
+    it = list_digi_begin(&a);
+    pos = list_digi_insert_count(&it, 0, digi_init(6));
+    expect_list(&a, {1, 7, 7, 2, 8, 8});
+    assert(pos->node == a.head);
+    list_digi_free(&a);
+
+    // insert_range at the end and in the middle
+    a = list_of({1, 2});
+    b = list_of({3, 4, 5});
+    it = list_digi_end(&a);
+    first = list_digi_begin(&b);
+    pos = list_digi_insert_range(&it, &first);
+    expect_list(&a, {1, 2, 3, 4, 5});
+    expect_list(&b, {3, 4, 5});
+    assert(*pos->ref->value == 3);
+    assert(pos->node == a.head->next->next);
+    it = list_digi_begin(&a);
+    first = list_digi_begin(&b);
+    last = list_digi_begin(&b);
+    list_digi_it_advance(&last, 2);
+    list_digi_it_range(&first, &last);
+    pos = list_digi_insert_range(&it, &first);
+    expect_list(&a, {3, 4, 1, 2, 3, 4, 5});
+    assert(pos->node == a.head);
+    list_digi_free(&a);
+
+    // insert_generic at the end and in the middle, unique with runs
+    a = list_of({1, 1});
+    it = list_digi_end(&a);
+    first = list_digi_begin(&b);
+    list_digi_insert_generic(&it, &first);
+    expect_list(&a, {1, 1, 3, 4, 5});
+    it = list_digi_begin(&a);
+    list_digi_it_advance(&it, 2);
+    first = list_digi_begin(&b);
+    list_digi_it_advance(&first, 1);
+    list_digi_insert_generic(&it, &first);
+    expect_list(&a, {1, 1, 4, 5, 3, 4, 5});
+    list_digi_free(&a);
+    a = list_of({1, 1, 1, 2, 3, 3});
+    list_digi_unique(&a);
+    expect_list(&a, {1, 2, 3});
+    list_digi_free(&a);
+
+    // splice and splice_range into an empty list
+    a = list_digi_init();
+    a.compare = digi_compare;
+    a.equal = digi_equal;
+    it = list_digi_end(&a);
+    list_digi_splice(&it, &b);
+    expect_list(&a, {3, 4, 5});
+    expect_list(&b, {});
+    it = list_digi_end(&b);
+    first = list_digi_begin(&a);
+    list_digi_splice_range(&it, &first);
+    expect_list(&a, {});
+    expect_list(&b, {3, 4, 5});
+    list_digi_free(&a);
+    list_digi_free(&b);
+
+    // iter_swap: neighbours in both orders, with the tail, across lists
+    a = list_of({1, 2, 3, 4});
+    first = list_digi_begin(&a);
+    list_digi_it_advance(&first, 1);
+    last = list_digi_begin(&a);
+    list_digi_iter_swap(&first, &last); // second with first
+    expect_list(&a, {2, 1, 3, 4});
+    assert(*first.ref->value == 1);
+    assert(*last.ref->value == 2);
+    assert(last.node == a.head);
+    list_digi_iter_swap(&last, &first); // first with second
+    expect_list(&a, {1, 2, 3, 4});
+    list_digi_iter_swap(&first, &first);
+    expect_list(&a, {1, 2, 3, 4});
+    first = list_digi_begin(&a);
+    last = list_digi_end(&a);
+    list_digi_it_advance(&last, -1);
+    list_digi_iter_swap(&first, &last); // head with tail
+    expect_list(&a, {4, 2, 3, 1});
+    assert(first.node == a.head);
+    assert(*first.ref->value == 4);
+    assert(last.node == a.tail);
+    assert(*last.ref->value == 1);
+    list_digi_iter_swap(&last, &first); // tail with head
+    expect_list(&a, {1, 2, 3, 4});
+    assert(first.node == a.head);
+    assert(*first.ref->value == 1);
+    assert(last.node == a.tail);
+    assert(*last.ref->value == 4);
+    b = list_of({5, 6});
+    first = list_digi_begin(&a);
+    last = list_digi_end(&b);
+    list_digi_it_advance(&last, -1);
+    list_digi_iter_swap(&first, &last);
+    expect_list(&a, {6, 2, 3, 4});
+    expect_list(&b, {5, 1});
+    list_digi_free(&b);
+    b = list_of({7});
+    first = list_digi_end(&a);
+    list_digi_it_advance(&first, -1);
+    last = list_digi_begin(&b);
+    list_digi_iter_swap(&first, &last);
+    expect_list(&a, {6, 2, 3, 7});
+    expect_list(&b, {4});
+    list_digi_free(&b);
+
+    // move_range to a filled and to an empty list
+    b = list_of({9});
+    first = list_digi_begin(&a);
+    list_digi_it_advance(&first, 1);
+    last = list_digi_begin(&a);
+    list_digi_it_advance(&last, 3);
+    list_digi_it_range(&first, &last);
+    assert(list_digi_move_range(&first, &b) == &b);
+    expect_list(&a, {6, 7});
+    expect_list(&b, {9, 2, 3});
+    list_digi_free(&b);
+    b = list_digi_init();
+    first = list_digi_begin(&a);
+    list_digi_move_range(&first, &b);
+    expect_list(&a, {});
+    expect_list(&b, {6, 7});
+    first = list_digi_begin(&a);
+    list_digi_move_range(&first, &b); // nothing to move
+    expect_list(&b, {6, 7});
+    list_digi_free(&a);
+    list_digi_free(&b);
+
+    // unique_range: empty range, and with runs
+    a = list_of({1, 1, 2, 2, 2, 3, 3});
+    first = list_digi_begin(&a);
+    first.end = first.node;
+    it = list_digi_unique_range(&first);
+    assert(it.node == a.head);
+    expect_list(&a, {1, 1, 2, 2, 2, 3, 3});
+    first = list_digi_begin(&a);
+    last = list_digi_end(&a);
+    list_digi_it_advance(&last, -1);
+    list_digi_it_range(&first, &last);
+    it = list_digi_unique_range(&first);
+    expect_list(&a, {1, 2, 3, 3});
+    assert(it.node == a.tail);
+    assert(list_digi_it_done(&first));
+
+    // find: found and missing
+    key = digi_init(2);
+    it = list_digi_find(&a, key);
+    assert(it.node == a.head->next);
+    assert(*it.ref->value == 2);
+    *key.value = 5;
+    it = list_digi_find(&a, key);
+    assert(it.node == NULL);
+    assert(list_digi_it_done(&it));
+    digi_free(&key);
+    list_digi_free(&a);
+
+    // a single element
+    a = list_of({1});
+    expect_list(&a, {1});
+    list_digi_pop_back(&a);
+    expect_list(&a, {});
+    list_digi_free(&a);
+}
+
 int main(void)
 {
     int fail = 0;
     INIT_SRAND;
     INIT_TEST_LOOPS(10,false);
+    test_edge_cases();
     for (unsigned loop = 0; loop < loops; loop++)
     {
         list_digi a, aa, aaa;

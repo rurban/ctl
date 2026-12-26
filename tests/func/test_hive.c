@@ -230,11 +230,183 @@ static void test_own(void)
     hive_own_free(&c);
 }
 
+static int own_is_pear(own *o)
+{
+    return strcmp(o->s, "pear") == 0;
+}
+
+static void test_more(void)
+{
+    hive_int h = hive_int_init();
+    assert(hive_int_max_size() == 4294967296 / sizeof(int));
+    /* reserve: the reserved slots are all used before a new block is added */
+    hive_int_reserve(&h, 20);
+    assert(hive_int_capacity(&h) == 24 && hive_int_empty(&h));
+    assert(hive_int_it_done(&(hive_int_it){0}) && hive_int_begin(&h).ref == NULL);
+    hive_int_reserve(&h, 24); /* enough already */
+    assert(hive_int_capacity(&h) == 24);
+    long sum = 0;
+    for (int i = 0; i < 24; i++)
+    {
+        hive_int_it it = hive_int_insert(&h, i);
+        assert(*hive_int_it_ref(&it) == i && hive_int_it_ref(&it) == it.ref);
+        sum += i;
+    }
+    assert(hive_int_size(&h) == 24 && hive_int_capacity(&h) == 24);
+    long s = 0;
+    size_t cnt = 0;
+    foreach (hive_int, &h, i)
+    {
+        s += *i.ref;
+        cnt++;
+    }
+    assert(cnt == 24 && s == sum);
+    /* reserve on a partly filled tail keeps the rest of that block usable */
+    hive_int_insert(&h, 24);
+    assert(hive_int_capacity(&h) == 32);
+    hive_int_reserve(&h, 40);
+    assert(hive_int_capacity(&h) == 40);
+    for (int i = 25; i < 40; i++)
+        hive_int_insert(&h, i);
+    assert(hive_int_size(&h) == 40 && hive_int_capacity(&h) == 40);
+    for (int i = 0; i < 40; i++)
+        assert(hive_int_count(&h, i) == 1);
+    /* the end iterator: next and erase_it are no-ops */
+    hive_int_it e = hive_int_end(&h);
+    hive_int_it_next(&e);
+    assert(hive_int_it_done(&e));
+    hive_int_it e2 = hive_int_erase_it(&e);
+    assert(hive_int_it_done(&e2) && hive_int_size(&h) == 40);
+    /* erase_it returns the next active element */
+    hive_int_it f = hive_int_find(&h, 39);
+    e2 = hive_int_erase_it(&f);
+    assert(hive_int_size(&h) == 39 && !hive_int_contains(&h, 39));
+    hive_int_it b = hive_int_begin(&h);
+    hive_int_it nx = b;
+    hive_int_it_next(&nx);
+    e2 = hive_int_erase_it(&b);
+    assert(e2.ref == nx.ref && hive_int_begin(&h).ref == nx.ref);
+    /* erase_if */
+    hive_int_clear(&h);
+    for (int i = 0; i < 10; i++)
+        hive_int_insert(&h, i);
+    assert(hive_int_erase_if(&h, is_odd) == 5);
+    hcheck(&h, (int[]){0, 2, 4, 6, 8}, 5);
+    /* lookup by compare only */
+    h.equal = NULL;
+    assert(hive_int_contains(&h, 6) && !hive_int_contains(&h, 5));
+    assert(hive_int_count(&h, 8) == 1);
+    /* unique skips erased slots: {4,_,4,4} */
+    hive_int_clear(&h);
+    hive_int_insert(&h, 4);
+    f = hive_int_insert(&h, 9);
+    hive_int_insert(&h, 4);
+    hive_int_insert(&h, 4);
+    hive_int_erase_it(&f);
+    assert(hive_int_unique(&h) == 2);
+    hcheck(&h, (int[]){4}, 1);
+    /* shrink_to_fit drops empty middle and tail blocks */
+    hive_int_clear(&h);
+    for (int i = 0; i < 32; i++) /* 4 blocks of 8 */
+        hive_int_insert(&h, i);
+    for (int i = 8; i < 16; i++)
+    {
+        f = hive_int_find(&h, i);
+        hive_int_erase_it(&f);
+    }
+    for (int i = 24; i < 32; i++)
+    {
+        f = hive_int_find(&h, i);
+        hive_int_erase_it(&f);
+    }
+    int *p16 = hive_int_find(&h, 16).ref;
+    hive_int_shrink_to_fit(&h);
+    assert(hive_int_capacity(&h) == 16 && hive_int_size(&h) == 16 && *p16 == 16);
+    s = 0;
+    foreach (hive_int, &h, i)
+        s += *i.ref;
+    assert(s == (0 + 7) * 8 / 2 + (16 + 23) * 8 / 2);
+    hive_int_insert(&h, 99); /* no free slots left: appends a block */
+    assert(hive_int_capacity(&h) == 24 && hive_int_size(&h) == 17 && hive_int_contains(&h, 99));
+    /* splice into an empty hive */
+    hive_int c = hive_int_init();
+    hive_int_splice(&c, &h);
+    assert(hive_int_empty(&h) && hive_int_size(&c) == 17 && *p16 == 16);
+    assert(hive_int_find(&c, 16).ref == p16);
+    /* splice keeps the unused slots of both tail blocks usable */
+    hive_int s1 = hive_int_init();
+    hive_int s2 = hive_int_init();
+    for (int i = 0; i < 3; i++)
+        hive_int_insert(&s1, i);
+    for (int i = 3; i < 5; i++)
+        hive_int_insert(&s2, i);
+    int *p0 = hive_int_find(&s1, 0).ref;
+    int *p4 = hive_int_find(&s2, 4).ref;
+    hive_int_splice(&s1, &s2);
+    assert(hive_int_size(&s1) == 5 && hive_int_capacity(&s1) == 16 && hive_int_empty(&s2));
+    for (int i = 5; i < 16; i++)
+    {
+        hive_int_insert(&s1, i);
+        assert(hive_int_capacity(&s1) == 16);
+    }
+    assert(hive_int_size(&s1) == 16 && *p0 == 0 && *p4 == 4);
+    cnt = 0;
+    foreach (hive_int, &s1, i)
+        cnt++;
+    assert(cnt == 16);
+    for (int i = 0; i < 16; i++)
+        assert(hive_int_count(&s1, i) == 1);
+    hive_int_insert(&s1, 16); /* full: now a block is added */
+    assert(hive_int_capacity(&s1) == 24);
+    hive_int_free(&s1);
+    hive_int_free(&s2);
+    hive_int_splice(&c, &h); /* empty other: no-op */
+    hive_int_splice(&c, &c); /* self: no-op */
+    assert(hive_int_size(&c) == 17);
+    hive_int_free(&h);
+    hive_int_free(&c);
+}
+
+static void test_own_more(void)
+{
+    hive_own h = hive_own_init();
+    h.equal = own_eq;
+    const char *w[] = {"pear", "apple", "pear", "fig"};
+    for (int i = 0; i < 4; i++)
+        hive_own_insert(&h, own_make(w[i]));
+    /* emplace takes over the value */
+    own e = own_make("kiwi");
+    hive_own_it it = hive_own_emplace(&h, &e);
+    assert(it.ref->s == e.s && hive_own_size(&h) == 5);
+    assert(strcmp(hive_own_it_ref(&it)->s, "kiwi") == 0);
+    /* swap */
+    hive_own c = hive_own_init();
+    c.equal = own_eq;
+    hive_own_insert(&c, own_make("date"));
+    hive_own_swap(&h, &c);
+    assert(hive_own_size(&h) == 1 && hive_own_size(&c) == 5);
+    assert(strcmp(hive_own_begin(&h).ref->s, "date") == 0);
+    assert(it.ref->s == e.s); /* addresses survive the swap */
+    /* owning remove_if / erase_if free the erased elements */
+    assert(hive_own_remove_if(&c, own_is_pear) == 2);
+    assert(hive_own_size(&c) == 3);
+    assert(hive_own_erase_if(&c, own_is_pear) == 0);
+    const char *want[] = {"apple", "fig", "kiwi"};
+    size_t n = 0;
+    foreach (hive_own, &c, i)
+        assert(strcmp(i.ref->s, want[n++]) == 0);
+    assert(n == 3);
+    hive_own_free(&h);
+    hive_own_free(&c);
+}
+
 int main(void)
 {
     test_pod();
     test_cxx26();
     test_own();
+    test_more();
+    test_own_more();
     printf("%s: PASS\n", __FILE__);
     return 0;
 }

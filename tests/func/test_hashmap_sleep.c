@@ -52,6 +52,27 @@ int main(void)
         const int vb = TEST_RAND(1000);
         hmap_int_int_insert(&a, vb, vb);
     }
-    hmap_int_int_free(&a);
     assert(_slept > 0);
+    // a probe run of at least 128 colliding keys
+    for (int i = 1000; i < 1128; i++)
+        hmap_int_int_insert(&a, i, i);
+    size_t old_size = a.size;
+
+    // unsuccessful find and erase walk the whole run
+    int before = _slept;
+    assert(!hmap_int_int_find(&a, 2000));
+    assert(_slept > before);
+    before = _slept;
+    assert(!hmap_int_int_erase(&a, 2000));
+    assert(_slept > before);
+    assert(a.size == old_size);
+    // as do the successful ones of the last key
+    before = _slept;
+    assert(*hmap_int_int_find(&a, 1127) == 1127);
+    assert(_slept > before);
+    before = _slept;
+    assert(hmap_int_int_erase(&a, 1127));
+    assert(_slept > before);
+    assert(a.size == old_size - 1 && !hmap_int_int_contains(&a, 1127));
+    hmap_int_int_free(&a);
 }

@@ -174,6 +174,16 @@ int main(void)
             int vb = TEST_RAND(TEST_MAX_SIZE);
             map_strint_insert_or_assign(&a, strint_init(str_init(key), vb));
             b.insert_or_assign(key, vb);
+            CHECK(a, b);
+            // an existing key gets the new value, the size stays
+            const size_t size = a.size;
+            map_strint_it it = map_strint_insert_or_assign(&a, strint_init(str_init(key), vb + 1));
+            b.insert_or_assign(key, vb + 1);
+            assert(a.size == size && it.ref->value == vb + 1 && !strcmp(it.ref->key.vector, key));
+            int found = 0;
+            it = map_strint_insert_or_assign_found(&a, strint_init(str_init(key), vb + 2), &found);
+            b.insert_or_assign(key, vb + 2);
+            assert(found == 1 && a.size == size && it.ref->value == vb + 2);
             free(key);
             CHECK(a, b);
             break;

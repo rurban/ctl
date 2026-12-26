@@ -5,7 +5,7 @@ VERSION := $(shell grep 'define CTL_VERSION_STRING' ctl/ctl.h | cut -f2 -d'"')
 VERSION ?= 4.0
 
 .SUFFIXES: .cc .c .i .ii .o .md .3
-.PHONY: all check man install clean doc images perf examples verify verify-coverage cppcheck asan \
+.PHONY: all check man install clean doc images perf examples verify verify-coverage coverage gcov cppcheck asan \
         debug stress stress-long ALWAYS
 
 TRY_CXX26 := $(shell $(CXX) -std=c++26 -I. tests/perf/lst/perf_list_push_back.cc -o /dev/null)
@@ -77,7 +77,10 @@ endif
 
 ifeq (1, $(GCOV))
 Og = 1
-CFLAGS += -fprofile-arcs -ftest-coverage -lgcov
+# keep the unused and the inlined functions, to count them. libstdc++ inline
+# functions kept this way may reference symbols it does not export.
+CFLAGS += -fprofile-arcs -ftest-coverage -fno-inline -fkeep-inline-functions \
+          -Wl,--unresolved-symbols=ignore-in-object-files -lgcov
 endif
 
 ifeq (1, $(Og))
@@ -174,18 +177,20 @@ TESTS = \
 	tests/func/test_flat_map \
 	tests/func/test_inplace_vector \
 	tests/func/test_hive \
-        tests/func/test_overload
-
-ifneq ($(DEBUG),)
-TESTS += \
-	tests/func/test_map     \
-	tests/func/test_unordered_map
-endif
+        tests/func/test_overload \
+	tests/func/test_map \
+	tests/func/test_unordered_map \
+	tests/func/test_algorithm_cov \
+	tests/func/test_hash_funcs \
+	tests/func/test_list_c \
+	tests/func/test_seq_coverage \
+	tests/func/test_seq_noassert \
+	tests/func/test_unordered_set_api
 
 # u8string.h needs a normalization backend: libu8ident >= 0.7 or libunistring.
 # Override with U8STR_BACKEND=u8ident or U8STR_BACKEND=unistring.
 ifeq ($(U8STR_BACKEND),)
-U8STR_BACKEND := $(shell { printf '%cinclude <uninorm.h>\n' 35 | $(CC) -E -x c - >/dev/null 2>&1 && echo unistring; } || \
+U8STR_BACKEND := $(shell { printf '\043include <uninorm.h>\n' | $(CC) -E -x c - >/dev/null 2>&1 && echo unistring; } || \
   { pkg-config --atleast-version=0.7 libu8ident 2>/dev/null && echo u8ident; })
 endif
 ifeq ($(U8STR_BACKEND),u8ident)
@@ -413,7 +418,7 @@ clean:
 	@rm -f $(TESTS)
 	@rm -f $(EXAMPLES)
 	@rm -f $(PERFS_C) $(PERFS_CC) $(VERIFY)
-	@rm -f *.gcov *.gcda *.gcno
+	@rm -f *.gcov *.gcda *.gcno tests/*/*.gcda tests/*/*.gcno tests/perf/*/*.gcda tests/perf/*/*.gcno examples/*.gcda examples/*.gcno
 	@rm -f tests/perf/arr/perf_arr_generate tests/perf/arr/gen_arr*
 	@rm -f tests/perf/*.log
 	@rm -f docs/man/ctl.h.3 docs/man/index.h.3 docs/man/memory.h.3 docs/man/numeric.h.3 $(MANPAGES)
@@ -552,6 +557,12 @@ debug:
 	$(MAKE) DEBUG=1
 gcov: clean
 	${MAKE} GCOV=1
+# Line and function coverage of ctl/*.h by the tests/func tests, with gcov.
+# Fails below COVERAGE_MIN percent of the lines.
+COVERAGE_MIN ?= 0
+coverage: clean
+	$(MAKE) GCOV=1 check
+	perl tests/coverage.pl --min=$(COVERAGE_MIN)
 stress:
 	if test -n "$(CTL)"; then timeout 10m sh -c "while $(MAKE) -s SANITIZE=1 \
 	        tests/func/test_$(CTL) && tests/func/test_$(CTL); do true; done"; \

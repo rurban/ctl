@@ -188,8 +188,40 @@ static void test_flat_map_more(void)
     fmap_intint_free(&c);
 }
 
+static int freed;
+static void intint_count_free(intint *p)
+{
+    (void)p;
+    freed++;
+}
+
+/* insert_or_assign frees the replaced pair, and inserts a missing key sorted */
+static void test_flat_map_assign(void)
+{
+    fmap_intint m = fmap_intint_init(intint_cmp);
+    m.equal = intint_eq;
+    fmap_intint_it it = fmap_intint_insert_or_assign(&m, kv(5, 50)); /* new */
+    assert(it.ref->key == 5 && it.ref->value == 50 && fmap_intint_size(&m) == 1);
+    it = fmap_intint_insert_or_assign(&m, kv(3, 30)); /* new, before */
+    assert(it.ref->key == 3 && fmap_intint_it_index(&it) == 0 && fmap_intint_size(&m) == 2);
+    m.free = intint_count_free;
+    freed = 0;
+    it = fmap_intint_insert_or_assign(&m, kv(5, 55));
+    assert(freed == 1 && it.ref->value == 55 && fmap_intint_size(&m) == 2);
+    int found = -1;
+    it = fmap_intint_insert_or_assign_found(&m, kv(3, 33), &found);
+    assert(freed == 2 && found == 1 && it.ref->value == 33 && fmap_intint_size(&m) == 2);
+    it = fmap_intint_insert_or_assign_found(&m, kv(4, 40), &found);
+    assert(freed == 2 && found == 0 && fmap_intint_it_index(&it) == 1 && fmap_intint_size(&m) == 3);
+    assert(m.vector[0].key == 3 && m.vector[1].key == 4 && m.vector[2].key == 5);
+    assert(fmap_intint_at(&m, kv(5, 0))->value == 55);
+    m.free = NULL;
+    fmap_intint_free(&m);
+}
+
 int main(void)
 {
+    test_flat_map_assign();
     test_flat_map();
     test_flat_multimap();
     test_flat_map_methods();

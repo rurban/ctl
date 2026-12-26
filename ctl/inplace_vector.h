@@ -224,16 +224,13 @@ static inline A JOIN(A, init_from)(A *copy)
     return self;
 }
 
+#ifndef POD
 static inline int JOIN(A, _zero)(T *ref)
 {
-#ifndef POD
     static T zero;
     return memcmp(ref, &zero, sizeof(T)) == 0;
-#else
-    (void)ref;
-    return 1;
-#endif
 }
+#endif
 
 // not bounds-checked. like operator[]
 static inline void JOIN(A, set)(A *self, size_t index, T value)

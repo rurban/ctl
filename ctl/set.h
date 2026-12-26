@@ -355,8 +355,10 @@ static inline B *JOIN(A, find_node)(A *self, T key)
                 else if (diff2 == 0)
                     return node; // generic same
 #if defined(_ASSERT_H) && !defined(NDEBUG)
+                /* LCOV_EXCL_START */
                 else
                     assert(!"set.find_node 3way < impossible");
+                /* LCOV_EXCL_STOP */
 #endif
             }
         }
@@ -1173,23 +1175,6 @@ static inline A JOIN(A, symmetric_difference)(A *a, A *b)
     return self;
 }
 
-static inline bool JOIN(A, _inserter)(A *self, B *node, T *value)
-{
-    if (JOIN(A, _equal)(self, &node->value, value))
-    {
-        // already exists: keep
-        if (self->free)
-            self->free(value);
-        return false;
-    }
-    else
-    {
-        JOIN(A, erase_node)(self, node);
-        JOIN(A, insert)(self, *value);
-        return true;
-    }
-}
-
 static inline void JOIN(A, insert_range)(A *self, I *range)
 {
     B *node = range->node;
@@ -1319,11 +1304,8 @@ static inline bool JOIN(A, find_first_of_range)(I *range1, GI *range2)
 
     if (JOIN(I, done)(range1) || done2(range2))
         return false;
-    I it = *range2;
-    while (1)
+    for (I it = *range2; !done2(&it); next2(&it))
     {
-        if (done2(&it))
-            goto not_found;
         // find_range changes the 1st arg. need a copy
         I tmp = *range1;
         if (JOIN(A, find_range)(&tmp, *ref2(&it)))
@@ -1331,9 +1313,7 @@ static inline bool JOIN(A, find_first_of_range)(I *range1, GI *range2)
             *range1 = tmp;
             return true;
         }
-        next2(&it);
     }
-not_found:
     JOIN(I, set_done)(range1);
     return false;
 }

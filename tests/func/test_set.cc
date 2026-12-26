@@ -95,7 +95,10 @@ OLD_MAIN
     TEST(EQUAL_RANGE)                                                                                                  \
     TEST(EXTRACT)                                                                                                      \
     TEST(INTERSECTION_RANGE)                                                                                           \
-    TEST(GENERATE_RANGE)
+    TEST(GENERATE_RANGE)                                                                                               \
+    TEST(INSERT_NO_EQUAL)                                                                                              \
+    TEST(ERASE_GENERIC)                                                                                                \
+    TEST(IT_POSITION)
 
 #define FOREACH_DEBUG(TEST)
 
@@ -308,10 +311,224 @@ static void setup_sets(set_digi *a, std::set<DIGI> &b)
     // print_setpp(b);
 }
 
+// fixed input, independent of the random seed
+static void test_fixed(void)
+{
+    set_digi a = set_digi_init(digi_compare);
+    a.equal = digi_equal;
+    set_digi_insert(&a, digi_init(5));
+    // a good hint without a left child: the new node becomes its left child
+    set_digi_it pos = set_digi_begin(&a);
+    digi key = digi_init(3);
+    set_digi_it it = set_digi_emplace_hint(&pos, &key);
+    assert(a.size == 2 && *it.ref->value == 3);
+    assert(pos.node->l == it.node && it.node->p == pos.node);
+    key = digi_init(8);
+    pos = set_digi_end(&a);
+    it = set_digi_emplace_hint(&pos, &key);
+    assert(a.size == 3 && *it.ref->value == 8);
+    // erase_it of the middle value, and of end which is ignored
+    int five = 5;
+    it = set_digi_find(&a, digi{&five});
+    assert(!set_digi_it_done(&it) && *it.ref->value == 5);
+    set_digi_erase_it(&it);
+    assert(a.size == 2);
+    it = set_digi_begin(&a);
+    assert(*it.ref->value == 3);
+    set_digi_it_next(&it);
+    assert(*it.ref->value == 8);
+    set_digi_it_next(&it);
+    assert(set_digi_it_done(&it));
+    set_digi_erase_it(&it);
+    assert(a.size == 2);
+    // insert_found of an existing value keeps the stored one
+    int found = 0;
+    set_digi_node *first = set_digi_first(&a);
+    assert(set_digi_insert_found(&a, digi_init(3), &found) == first && found == 1 && a.size == 2);
+    // {3, 8} and {8, 9} share 8
+    set_digi b = set_digi_init(digi_compare);
+    b.equal = digi_equal;
+    set_digi_insert(&b, digi_init(8));
+    set_digi_insert(&b, digi_init(9));
+    set_digi c = set_digi_intersection(&a, &b);
+    assert(c.size == 1 && *set_digi_first(&c)->value.value == 8);
+    set_digi_free(&c);
+    it = set_digi_begin(&a);
+    pos = set_digi_begin(&b);
+    c = set_digi_intersection_range(&it, &pos);
+    assert(c.size == 1 && *set_digi_first(&c)->value.value == 8);
+    set_digi_free(&c);
+    c = set_digi_union(&a, &b);
+    assert(c.size == 3 && *set_digi_first(&c)->value.value == 3 && *set_digi_last(&c)->value.value == 9);
+    set_digi_free(&c);
+    c = set_digi_symmetric_difference(&a, &b);
+    assert(c.size == 2 && *set_digi_first(&c)->value.value == 3 && *set_digi_last(&c)->value.value == 9);
+    set_digi_free(&c);
+    c = set_digi_difference(&a, &b);
+    assert(c.size == 1 && *set_digi_first(&c)->value.value == 3);
+    set_digi_free(&c);
+    // find_range and find_first_of_range stop at 8
+    int eight = 8;
+    it = set_digi_begin(&a);
+    assert(set_digi_find_range(&it, digi{&eight}) && *it.ref->value == 8);
+    it = set_digi_begin(&a);
+    pos = set_digi_begin(&b);
+    assert(set_digi_find_first_of_range(&it, &pos) && *it.ref->value == 8);
+    // union_range: {3, 8, 9}
+    it = set_digi_begin(&a);
+    pos = set_digi_begin(&b);
+    c = set_digi_union_range(&it, &pos);
+    assert(c.size == 3 && *set_digi_first(&c)->value.value == 3 && *set_digi_last(&c)->value.value == 9);
+    set_digi_free(&c);
+    // insert_generic copies b, insert_range adds the missing 3 of a
+    c = set_digi_init_from(&a);
+    pos = set_digi_begin(&b);
+    set_digi_insert_generic(&c, &pos);
+    assert(c.size == 2 && *set_digi_first(&c)->value.value == 8);
+    it = set_digi_begin(&a);
+    set_digi_insert_range(&c, &it);
+    assert(c.size == 3 && *set_digi_first(&c)->value.value == 3 && *set_digi_last(&c)->value.value == 9);
+    assert(a.size == 2 && b.size == 2);
+    set_digi_free(&c);
+    // no common value: range1 is set to its end
+    c = set_digi_init_from(&a);
+    set_digi_insert(&c, digi_init(4));
+    it = set_digi_begin(&a);
+    pos = set_digi_begin(&c);
+    assert(!set_digi_find_first_of_range(&it, &pos) && set_digi_it_done(&it));
+    set_digi_free(&c);
+    // a wrong hint falls back to insert
+    pos = set_digi_begin(&a);
+    key = digi_init(6);
+    it = set_digi_emplace_hint(&pos, &key);
+    assert(a.size == 3 && *it.ref->value == 6);
+    // generate_range replaces [6, 8) by 1: {1, 3, 8}
+    set_digi_it last = set_digi_find(&a, digi{&eight});
+    set_digi_it_range(&it, &last);
+    digi_generate_reset();
+    set_digi_generate_range(&it, digi_generate);
+    assert(a.size == 3 && *set_digi_first(&a)->value.value == 1);
+    assert(!set_digi_contains(&a, digi_init(6))); // contains frees the key
+    set_digi_free(&b);
+    set_digi_free(&a);
+
+    // a 3-way compare without equal: {3, 5, 8}
+    a = set_digi_init(digi_compare3);
+    set_digi_insert(&a, digi_init(5));
+    set_digi_insert(&a, digi_init(3));
+    set_digi_insert(&a, digi_init(8));
+    set_digi_insert(&a, digi_init(8));
+    assert(a.size == 3);
+    int three = 3, four = 4;
+    it = set_digi_find(&a, digi{&three});
+    assert(it.node == set_digi_first(&a) && *it.ref->value == 3);
+    it = set_digi_find(&a, digi{&eight});
+    assert(it.node == set_digi_last(&a) && *it.ref->value == 8);
+    it = set_digi_find(&a, digi{&five});
+    assert(*it.ref->value == 5);
+    it = set_digi_find(&a, digi{&four});
+    assert(set_digi_it_done(&it) && it.node == NULL);
+    // advance_end: [3, 8)
+    it = set_digi_begin(&a);
+    set_digi_it_advance_end(&it, 2);
+    assert(it.end == set_digi_last(&a) && set_digi_it_distance_range(&it) == 2);
+    // transform_range halves into {1, 2, 4}
+    c = set_digi_init_from(&a);
+    it = set_digi_begin(&a);
+    set_digi_transform_range(&it, set_digi_begin(&c), digi_untrans);
+    assert(c.size == 3 && *set_digi_first(&c)->value.value == 1 && *set_digi_last(&c)->value.value == 4);
+    set_digi_free(&c);
+    // transform_it_range: 3^1, 5^2, 8^4
+    b = set_digi_init(digi_compare3);
+    for (int i = 0; i < 3; i++)
+        set_digi_insert(&b, digi_init(1 << i));
+    c = set_digi_init_from(&a);
+    it = set_digi_begin(&a);
+    pos = set_digi_begin(&b);
+    set_digi_transform_it_range(&it, &pos, set_digi_begin(&c), digi_bintrans);
+    assert(c.size == 3 && set_digi_it_done(&pos));
+    it = set_digi_begin(&c);
+    assert(*it.ref->value == 2);
+    set_digi_it_next(&it);
+    assert(*it.ref->value == 7);
+    set_digi_it_next(&it);
+    assert(*it.ref->value == 12);
+    // transform and transform_it give the same as their range variants
+    set_digi_free(&c);
+    c = set_digi_transform(&a, digi_untrans);
+    assert(c.size == 3 && *set_digi_first(&c)->value.value == 1 && *set_digi_last(&c)->value.value == 4);
+    assert(a.size == 3);
+    set_digi_free(&c);
+    pos = set_digi_begin(&b);
+    c = set_digi_transform_it(&a, &pos, digi_bintrans);
+    assert(c.size == 3 && *set_digi_first(&c)->value.value == 2 && *set_digi_last(&c)->value.value == 12);
+    // generate replaces all three values: {1, 2, 3}
+    digi_generate_reset();
+    set_digi_generate(&c, digi_generate);
+    assert(c.size == 3 && *set_digi_first(&c)->value.value == 1 && *set_digi_last(&c)->value.value == 3);
+    // distance from 3 to 8
+    it = set_digi_begin(&a);
+    last = set_digi_find(&a, digi{&eight});
+    assert(set_digi_it_distance(&it, &last) == 2);
+    // generate_n inserts 1 and 2: {1, 2, 3, 5, 8}
+    digi_generate_reset();
+    set_digi_generate_n(&a, 2, digi_generate);
+    assert(a.size == 5 && *set_digi_first(&a)->value.value == 1 && *set_digi_last(&a)->value.value == 8);
+    // erase_if of the odd 1, 3, 5: {2, 8}
+    assert(set_digi_erase_if(&a, digi_is_odd) == 3);
+    assert(a.size == 2 && *set_digi_first(&a)->value.value == 2 && *set_digi_last(&a)->value.value == 8);
+    set_digi_free(&c);
+    set_digi_free(&b);
+    set_digi_free(&a);
+
+    // a permutation of 0..N-1, erased in another order: all rebalancing cases
+    enum { N = 200 };
+    a = set_digi_init(digi_compare);
+    a.equal = digi_equal;
+    std::set<DIGI> s;
+    for (int i = 0; i < N; i++)
+    {
+        const int v = (i * 37) % N;
+        set_digi_node *node = set_digi_insert_found(&a, digi_init(v), &found);
+        assert(!found && *node->value.value == v);
+        s.insert(DIGI{v});
+    }
+    CHECK(a, s);
+    it = set_digi_end(&a);
+    for (int i = N - 1; i >= 0; i--)
+    {
+        assert(set_digi_it_advance(&it, -1) == &it);
+        assert(*it.ref->value == i);
+    }
+    for (int i = 0; i < N; i++)
+    {
+        int v = (i * 73) % N;
+        if (i & 1)
+        {
+            bool extracted = false;
+            digi d = set_digi_extract(&a, digi{&v}, &extracted);
+            assert(extracted && *d.value == v);
+            digi_free(&d);
+            d = set_digi_extract(&a, digi{&v}, &extracted);
+            assert(!extracted && d.value == NULL);
+        }
+        else
+        {
+            set_digi_erase(&a, digi{&v});
+            assert(!set_digi_contains(&a, digi_init(v)));
+        }
+        s.erase(DIGI{v});
+        CHECK(a, s);
+    }
+    assert(a.size == 0);
+    set_digi_free(&a);
+}
+
 int main(void)
 {
     int fail = 0;
     INIT_SRAND;
+    test_fixed();
     INIT_TEST_LOOPS(20,false);
     for (unsigned loop = 0; loop < loops; loop++)
     {
@@ -389,6 +606,96 @@ int main(void)
             it = set_digi_emplace_hint(&range_a1, &key);
             iter = b.emplace_hint(iter, DIGI{vb});
             CHECK_ITER(it, b, iter);
+            // into an empty set
+            aa = set_digi_init(digi_compare);
+            range_a2 = set_digi_end(&aa);
+            key = digi_init(vb);
+            it = set_digi_emplace_hint(&range_a2, &key);
+            assert(aa.size == 1 && *it.ref->value == vb && it.node == aa.root);
+            set_digi_free(&aa);
+            break;
+        }
+        case TEST_INSERT_NO_EQUAL: {
+            // without equal the 2-way compare alone detects duplicates
+            a.equal = NULL;
+            const int vb = TEST_RAND(TEST_MAX_VALUE);
+            int found = -1;
+            set_digi_node *node = set_digi_insert(&a, digi_init(vb));
+            b.insert(DIGI{vb});
+            assert(*node->value.value == vb);
+            CHECK(a, b);
+            const int existing = pick_element(&a);
+            const size_t size = a.size;
+            node = set_digi_insert(&a, digi_init(existing));
+            assert(a.size == size && *node->value.value == existing);
+            node = set_digi_insert_found(&a, digi_init(existing), &found);
+            assert(found == 1 && a.size == size && *node->value.value == existing);
+            node = set_digi_insert_found(&a, digi_init(TEST_MAX_VALUE), &found);
+            b.insert(DIGI{TEST_MAX_VALUE});
+            assert(found == 0 && a.size == size + 1 && *node->value.value == TEST_MAX_VALUE);
+            // into an empty set
+            aa = set_digi_init(digi_compare);
+            node = set_digi_insert_found(&aa, digi_init(vb), &found);
+            assert(found == 0 && aa.size == 1 && node == aa.root && *node->value.value == vb);
+            set_digi_free(&aa);
+            break;
+        }
+        case TEST_ERASE_GENERIC: {
+            print_set(&a);
+            // never empty: the first value of a and some low values
+            set_digi_insert(&a, digi_init(TEST_MAX_VALUE));
+            b.insert(DIGI{TEST_MAX_VALUE});
+            aa = set_digi_init_from(&a);
+            set_digi_insert(&aa, digi_copy(&set_digi_first(&a)->value));
+            bb.insert(DIGI{*b.begin()->value});
+            for (int i = 0; i < TEST_RAND(25); i++)
+            {
+                set_digi_insert(&aa, digi_init(i));
+                bb.insert(DIGI{i});
+            }
+            print_set(&aa);
+            range_a2 = set_digi_begin(&aa);
+            set_digi_erase_generic(&a, &range_a2);
+            for (auto &d : bb)
+                b.erase(DIGI{*d.value});
+            print_set(&a);
+            print_setpp(b);
+            set_digi_free(&aa);
+            CHECK(a, b);
+            // a range of itself is ignored
+            range_a2 = set_digi_begin(&a);
+            set_digi_erase_generic(&a, &range_a2);
+            break;
+        }
+        case TEST_IT_POSITION: {
+            set_digi_insert(&a, digi_init(TEST_MAX_VALUE)); // never empty
+            b.insert(DIGI{TEST_MAX_VALUE});
+            get_random_iters(&a, &range_a1, b, first_b1, last_b1);
+            const long index = std::distance(b.begin(), first_b1);
+            it = set_digi_begin(&a);
+            set_digi_it_set_pos(&it, &range_a1);
+            assert(it.node == range_a1.node && *it.node->value.value == *first_b1->value);
+            // [begin, range_a1)
+            range_a2 = set_digi_begin(&a);
+            set_digi_it_set_end(&range_a2, &range_a1);
+            assert(set_digi_it_distance_range(&range_a2) == (size_t)index);
+            // backwards
+            it = set_digi_begin(&a);
+            set_digi_it end = set_digi_end(&a);
+            assert(set_digi_it_distance(&range_a1, &it) == -index);
+            assert(set_digi_it_distance(&end, &it) == -(long)b.size());
+            assert(set_digi_it_distance(&end, &range_a1) == index - (long)b.size());
+            // before the first value: NULL and unchanged
+            assert(set_digi_it_advance(&it, -1) == NULL);
+            assert(it.node == set_digi_first(&a));
+            pos = set_digi_it_advance(&end, -1);
+            assert(pos == &end && *end.ref->value == *b.rbegin()->value);
+            // range sets the end of both
+            it = set_digi_begin(&a);
+            set_digi_it_range(&it, &range_a1);
+            assert(it.end == range_a1.node && range_a1.end == range_a1.node);
+            assert(set_digi_it_distance_range(&it) == (size_t)index);
+            assert(set_digi_it_distance_range(&range_a1) == 0);
             break;
         }
         case TEST_EXTRACT: {

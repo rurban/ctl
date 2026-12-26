@@ -9,6 +9,10 @@ OLD_MAIN
 #define T digi
 #include <ctl/priority_queue.h>
 
+#define POD
+#define T int
+#include <ctl/priority_queue.h>
+
 #include <queue>
 
 #define FOREACH_METH(TEST)                                                                                             \
@@ -16,7 +20,8 @@ OLD_MAIN
     TEST(PUSH)                                                                                                         \
     TEST(POP)                                                                                                          \
     TEST(EMPLACE)                                                                                                      \
-    TEST(SWAP)
+    TEST(SWAP)                                                                                                         \
+    TEST(INIT_DEFAULT)
 
 #define FOREACH_DEBUG(TEST)                                                                                            \
     TEST(EMPTY)
@@ -122,6 +127,27 @@ int main(void)
             std::swap(bb, bbb);
             CHECK(aaa, bbb);
             pqu_digi_free(&aaa);
+            break;
+        }
+        case TEST_INIT_DEFAULT: {
+            // the default compare of an integral type, a max-heap as the STL
+            pqu_int ai = pqu_int_init(NULL);
+            std::priority_queue<int> bi;
+            for (size_t pushes = 0; pushes <= size; pushes++)
+            {
+                const int v = TEST_RAND(TEST_MAX_VALUE);
+                pqu_int_push(&ai, v);
+                bi.push(v);
+            }
+            while (!bi.empty())
+            {
+                assert(ai.size == bi.size());
+                assert(*pqu_int_top(&ai) == bi.top());
+                pqu_int_pop(&ai);
+                bi.pop();
+            }
+            assert(pqu_int_empty(&ai));
+            pqu_int_free(&ai);
             break;
         }
         case TEST_EMPLACE: {

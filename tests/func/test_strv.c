@@ -8,6 +8,7 @@ int main(void)
     assert(strv_front(&hello) == 'h');
     assert(strv_back(&hello) == 'd');
     assert(strv_at(&hello, 6) == 'w');
+    assert(strv_data(&hello) == hello.data && strv_data(&hello)[4] == 'o');
 
     strv world = strv_substr(&hello, 6, STRV_NPOS);
     assert(world.size == 5);
@@ -18,6 +19,7 @@ int main(void)
     assert(strv_find(&hello, &needle) == 6);
     strv missing = strv_init("xyz");
     assert(strv_find(&hello, &missing) == STRV_NPOS);
+    assert(strv_find(&missing, &hello) == STRV_NPOS); // needle longer than self
 
     strv prefix = strv_init("hello");
     assert(strv_starts_with(&hello, &prefix));
@@ -30,6 +32,9 @@ int main(void)
     assert(strv_compare(&a, &b) < 0);
     assert(strv_compare(&b, &a) > 0);
     assert(strv_compare(&a, &a) == 0);
+    strv ab = strv_init("ab"); // a prefix sorts first
+    assert(strv_compare(&ab, &a) == -1);
+    assert(strv_compare(&a, &ab) == 1);
 
     strv empty = strv_init_n(NULL, 0);
     assert(strv_empty(&empty));

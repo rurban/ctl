@@ -7,6 +7,8 @@ int main(void)
     int values[] = {1, 2, 3, 4, 5};
     span_int view = span_int_init(values, 5);
     assert(!span_int_empty(&view));
+    assert(span_int_size(&view) == 5);
+    assert(span_int_size_bytes(&view) == 5 * sizeof(int));
     assert(*span_int_front(&view) == 1);
     assert(*span_int_back(&view) == 5);
     assert(*span_int_at(&view, 2) == 3);

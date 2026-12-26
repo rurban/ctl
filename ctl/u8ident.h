@@ -247,16 +247,19 @@ static inline enum u8id_errors u8id__check(const char *c_str, size_t n, char **n
     }
     else if (!*norm && (err == U8ID_EOK_NORM || err == U8ID_EOK_NORM_WARN_CONFUS))
     {
-        // longer than libu8ident normalizes: it does not know if it is in NFC
+        // no NFC from the library: it was of the copy without the medials,
+        // or the string is longer than the library normalizes
         size_t len = 0;
         unsigned char *nfc = u8str__normalize((const unsigned char *)c_str, n, U8STR_NFC, &len);
         if (nfc && (len != n || memcmp(nfc, c_str, n) != 0))
             *norm = (char *)nfc;
-        else
+        /* LCOV_EXCL_START */
+        else // in NFC: only if the library did not know, or out of memory
         {
             free(nfc);
             err = err == U8ID_EOK_NORM ? U8ID_EOK : U8ID_EOK_WARN_CONFUS;
         }
+        /* LCOV_EXCL_STOP */
     }
     return err;
 }

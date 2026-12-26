@@ -222,10 +222,19 @@ int main(void)
     assert(hmap_charp_int_count(&smap, dup) == 1);
     assert(hmap_charp_int_count(&smap, buf[4]) == 0);
     size_t sseen = 0;
-    for (hmap_charp_int_it it = hmap_charp_int_begin(&smap); !hmap_charp_int_it_done(&it); hmap_charp_int_it_next(&it))
+    hmap_charp_int_it send = hmap_charp_int_end(&smap);
+    assert(hmap_charp_int_it_done(&send));
+    hmap_charp_int_it sit = hmap_charp_int_begin(&smap);
+    assert(sit.entry != send.entry);
+    for (; !hmap_charp_int_it_done(&sit); hmap_charp_int_it_next(&sit))
         sseen++;
     assert(sseen == smap.size);
+    assert(sit.entry == send.entry && sit.container == send.container);
     hmap_charp_int_clear(&smap);
     assert(hmap_charp_int_empty(&smap));
+    // empty: begin is end
+    sit = hmap_charp_int_begin(&smap);
+    send = hmap_charp_int_end(&smap);
+    assert(sit.entry == send.entry);
     hmap_charp_int_free(&smap);
 }
