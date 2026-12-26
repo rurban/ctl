@@ -1186,6 +1186,20 @@ List of added, changed. removed features:
 
 See [Changes](Changes) for the full list.
 
+* 4.1 Dec 26 2026
+
+  * Completely tested, verified and fuzzed: 100% test coverage (`make
+    coverage`, every line and function), 100% formal verification coverage
+    (`make verify`, all public methods), and every container is fuzzed
+    (`make fuzz`).
+  * Added u8string, a Unicode string stored as well-formed UTF-8 and
+    compared by canonical equivalence, and u8ident, a secure Unicode
+    identifier (UTS #39). u8ident needs libu8ident 0.7, u8string that or
+    libunistring.
+  * Fixed the many bugs found by fuzzing.
+  * swisstable, hashmap insert keep the value of an existing key;
+    unordered_map equal also compares the values.
+
 * 4.0 Dec 24 2026
 
   * Complete and formally verified: `make verify` model checks every public

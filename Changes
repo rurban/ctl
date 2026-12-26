@@ -2,10 +2,97 @@ Revision history for CTL, the C Container Template library
 
 4.1 (202613) 2026-12-26
 
-  Every method in the README grid now has a test against the STL (no x
-  cells left).
+  The CTL is now completely tested, formally verified and fuzzed:
+  - 100% test coverage: the tests execute every line and call every function
+    of ctl/*.h, measured with gcov by the new make coverage. Every method in
+    the README grid has a test against the C++ STL (no x cells left);
+    u8string and u8ident against their specs.
+  - 100% formal verification coverage: make verify model checks all 786
+    public methods of all containers, algorithm.h and numeric.h with esbmc
+    or cbmc (make verify-coverage).
+  - Fuzzed: make fuzz runs 33 libFuzzer harnesses under ASan/UBSan, one for
+    every container plus algorithm.h and numeric.h, comparing random method
+    sequences against the STL or a model. All bugs it found are fixed.
+
+  Two new Unicode containers, u8string and u8ident. Both are specified first
+  (docs/u8string.md, docs/u8ident.md), and tested, fuzzed and verified
+  against that spec.
+
+  New Unicode containers:
+  - u8string.h: u8str, a Unicode string stored as well-formed UTF-8.
+    - Ill-formed input is repaired with U+FFFD, never stored.
+    - Positions are byte offsets which must be character boundaries
+      (asserted, as in Rust), so indexing stays O(1). is_char_boundary,
+      floor_char_boundary, ceil_char_boundary and truncate help with them.
+    - Values and iterators are code points.
+    - compare, equal and hash are by canonical equivalence (NFC, cached).
+    - normalize to NFC, NFD, NFKC, NFKD, and with libu8ident FCD and FCC
+      (UTN #5).
+    - Normalization backends: libunistring (preferred) or libu8ident 0.7,
+      selected with U8STR_BACKEND=unistring|u8ident, or own functions with
+      CTL_U8STR_NORMALIZE.
+    - It is self-contained, and does not derive from string.h or vector.h.
+  - u8ident.h: u8id, a secure Unicode identifier in the sense of UTS #39.
+    - Either valid and stored NFC-normalized, or empty with the error.
+      Checked by libu8ident with the Moderately Restrictive profile.
+    - Ill-formed UTF-8 is rejected, not repaired.
+    - compare, equal and hash are by bytes.
+    - Contexts remember the scripts seen so far, for mixed-script detection
+      across several identifiers.
+    - The medials ' - . : and U+00B7 are valid between two other characters
+      only, as in a:b:c. Not at the start, at the end or doubled.
+    - Backends: libu8ident 0.7, its smaller libu8ident_c with
+      U8ID_BACKEND=u8ident_c, or own functions with CTL_U8ID_CUSTOM.
+  - ctl/bits/u8ident_state.h: the libu8ident state shared by both, so that
+    u8str normalizing to another form does not lose the u8id profile.
+
+  Requirements of u8string and u8ident:
+  - libu8ident 0.7 for u8ident.h, and as libu8ident backend of u8string.h.
+    Older versions had wrong Hangul, combining mark and NFKC/NFKD
+    normalizations, found by the u8string fuzzer and fixed upstream.
+  - Without a backend their tests and fuzzers are skipped.
+    All other containers have no dependencies, as before.
+
+  Tests of u8string and u8ident:
+  - tests/func/test_u8string.c and test_u8ident.c assert the whole spec, for
+    every backend.
+  - make verify: 36 u8str-* and 27 u8id-* cases with a model backend.
+    All 786 public methods are verified now, 100%.
+  - make fuzz: fuzz_u8string against a code point model plus normalization
+    properties, fuzz_u8ident against a model of the identifier rules, with
+    14 regress inputs.
+  - CI builds libu8ident 0.7 and installs libunistring in the linux jobs,
+    with two more jobs for libu8ident as normalization backend and for
+    libu8ident_c as identifier backend.
+
+  Build:
+  - make coverage: line and function coverage of ctl/*.h by the tests, per
+    header (tests/coverage.pl). COVERAGE_MIN=percent makes it fail below.
+    GCOV=1 now also counts the functions no test instantiates. The vendored
+    bits/wyhash.h is not counted. The few places which no test can reach,
+    as a failed allocation or an assertion which always fails there, are
+    marked with LCOV_EXCL.
+  - New tests for the lines and functions no test reached: test_algorithm_cov,
+    test_hash_funcs, test_list_c, test_seq_coverage, test_seq_noassert,
+    test_unordered_set_api, and fixed-input cases in the existing ones.
+  - make check runs test_map and test_unordered_map too. They were only
+    built with DEBUG, so map.h and unordered_map.h were not tested by default.
 
   Fixes:
+  - deque: at with an index past the size replaced the pages in a release
+    build (leak, corruption); it returns NULL now.
+  - hive: reserve and splice left the unused slots of a non-tail block
+    unreachable, so later inserts allocated new blocks.
+  - list: a node which did not fit anymore (max_size) was leaked in a
+    release build, with its value. It is freed now, and insert and emplace
+    leave their position unchanged then.
+  - list: move_range left its range pointing to the moved node. It is left
+    empty at its end now, as with forward_list, vector and deque.
+  - forward_list: iter_swap moved the second node behind the first one. It
+    swaps the two nodes now, as with list, and the iterators keep their
+    positions. shuffle is a plain Fisher-Yates on top of it.
+  - Removed the unused forward_list broken_merge (use merge) and the deque
+    bucket next.
   - advance_end in forward_list, list, array, vector and inplace_vector
     could move the range end outside the container or before the start of
     the range; it now refuses such moves (list and forward_list did not move
@@ -65,18 +152,6 @@ Revision history for CTL, the C Container Template library
 
   New:
   - unordered_set remove_if, forward_list transform_it.
-  - u8string.h: u8str, a Unicode string stored as well-formed UTF-8.
-    Ill-formed input is repaired with U+FFFD, positions are byte offsets
-    which must be character boundaries, values are code points, and compare,
-    equal and hash are by canonical equivalence (NFC). Needs libu8ident 0.7
-    or libunistring. See docs/u8string.md.
-  - u8ident.h: u8id, a secure Unicode identifier in the sense of UTS #39.
-    Either valid, checked by libu8ident with the Moderately Restrictive
-    profile and stored NFC-normalized, or empty with the error. Ill-formed
-    UTF-8 is rejected, comparison is by bytes, scripts are remembered per
-    context. The medials ' - . : and U+00B7 are valid between two other
-    characters only, as in a:b:c. Needs libu8ident 0.7, or libu8ident_c.
-    See docs/u8ident.md.
 
   Tests:
   - STL-comparison tests for all remaining x cells of vector, string,
