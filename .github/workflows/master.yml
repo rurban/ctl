@@ -40,20 +40,18 @@ jobs:
       run: sudo apt install -y --no-install-recommends libunistring-dev
     - name: setup libu8ident for u8ident and u8string
       run: |
-        # 0.7 is not tagged yet: this commit of its spec branch
         sudo apt install -y --no-install-recommends autoconf automake libtool
-        git init -q /tmp/libu8ident && cd /tmp/libu8ident
-        git fetch -q --depth 1 https://github.com/rurban/libu8ident ad2c5818e5e564718e85a248f4dc910fa1cec8f2
-        git checkout -q FETCH_HEAD
+        git clone -q --depth 1 --branch 0.7 https://github.com/rurban/libu8ident /tmp/libu8ident
+        cd /tmp/libu8ident
         # do not regenerate the tables
         git ls-files -z | xargs -0 touch -c -t 202001010000
-        echo 0.7 > .version
         autoreconf -fi
         ./configure
         make -j4
         sudo make install
         sudo ldconfig
         pkg-config --modversion libu8ident libu8ident_c
+        pkg-config --atleast-version=0.7 libu8ident libu8ident_c
     - if: ${{ contains(matrix.MAKE, 'clang++') }}
       name: setup libc++
       run: sudo apt install -y --no-install-recommends libc++-dev libc++abi-dev
