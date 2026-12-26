@@ -62,7 +62,7 @@ enum u8str_norm
     U8STR_NFC,  /* canonical composition, the form of compare, equal, hash */
     U8STR_NFKD, /* compatibility decomposition, lossy */
     U8STR_NFKC, /* compatibility composition, lossy */
-    U8STR_FCD,  /* decomposed, not reordered. libu8ident only */
+    U8STR_FCD,  /* FCD text is kept, else decomposed. libu8ident only */
     U8STR_FCC   /* contiguous composition only. libu8ident only */
 };
 
@@ -87,6 +87,10 @@ extern "C" {
 # include <u8ident.h>
 # ifdef __cplusplus
 }
+# endif
+# if !defined U8IDENT_VERSION_PATCH || \
+    U8IDENT_VERSION_MAJOR * 10000 + U8IDENT_VERSION_MINOR * 100 + U8IDENT_VERSION_PATCH < 700
+#  error "<ctl/u8string.h> needs libu8ident 0.7 or later, or libunistring"
 # endif
 # include <ctl/bits/u8ident_state.h>
 # define CTL_U8STR_BACKEND "libu8ident"

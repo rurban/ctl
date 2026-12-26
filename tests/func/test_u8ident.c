@@ -10,6 +10,11 @@
 
 #define E_ACUTE "\xC3\xA9"         // U+00E9
 #define ACUTE "\xCC\x81"           // U+0301 combining acute accent
+#ifdef CTL_U8ID_LIBU8IDENT_C
+#define MARK_AT_START U8ID_ERR_XID
+#else
+#define MARK_AT_START U8ID_ERR_COMBINE
+#endif
 #define CAFE_NFC "Caf" E_ACUTE
 #define CAFE_NFD "Cafe" ACUTE
 #define CYRILLIC "\xD0\xB6\xD0\xB4" // U+0436 U+0434
@@ -219,7 +224,6 @@ static void test_rule_xid(void)
         }
     }
     // and they do not take part in the normalization
-#ifndef CTL_U8ID_LIBU8IDENT_C // which rejects all combining marks
     {
         fresh();
         assert(u8id_check("e" ACUTE "-e" ACUTE) == U8ID_EOK_NORM);
@@ -227,7 +231,6 @@ static void test_rule_xid(void)
         assert(u8id_valid(&a) && u8id_normalized(&a) && u8id_compare(&a, "\xC3\xA9-\xC3\xA9") == 0);
         u8id_free(&a);
     }
-#endif
 }
 
 static void test_rule_script(void)
@@ -314,13 +317,6 @@ static void test_rule_combine(void)
     accepted(ARABIC ARABIC_FATHA);
     rejected("a" ARABIC_FATHA, U8ID_ERR_COMBINE); // not the script of the base
     rejected("a" THAI_MAI_EK, U8ID_ERR_COMBINE);
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    // libu8ident_c cannot normalize: it has only the marks which never compose
-    rejected(ACUTE, U8ID_ERR_XID);
-    rejected("e" ACUTE, U8ID_ERR_XID);
-    rejected("x" ACUTE, U8ID_ERR_XID);
-    rejected(THAI_MAI_EK, U8ID_ERR_XID);
-#else
     u8id a;
     fresh();
     assert(u8id_check("e" ACUTE) == U8ID_EOK_NORM);
@@ -330,16 +326,16 @@ static void test_rule_combine(void)
     assert(u8id_length(&a) == 2);
     u8id_free(&a);
 
-    rejected(ACUTE, U8ID_ERR_COMBINE); // no base
-    rejected(ACUTE "a", U8ID_ERR_COMBINE);
-    rejected(THAI_MAI_EK, U8ID_ERR_COMBINE);
+    // no base. libu8ident_c: a mark is no identifier start
+    rejected(ACUTE, MARK_AT_START);
+    rejected(ACUTE "a", MARK_AT_START);
+    rejected(THAI_MAI_EK, MARK_AT_START);
     rejected("_" ACUTE, U8ID_ERR_COMBINE);
     rejected("e" ACUTE ACUTE, U8ID_ERR_COMBINE);
 
     // marks after different bases
     fresh();
     assert(u8id_check("a\xCC\x88" "b\xCC\x88" "c\xCC\xA7" "d\xCC\xA3" "e" ACUTE "f") == U8ID_EOK_NORM);
-#endif
 }
 
 // --- Contexts: scripts are remembered
@@ -554,21 +550,6 @@ static void test_profile(void)
 
 static void test_normalization(void)
 {
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    // does not normalize: the decomposed form is invalid
-    u8id a;
-    rejected(CAFE_NFD, U8ID_ERR_XID);
-    rejected("A\xCC\x8A", U8ID_ERR_XID);
-    accepted(CAFE_NFC);
-    fresh();
-    a = u8id_init(CAFE_NFC);
-    assert(u8id_length(&a) == 4);
-    assert(!u8id_append(&a, ACUTE));
-    assert(!u8id_assign(&a, CAFE_NFD));
-    is(&a, CAFE_NFC);
-    assert(!u8id_normalized(&a));
-    u8id_free(&a);
-#else
     static const struct
     {
         const char *input, *nfc;
@@ -615,7 +596,6 @@ static void test_normalization(void)
         u8id_free(&b);
         u8id_free(&c);
     }
-#endif
 }
 
 static int sign(int i)
@@ -658,7 +638,6 @@ static void test_observers(void)
     assert(u8id_compare(&ids[2], "") > 0);
     assert(u8id_compare(&ids[8], E_ACUTE) < 0); // z, U+00E9
 
-#ifndef CTL_U8ID_LIBU8IDENT_C
     // not by canonical equivalence: but the stored identifiers are in NFC
     {
         u8id a;
@@ -671,7 +650,6 @@ static void test_observers(void)
         assert(u8id_key_compare(&a, &ids[9]) > 0);
         u8id_free(&a);
     }
-#endif
 
     // the invalid ones are all the empty identifier
     fresh();
@@ -802,7 +780,6 @@ static void test_assign(void)
     is(&a, THAI);
     assert(u8id_assign(&a, "q"));
     is(&a, "q");
-#ifndef CTL_U8ID_LIBU8IDENT_C
     // the state of the unchanged identifier is kept too
     assert(u8id_assign(&a, CAFE_NFD));
     is(&a, CAFE_NFC);
@@ -816,7 +793,6 @@ static void test_assign(void)
     assert(u8id_assign(&a, CAFE_NFC));
     is(&a, CAFE_NFC);
     assert(u8id_error(&a) == U8ID_EOK && !u8id_normalized(&a));
-#endif
     u8id_free(&a);
 
     // an invalid one keeps its reason
@@ -877,11 +853,6 @@ static void test_append(void)
     // marks
     fresh();
     a = u8id_init("Cafe");
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    assert(!u8id_append(&a, ACUTE));
-    is(&a, "Cafe");
-    assert(!u8id_normalized(&a));
-#else
     assert(u8id_append(&a, ACUTE)); // the whole result is normalized
     is(&a, CAFE_NFC);
     assert(u8id_length(&a) == 4);
@@ -900,7 +871,6 @@ static void test_append(void)
     assert(u8id_append(&a, THAI_MAI_EK));
     is(&a, THAI THAI_MAI_EK);
     assert(u8id_length(&a) == 2);
-#endif
     u8id_free(&a);
 
     // to an invalid identifier: the whole result is the appended string
@@ -980,7 +950,6 @@ static void test_copy_swap_clear(void)
     invalid(&a, U8ID_ERR_XID);
     u8id_swap(&c, &c);
     is(&c, "x" THAI);
-#ifndef CTL_U8ID_LIBU8IDENT_C
     assert(u8id_assign(&a, CAFE_NFD));
     u8id_swap(&a, &b);
     is(&b, CAFE_NFC);
@@ -989,7 +958,6 @@ static void test_copy_swap_clear(void)
     c = u8id_copy(&b);
     is(&c, CAFE_NFC);
     assert(u8id_normalized(&c) && u8id_error(&c) == U8ID_EOK_NORM);
-#endif
 
     // clear
     u8id_clear(&b);
@@ -1094,7 +1062,6 @@ static void test_access(void)
     assert(u8str_it_done(&it) && u8str_it_index(&it) == 4);
     u8id_free(&b);
 
-#ifndef CTL_U8ID_LIBU8IDENT_C
     // of the stored form, not of the input
     fresh();
     b = u8id_init("x" CAFE_NFD);
@@ -1105,7 +1072,6 @@ static void test_access(void)
     u8str_it_prev(&it);
     assert(u8str_it_cp(&it) == 0xE9 && u8str_it_index(&it) == 4);
     u8id_free(&b);
-#endif
     u8id_free(&a);
 }
 
@@ -1156,7 +1122,6 @@ static void test_init_n(void)
         u8id_free(&a);
         free(bytes);
     }
-#ifndef CTL_U8ID_LIBU8IDENT_C
     // only the n bytes are normalized
     fresh();
     a = u8id_init_n(CAFE_NFD, 6);
@@ -1172,7 +1137,6 @@ static void test_init_n(void)
     a = u8id_init_n("e" ACUTE " ", 3);
     assert(u8id_valid(&a) && u8id_size(&a) == 2 && memcmp(u8id_c_str(&a), E_ACUTE, 3) == 0);
     u8id_free(&a);
-#endif
 
     // A NUL byte is ill-formed
     {
@@ -1380,9 +1344,6 @@ static void test_long(void)
     assert(u8id_front(&a) == 0xE9 && u8id_back(&a) == 0xE9 && u8id_at(&a, 2 * M - 2) == 0xE9);
     fresh();
     b = u8id_init(nfd);
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    invalid(&b, U8ID_ERR_XID); // does not normalize
-#else
     // 4 marks at most per base character, not in the identifier
     assert(u8id_valid(&b) && u8id_normalized(&b));
     assert(u8id_size(&b) == 2 * M && u8id_length(&b) == M);
@@ -1426,7 +1387,6 @@ static void test_long(void)
     assert(u8id_size(&b) == 2 * S - 1 && u8id_length(&b) == S);
     assert(u8id_front(&b) == 'e' && u8id_back(&b) == 0xE9);
     assert(u8id_normalized(&b));
-#endif
     u8id_free(&a);
     u8id_free(&b);
     free(ascii);

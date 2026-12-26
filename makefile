@@ -137,11 +137,11 @@ TESTS += \
 	tests/func/test_unordered_map
 .endif
 
-# u8string.h needs a normalization backend: libu8ident or libunistring.
+# u8string.h needs a normalization backend: libu8ident >= 0.7 or libunistring.
 # Override with U8STR_BACKEND=u8ident or U8STR_BACKEND=unistring.
 .ifndef U8STR_BACKEND
 U8STR_BACKEND != { printf '%cinclude <uninorm.h>\n' 35 | ${CC} -E -x c - >/dev/null 2>&1 && echo unistring; } || \
-  { pkg-config --exists libu8ident 2>/dev/null && echo u8ident; } || true
+  { pkg-config --atleast-version=0.7 libu8ident 2>/dev/null && echo u8ident; } || true
 .endif
 .if ${U8STR_BACKEND} == "u8ident"
 U8STR_CFLAGS != pkg-config --cflags libu8ident
@@ -158,7 +158,8 @@ tests/func/test_u8string: tests/func/test_u8string.c .cflags ${H} tests/test.h
 	${CC} ${CFLAGS} ${U8STR_CFLAGS} -o $@ $@.c ${U8STR_LIBS}
 
 # u8ident.h needs libu8ident >= 0.7, or with U8ID_BACKEND=u8ident_c its
-# libu8ident_c, which cannot normalize for u8string.h: with libunistring only.
+# libu8ident_c, which only has NFC, not enough for u8string.h: with
+# libunistring only.
 .ifndef U8ID_BACKEND
 U8ID_BACKEND != { pkg-config --atleast-version=0.7 libu8ident 2>/dev/null && echo u8ident; } || true
 .endif

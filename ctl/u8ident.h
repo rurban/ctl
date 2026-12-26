@@ -77,7 +77,7 @@ int u8ident_free_ctx(u8id_ctx_t ctx); // 0 or -1
 # define CTL_U8ID_BACKEND "custom"
 #else
 # if defined CTL_U8ID_LIBU8IDENT_C && defined CTL_U8STR_LIBU8IDENT
-#  error "libu8ident_c cannot normalize: <ctl/u8string.h> needs libunistring or a CTL_U8STR_NORMALIZE with it"
+#  error "libu8ident_c only has NFC: <ctl/u8string.h> needs libunistring or a CTL_U8STR_NORMALIZE with it"
 # endif
 # ifdef __cplusplus
 extern "C" {

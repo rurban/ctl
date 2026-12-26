@@ -126,15 +126,16 @@ C11.
 **libu8ident_c** differs:
 
 * It has only its one profile, TR39 profile 4.
-* It does not normalize. Its identifier characters are all stable under NFC,
-  and it rejects the others with `U8ID_ERR_XID`: the decomposed `e` U+0301 is
-  not normalized to `é`, it is invalid. `u8id_normalized` is never true.
-  Of the combining marks it has those which never compose, as the Thai,
-  Devanagari and Arabic ones.
-* It rejects Greek letters which are confusable with Latin with
-  `U8ID_ERR_CONFUS`.
-* [u8string](u8string.md) cannot use it as normalization backend, and needs
-  libunistring or a `CTL_U8STR_NORMALIZE` then.
+* A combining mark at the start is `U8ID_ERR_XID`, not `U8ID_ERR_COMBINE`.
+* It rejects Greek and Latin letters which are confusable with each other
+  with `U8ID_ERR_CONFUS`: a Greek letter which looks like a Latin one, if its
+  identifier has a Latin letter (`xο`), or no Greek letter without a Latin
+  look-alike (`ο` with Latin in the context; `λόγος` is valid by its `ς`).
+  And a Latin letter which looks like a Greek one in an identifier with Greek
+  letters: `Δo`, while `abcΔ` is valid.
+* It only normalizes to NFC. [u8string](u8string.md) cannot use it as
+  normalization backend, and needs libunistring or a `CTL_U8STR_NORMALIZE`
+  then.
 
 The normalization backend of [u8string](u8string.md) is independent. If it is
 libu8ident too (`CTL_U8STR_LIBU8IDENT`, the default without libunistring), then

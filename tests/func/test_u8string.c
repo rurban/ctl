@@ -106,33 +106,6 @@ static size_t ref_encode(char32_t cp, unsigned char *out)
 }
 
 // --- helpers
-// libu8ident 0.5.2 normalizes wrongly, or fails an assertion of its own, with
-//   1. a precomposed Hangul syllable U+AC00..U+D7A3, in every form
-//   2. NFC, NFKC, FCC of a starter followed by two or more characters which
-//      do not compose with it, as "q\u0307\u0323"
-// libunistring is right. What is affected is tested with libunistring only.
-#ifdef CTL_U8STR_LIBU8IDENT
-# define RANDOM_NORMALIZATION false // any sequence of marks: bug 2
-static bool u8ident_bug(u8str *s)
-{
-    u8str_foreach(s, it)
-    {
-        const char32_t cp = u8str_it_cp(&it);
-        if (cp >= 0xAC00 && cp <= 0xD7A3) // bug 1
-            return true;
-    }
-    return false;
-}
-#else
-# define RANDOM_NORMALIZATION true
-static bool u8ident_bug(u8str *s)
-{
-    (void)s;
-    return false;
-}
-#endif
-static bool check_nfc = true;
-
 
 // The invariants of docs/u8string.md, and that a cached NFC form is not stale:
 // the string must behave as a fresh one with the same bytes.
@@ -162,8 +135,6 @@ static void check(u8str *s)
     assert(u8str_is_char_boundary(s, s->size));
     assert(!u8str_is_char_boundary(s, s->size + 1));
     free(tmp);
-    if (!check_nfc || u8ident_bug(s))
-        return;
 
     fresh = u8str_init(c_str);
     assert(u8str_equal_bytes(s, &fresh));
@@ -488,7 +459,6 @@ static void test_random_bytes(void)
     static const unsigned char bytes[] = {0x00, 0x01, 0x41, 0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0,
                                           0xC1, 0xC2, 0xDF, 0xE0, 0xE1, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1,
                                           0xF3, 0xF4, 0xF5, 0xF7, 0xF8, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF};
-    check_nfc = RANDOM_NORMALIZATION;
     for (int loop = 0; loop < 20000; loop++)
     {
         unsigned char in[17], expect[3 * 16 + 1];
@@ -524,7 +494,6 @@ static void test_random_bytes(void)
         }
         u8str_free(&s);
     }
-    check_nfc = true;
 }
 
 // --- code points
@@ -1213,15 +1182,11 @@ static void test_normalization(void)
     // U+2126 OHM SIGN, U+03A9 GREEK CAPITAL LETTER OMEGA: a singleton
     equivalent(U8STR("\u2126"), U8STR("\u03a9"));
     // Hangul: the syllable U+AC01, and its jamo U+1100 U+1161 U+11A8
-#ifndef CTL_U8STR_LIBU8IDENT // libu8ident bug 1: precomposed Hangul syllables
     equivalent(U8STR("\uac01"), U8STR("\u1100\u1161\u11a8"));
     equivalent(U8STR("\uac01"), U8STR("\uac00\u11a8")); // LV + T
     equivalent(U8STR("\ud55c\uae00"), U8STR("\u1112\u1161\u11ab\u1100\u1173\u11af"));
-#endif
     // reordering of combining marks: U+0307 DOT ABOVE (ccc 230), U+0323 DOT BELOW (ccc 220)
-#ifndef CTL_U8STR_LIBU8IDENT // libu8ident bug 2: two marks which do not compose
     equivalent(U8STR("q\u0307\u0323"), U8STR("q\u0323\u0307"));
-#endif
     equivalent(U8STR("\u1e0b\u0323"), U8STR("\u1e0d\u0307")); // d with dot above, with dot below
     equivalent(U8STR("d\u0307\u0323"), U8STR("\u1e0d\u0307"));
     equivalent(U8STR("d\u0323\u0307"), U8STR("\u1e0b\u0323"));
@@ -1292,10 +1257,8 @@ static void test_normalization(void)
             "\xCE\xB1",             // U+03B1
             "\xE1\x84\x80",         // U+1100
             "\xE2\x82\xAC",         // U+20AC
-#ifndef CTL_U8STR_LIBU8IDENT // libu8ident bug 1: precomposed Hangul syllables
             "\xE1\x84\x80\xE1\x85\xA1\xE1\x86\xA8", // U+AC01
             "\xEA\xB0\x81" "a",     // U+AC01 a
-#endif
             "\xEF\xAC\x81",         // U+FB01
             "\xEF\xBF\xBD",         // U+FFFD
             "\xF0\x90\x80\x80",     // U+10000
@@ -1360,19 +1323,15 @@ static void test_normalization(void)
     normalizes(U8STR("\u2126"), U8STR_NFC, U8STR("\u03a9"));
     normalizes(U8STR("\u2126"), U8STR_NFD, U8STR("\u03a9"));
     normalizes(U8STR("\u1100\u1161\u11a8"), U8STR_NFD, U8STR("\u1100\u1161\u11a8"));
-#ifndef CTL_U8STR_LIBU8IDENT // libu8ident bug 1: precomposed Hangul syllables
     normalizes(U8STR("\uac01"), U8STR_NFD, U8STR("\u1100\u1161\u11a8"));
     normalizes(U8STR("\uac01"), U8STR_NFC, U8STR("\uac01"));
     normalizes(U8STR("\u1100\u1161\u11a8"), U8STR_NFC, U8STR("\uac01"));
     normalizes(U8STR("\uac00\u11a8"), U8STR_NFC, U8STR("\uac01"));
     normalizes(U8STR("\uac01"), U8STR_NFKD, U8STR("\u1100\u1161\u11a8"));
     normalizes(U8STR("\u1100\u1161\u11a8"), U8STR_NFKC, U8STR("\uac01"));
-#endif
     normalizes(U8STR("q\u0307\u0323"), U8STR_NFD, U8STR("q\u0323\u0307"));
-#ifndef CTL_U8STR_LIBU8IDENT // libu8ident bug 2: two marks which do not compose
     normalizes(U8STR("q\u0307\u0323"), U8STR_NFC, U8STR("q\u0323\u0307"));
     normalizes(U8STR("q\u0323\u0307"), U8STR_NFC, U8STR("q\u0323\u0307"));
-#endif
     normalizes(U8STR("\u1e0b\u0323"), U8STR_NFC, U8STR("\u1e0d\u0307"));
     normalizes(U8STR("\u1e0b\u0323"), U8STR_NFD, U8STR("d\u0323\u0307"));
     normalizes(U8STR("\u1e0d\u0307"), U8STR_NFC, U8STR("\u1e0d\u0307"));
@@ -1446,12 +1405,13 @@ static void test_normalization(void)
     }
 
 #ifdef CTL_U8STR_LIBU8IDENT
-    // FCD: decomposed, not reordered. FCC: contiguous composition only.
+    // FCD: text in FCD, as all NFC and NFD text, is kept, the other segments
+    // are decomposed. FCC: contiguous composition only. UTN #5.
     // Both stay canonically equivalent.
     {
-        // no Hangul: libu8ident bug 1
         static const char *const in[] = {"\xC3\x85", "A\xCC\x8A", "\xE2\x84\xAB", "q\xCC\x87\xCC\xA3",
-                                         "\xE1\xB8\x8B\xCC\xA3", "x\xC3\xA9y\xE2\x82\xAC"};
+                                         "\xE1\xB8\x8B\xCC\xA3", "x\xC3\xA9y\xE2\x82\xAC", "\xEA\xB0\x81",
+                                         "\xE1\x84\x80\xE1\x85\xA1\xE1\x86\xA8"};
         static const enum u8str_norm forms[] = {U8STR_FCD, U8STR_FCC};
         for (size_t i = 0; i < sizeof in / sizeof *in; i++)
             for (int f = 0; f < 2; f++)
@@ -1471,8 +1431,11 @@ static void test_normalization(void)
                 u8str_free(&n);
             }
     }
-    normalizes(U8STR("\u00c5"), U8STR_FCD, U8STR("A\u030a"));
-    normalizes(U8STR("A\u030a"), U8STR_FCD, U8STR("A\u030a"));
+    normalizes(U8STR("\u00c5"), U8STR_FCD, U8STR("\u00c5")); // in NFC: kept
+    normalizes(U8STR("A\u030a"), U8STR_FCD, U8STR("A\u030a")); // in NFD: kept
+    normalizes(U8STR("q\u0307\u0323"), U8STR_FCD, U8STR("q\u0323\u0307")); // not in order
+    normalizes(U8STR("\u00c5\u0323"), U8STR_FCD, U8STR("A\u0323\u030a"));
+    normalizes(U8STR("x\u00c5\u0323y\u00e9"), U8STR_FCD, U8STR("xA\u0323\u030ay\u00e9")); // only that segment
     normalizes(U8STR("\u00c5"), U8STR_FCC, U8STR("\u00c5"));
     normalizes(U8STR("A\u030a"), U8STR_FCC, U8STR("\u00c5"));
     // and the next NFC is right again: the form is global state of libu8ident
@@ -1592,13 +1555,8 @@ static void test_normalization(void)
 
     // longer than any internal buffer of a backend
     {
-#ifndef CTL_U8STR_LIBU8IDENT
         const char32_t third = 0xAC01; // 3 bytes, in NFD 3 code points of 3 bytes
         const size_t nfd_size = 9, nfd_length = 3;
-#else // libu8ident bug 1: precomposed Hangul syllables
-        const char32_t third = 0x1E0D; // 3 bytes, in NFD 2 code points of 1 and 2 bytes
-        const size_t nfd_size = 3, nfd_length = 2;
-#endif
         u8str s = u8str_init("");
         u8str d;
         for (int i = 0; i < 3000; i++)
@@ -1625,7 +1583,6 @@ static void test_normalization(void)
 // random sequences of characters which are stable since Unicode 3
 static void test_random_normalization(void)
 {
-#ifndef CTL_U8STR_LIBU8IDENT // libu8ident bugs 1 and 2: Hangul, and sequences of marks
     static const char32_t pool[] = {0x41,   0x61,   0x65,   0x6F,   0x71,  0x73,   0x20,   0xC5,   0xE9,
                                     0xF6,   0x1E69, 0x1E0B, 0x1E0D, 0x1EE9, 0x1B0,  0x212B, 0x2126, 0x3A9,
                                     0x301,  0x308,  0x30A,  0x307,  0x323,  0x327,  0x31B,  0xAC00, 0xAC01,
@@ -1689,7 +1646,6 @@ static void test_random_normalization(void)
         u8str_free(&kc);
         u8str_free(&kd);
     }
-#endif
 }
 
 // --- random valid strings
@@ -1715,7 +1671,6 @@ static void test_random(void)
     static char32_t cps[RANDOM_MAX + 1];
     static size_t offsets[RANDOM_MAX + 2];
     static unsigned char expect[4 * RANDOM_MAX + 8];
-    check_nfc = RANDOM_NORMALIZATION;
     for (int loop = 0; loop < 300; loop++)
     {
         // some longer than the default maxlength of libu8ident
@@ -1867,7 +1822,6 @@ static void test_random(void)
         assert(u8str_empty(&s));
         u8str_free(&s);
     }
-    check_nfc = true;
 }
 
 // --- the rest

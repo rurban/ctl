@@ -116,6 +116,11 @@ All forms but FCD and FCC are available with both [backends](#backends); FCD
 and FCC only with libu8ident. Requesting an unsupported form fails with an
 assertion.
 
+FCD and FCC are the faster variants of [UTN #5](https://www.unicode.org/notes/tn5/).
+FCD is not a unique form: text which is already FCD, as all NFC and NFD text,
+is kept unchanged, and only the other segments are decomposed. FCC is NFC
+with only contiguous compositions.
+
 `U8STR_NORM_NONE` is no normalization: every string is normalized in it, and
 `normalized` returns a copy.
 
@@ -152,16 +157,14 @@ Normalization needs Unicode data.
 
 One of two libraries must be installed and linked:
 
-* [libu8ident](https://github.com/rurban/libu8ident), `-lu8ident`: all forms.
+* [libu8ident](https://github.com/rurban/libu8ident) 0.7 or later,
+  `-lu8ident`: all forms.
   The normalization form is global state of libu8ident; u8str sets it with
   `u8ident_init`, which resets the libu8ident contexts.
 * [libunistring](https://www.gnu.org/software/libunistring/), `-lunistring`:
   NFC, NFD, NFKC, NFKD.
 
-libu8ident 0.5.2 normalizes wrongly, and libunistring is therefore preferred:
-precomposed Hangul syllables are corrupted in every form, NFC, NFKC and FCC
-fail when two or more characters after a starter do not compose, and NFKC and
-NFKD can write one byte past a buffer.
+libu8ident before 0.7 normalizes wrongly, and is refused at compile time.
 
 Define `CTL_U8STR_LIBU8IDENT` or `CTL_U8STR_UNISTRING` before the include to
 select one. Without, the header takes libunistring if `<uninorm.h>` is found,

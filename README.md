@@ -1076,7 +1076,8 @@ except maybe `max_bucket_count`. hashmap policies are compile-time defined via
 **u8string** has proper utf-8/unicode support, exceeding C++ STL, see
 [docs/u8string.md](docs/u8string.md). It is always well-formed UTF-8 (ill-formed
 input is repaired with U+FFFD), positions are byte offsets which must be
-character boundaries, and it needs libu8ident or libunistring for normalization.
+character boundaries, and it needs libu8ident (0.7 or later) or libunistring for
+normalization.
 `compare`/`equal`/`hash` check u8strings by NFC-normalizing a *temporary or
 cached copy*; the stored bytes are never rewritten in place (raised in
 [#23](https://github.com/rurban/ctl/issues/23)). Two distinct code points

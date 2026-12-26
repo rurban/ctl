@@ -231,9 +231,7 @@ static void agree(std::string_view in, expect e, bool accepted)
 static void agree_error(std::string_view in, expect e, int err, bool in_mixed)
 {
     U8ID_ASSERT(err >= U8ID_ERR_CONFUS && err <= U8ID_EOK_NORM, in);
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    U8ID_ASSERT(err != U8ID_EOK_NORM, in); // does not normalize
-#else
+#ifndef CTL_U8ID_LIBU8IDENT_C
     U8ID_ASSERT(err != U8ID_ERR_CONFUS, in);
 #endif
     agree(in, e, err >= 0);
@@ -357,9 +355,6 @@ static void check(u8id *x, const shadow &s)
     FUZZ_ASSERT(valid == (size != 0));
     FUZZ_ASSERT(err >= U8ID_ERR_CONFUS && err <= U8ID_EOK_NORM);
     FUZZ_ASSERT(u8id_normalized(x) == (err == U8ID_EOK_NORM));
-#ifdef CTL_U8ID_LIBU8IDENT_C
-    FUZZ_ASSERT(!u8id_normalized(x));
-#endif
     FUZZ_ASSERT(c_str[size] == 0 && strlen(c_str) == size);
     FUZZ_ASSERT((const char *)u8id_data(x) == c_str);
     FUZZ_ASSERT((const char *)u8id_str(x)->vector == c_str && u8id_str(x)->size == size);

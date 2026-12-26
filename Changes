@@ -68,8 +68,8 @@ Revision history for CTL, the C Container Template library
   - u8string.h: u8str, a Unicode string stored as well-formed UTF-8.
     Ill-formed input is repaired with U+FFFD, positions are byte offsets
     which must be character boundaries, values are code points, and compare,
-    equal and hash are by canonical equivalence (NFC). Needs libu8ident or
-    libunistring. See docs/u8string.md.
+    equal and hash are by canonical equivalence (NFC). Needs libu8ident 0.7
+    or libunistring. See docs/u8string.md.
   - u8ident.h: u8id, a secure Unicode identifier in the sense of UTS #39.
     Either valid, checked by libu8ident with the Moderately Restrictive
     profile and stored NFC-normalized, or empty with the error. Ill-formed
