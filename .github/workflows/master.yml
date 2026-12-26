@@ -31,11 +31,27 @@ jobs:
           - make -j4 CC=gcc\ -std=c11
           - make -j4 CC='clang -std=c11' CXX='clang++ -stdlib=libc++'
           - make -j4 CXX='clang++ -std=c++17 -stdlib=libc++'
+          - make -j4 U8STR_BACKEND=u8ident
+          - make -j4 U8ID_BACKEND=u8ident_c U8STR_BACKEND=unistring
           - make examples SANITIZE=1
           - make perf
     steps:
     - name: setup libunistring for u8string
       run: sudo apt install -y --no-install-recommends libunistring-dev
+    - name: setup libu8ident for u8ident and u8string
+      run: |
+        sudo apt install -y --no-install-recommends autoconf automake libtool
+        git clone -q --depth 1 --branch 0.7 https://github.com/rurban/libu8ident /tmp/libu8ident
+        cd /tmp/libu8ident
+        # do not regenerate the tables
+        git ls-files -z | xargs -0 touch -c -t 202001010000
+        autoreconf -fi
+        ./configure
+        make -j4
+        sudo make install
+        sudo ldconfig
+        pkg-config --modversion libu8ident libu8ident_c
+        pkg-config --atleast-version=0.7 libu8ident libu8ident_c
     - if: ${{ contains(matrix.MAKE, 'clang++') }}
       name: setup libc++
       run: sudo apt install -y --no-install-recommends libc++-dev libc++abi-dev
