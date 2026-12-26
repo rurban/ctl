@@ -490,10 +490,6 @@ static void test_deque(void)
         assert(*deq_int_at(&d, i) == i);
 
     {
-        deq_int_bucket *page = *deq_int_first(&d);
-        assert(deq_int_bucket_next(page) == page);
-    }
-    {
         deq_int_it found = deq_int_find(&d, 7);
         assert(found.index == 7);
         assert(*found.ref == 7);

@@ -210,11 +210,12 @@ removes consecutive duplicates.
 
     shuffle (A* self)
 
-randomly shuffles the list elements. Not in the STL. O(2.5n)
+randomly shuffles the list elements (Fisher-Yates). Not in the STL. O(n²)
 
     iter_swap (I* iter1, I* iter2)
 
-swaps iter2 with the element after iter1.
+swaps the two nodes, in the same or in two lists. The iterators keep their
+positions, so afterwards iter1 points to the former node of iter2. O(n)
 
     A transform_it (A* self, I* pos, T binop(T*, T*))
 

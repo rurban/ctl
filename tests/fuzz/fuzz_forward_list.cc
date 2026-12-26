@@ -516,7 +516,7 @@ static void JOIN(run, FT)(fuzz_in *in)
             break;
         }
         case NODE_SWAP: {
-            // slist iter_swap moves iter2's node after iter1, also across lists
+            // slist iter_swap swaps the two nodes, also across lists
             bool other = fuzz_u8(in) & 1;
             V &v2 = other ? vb : va;
             size_t i = fuzz_index(in, n);
@@ -525,16 +525,11 @@ static void JOIN(run, FT)(fuzz_in *in)
                 break;
             FI x = JOIN(FA, fz_at)(&a, i);
             FI y = JOIN(FA, fz_at)(other ? &b : &a, k);
+            FB *nx = x.node;
             FB *ny = y.node;
             M(iter_swap)(&x, &y);
-            FUZZ_ASSERT(x.node == ny);
-            if (other || (k != i && k != i + 1))
-            {
-                int v = v2[k];
-                v2.erase(v2.begin() + k);
-                size_t ni = (!other && k < i) ? i - 1 : i;
-                va.insert(va.begin() + ni + 1, v);
-            }
+            FUZZ_ASSERT(x.node == ny && y.node == nx);
+            std::swap(va[i], v2[k]);
             sa.assign(va.begin(), va.end());
             sb.assign(vb.begin(), vb.end());
             break;
@@ -560,10 +555,8 @@ static void JOIN(run, FT)(fuzz_in *in)
             M(sort)(&b);
             sa.sort();
             sb.sort();
-            if (sub == 0)
+            if (sub != 2)
                 M(merge)(&a, &b);
-            else if (sub == 1)
-                M(broken_merge)(&a, &b);
             else
             {
                 // fast_sort a's and b's concatenation

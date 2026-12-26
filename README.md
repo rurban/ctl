@@ -312,14 +312,14 @@ comments in the headers.
 | `bits/stanford_hash.h` |    16 /    16 |  100.0% |    3 /    3 |  100.0% |
 | `btree_set.h`         |   384 /   384 |  100.0% |   62 /   62 |  100.0% |
 | `bvector.h`           |   211 /   211 |  100.0% |   43 /   43 |  100.0% |
-| `deque.h`             |   397 /   397 |  100.0% |   59 /   59 |  100.0% |
+| `deque.h`             |   395 /   395 |  100.0% |   58 /   58 |  100.0% |
 | `flat_map.h`          |    28 /    28 |  100.0% |    3 /    3 |  100.0% |
 | `flat_set.h`          |   151 /   151 |  100.0% |   18 /   18 |  100.0% |
-| `forward_list.h`      |   684 /   684 |  100.0% |   83 /   83 |  100.0% |
+| `forward_list.h`      |   687 /   687 |  100.0% |   82 /   82 |  100.0% |
 | `hashmap.h`           |   237 /   237 |  100.0% |   51 /   51 |  100.0% |
 | `hive.h`              |   335 /   335 |  100.0% |   42 /   42 |  100.0% |
 | `inplace_vector.h`    |   296 /   296 |  100.0% |   56 /   56 |  100.0% |
-| `list.h`              |   532 /   532 |  100.0% |   67 /   67 |  100.0% |
+| `list.h`              |   531 /   531 |  100.0% |   67 /   67 |  100.0% |
 | `map.h`               |    16 /    16 |  100.0% |    3 /    3 |  100.0% |
 | `numeric.h`           |   151 /   151 |  100.0% |   24 /   24 |  100.0% |
 | `priority_queue.h`    |    40 /    40 |  100.0% |    6 /    6 |  100.0% |
@@ -333,7 +333,7 @@ comments in the headers.
 | `unordered_map.h`     |    22 /    22 |  100.0% |    3 /    3 |  100.0% |
 | `unordered_set.h`     |   568 /   568 |  100.0% |   80 /   80 |  100.0% |
 | `vector.h`            |   385 /   385 |  100.0% |   54 /   54 |  100.0% |
-| **total**             |  7301 /  7301 |  100.0% | 1111 / 1111 |  100.0% |
+| **total**             |  7301 /  7301 |  100.0% | 1109 / 1109 |  100.0% |
 
 ### Formal verification
 
@@ -369,7 +369,7 @@ time out) would not be counted; currently every case finishes. The slower
 cases (`VERIFY_SLOW`: uset-1, umap-1, ivec-cov4, btst-1, btst-cov6 and the btst-iter* cases) get
 `VERIFY_TIMEOUT_SLOW` (600s), and vec-sort runs with `--unwind 4`, which is
 complete for sorting 3 values. CI runs it in the verify job.
-**All 787 public methods are verified: 100%.**
+**All 786 public methods are verified: 100%.**
 
 | header             | verified |  public |       % |
 |--------------------|---------:|--------:|--------:|
@@ -380,7 +380,7 @@ complete for sorting 3 values. CI runs it in the verify job.
 | `deque.h`          |       41 |      41 |    100% |
 | `flat_map.h`       |        3 |       3 |    100% |
 | `flat_set.h`       |       16 |      16 |    100% |
-| `forward_list.h`   |       63 |      63 |    100% |
+| `forward_list.h`   |       62 |      62 |    100% |
 | `hashmap.h`        |       22 |      22 |    100% |
 | `hive.h`           |       32 |      32 |    100% |
 | `inplace_vector.h` |       40 |      40 |    100% |
@@ -398,7 +398,7 @@ complete for sorting 3 values. CI runs it in the verify job.
 | `unordered_map.h`  |        3 |       3 |    100% |
 | `unordered_set.h`  |       49 |      49 |    100% |
 | `vector.h`         |       39 |      39 |    100% |
-| **total**          |  **787** | **787** | **100.0%** |
+| **total**          |  **786** | **786** | **100.0%** |
 
 TODO:
 

@@ -27,12 +27,12 @@ int main(void)
     slist_int_assign_range(&a, av + 1, av + 3);
     slist_int_push_front(&b, x);
     /* a = {y, z}, b = {x} */
-    /* iter_swap moves iter2's node after iter1 */
+    /* iter_swap swaps the two nodes, the iters keep their positions */
     slist_int_it i1 = slist_int_begin(&b);
     slist_int_it i2 = slist_int_begin(&a);
     slist_int_iter_swap(&i1, &i2);
-    int e5[] = {x, y};
-    assert(has(&b, e5, 2) && has(&a, &z, 1) && *i1.ref == y);
+    int e5[] = {x, z};
+    assert(has(&b, &y, 1) && has(&a, e5, 2) && *i1.ref == y && *i2.ref == x);
 
     /* reverse_range the first 2 of {x, y, z} */
     slist_int_assign_range(&a, av, av + 3);
@@ -51,8 +51,8 @@ int main(void)
     slist_int_it_range(&first, &last);
     slist_int *out = slist_int_move_range(&first, &b);
     assert(out == &b);
-    int e7[] = {x, y, x, z};
-    assert(has(&a, &y, 1) && has(&b, e7, 4));
+    int e7[] = {y, x, z};
+    assert(has(&a, &y, 1) && has(&b, e7, 3));
 
     slist_int_free(&a);
     slist_int_free(&b);

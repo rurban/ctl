@@ -603,6 +603,12 @@ static void test_edge_cases(void)
     assert(list_digi_move_range(&first, &b) == &b);
     expect_list(&a, {6, 7});
     expect_list(&b, {9, 2, 3});
+    // the range is left empty, at its end
+    assert(first.node == last.node && first.ref == last.ref);
+    assert(*first.ref->value == 7);
+    assert(list_digi_move_range(&first, &b) == &b); // empty range
+    expect_list(&a, {6, 7});
+    expect_list(&b, {9, 2, 3});
     list_digi_free(&b);
     b = list_digi_init();
     first = list_digi_begin(&a);

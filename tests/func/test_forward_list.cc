@@ -475,21 +475,50 @@ static void test_edge_cases(void)
     slist_digi_free(&a);
     slist_digi_free(&b);
 
-    a = slist_of({1, 3, 5});
-    b = slist_of({0, 2, 3, 4, 6, 7});
-    slist_digi_broken_merge(&a, &b);
-    expect_slist(&a, {0, 1, 2, 3, 3, 4, 5, 6, 7});
+    // iter_swap swaps the two nodes, the iters keep their positions
+    a = slist_of({1, 2, 3, 4, 5});
+    first = slist_digi_begin(&a);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 4);
+    slist_digi_iter_swap(&first, &last); // head with tail
+    expect_slist(&a, {5, 2, 3, 4, 1});
+    assert(*first.ref->value == 5 && *last.ref->value == 1);
+    assert(first.node == a.head && !last.node->next);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 1);
+    slist_digi_iter_swap(&first, &last); // first with second
+    expect_slist(&a, {2, 5, 3, 4, 1});
+    assert(*first.ref->value == 2 && *last.ref->value == 5);
+    slist_digi_iter_swap(&last, &first); // second with first
+    expect_slist(&a, {5, 2, 3, 4, 1});
+    assert(*first.ref->value == 5 && *last.ref->value == 2);
+    slist_digi_iter_swap(&first, &first); // with itself
+    expect_slist(&a, {5, 2, 3, 4, 1});
+    first = slist_digi_begin(&a);
+    slist_digi_it_advance(&first, 1);
+    last = slist_digi_begin(&a);
+    slist_digi_it_advance(&last, 3);
+    slist_digi_iter_swap(&first, &last); // in the middle
+    expect_slist(&a, {5, 4, 3, 2, 1});
+    assert(*first.ref->value == 4 && *last.ref->value == 2);
+    b = slist_of({7, 8});
+    first = slist_digi_begin(&a);
+    slist_digi_it_advance(&first, 2);
+    last = slist_digi_begin(&b);
+    slist_digi_iter_swap(&first, &last); // across lists
+    expect_slist(&a, {5, 4, 7, 2, 1});
+    expect_slist(&b, {3, 8});
+    assert(*first.ref->value == 7 && *last.ref->value == 3);
+
+    // transfer_after moves a node behind another one, also the head
+    slist_digi_transfer_after(&a, &b, a.head, b.head->next); // 8 from the tail of b
+    expect_slist(&a, {5, 8, 4, 7, 2, 1});
+    expect_slist(&b, {3});
+    slist_digi_transfer_after(&a, &b, slist_digi_tail(&a), b.head); // the head of b
+    expect_slist(&a, {5, 8, 4, 7, 2, 1, 3});
     expect_slist(&b, {});
-    slist_digi_free(&a);
-    a = slist_digi_init();
-    a.compare = digi_compare;
-    a.equal = digi_equal;
-    b = slist_of({2, 4});
-    slist_digi_broken_merge(&a, &b);
-    expect_slist(&a, {2, 4});
-    expect_slist(&b, {});
-    slist_digi_broken_merge(&a, &b); // nothing to merge
-    expect_slist(&a, {2, 4});
+    slist_digi_transfer_after(&a, &a, a.head, a.head->next->next); // within a
+    expect_slist(&a, {5, 4, 8, 7, 2, 1, 3});
     slist_digi_free(&a);
     slist_digi_free(&b);
 
@@ -696,7 +725,9 @@ static void test_edge_cases(void)
     assert(slist_digi_move_range(&first, &b) == &b);
     expect_slist(&a, {1, 4, 5});
     expect_slist(&b, {9, 2, 3});
-    assert(first.node == last.node);
+    // the range is left empty, at its end
+    assert(first.node == last.node && first.ref == last.ref);
+    assert(*first.ref->value == 4);
     assert(slist_digi_move_range(&first, &b) == &b); // empty range
     expect_slist(&a, {1, 4, 5});
     expect_slist(&b, {9, 2, 3});

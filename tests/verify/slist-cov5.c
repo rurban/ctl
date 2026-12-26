@@ -1,4 +1,4 @@
-/* forward_list: merge, merge_range, broken_merge */
+/* forward_list: merge, merge_range */
 #include "verify.h"
 
 #define POD
@@ -37,13 +37,6 @@ int main(void)
 
     slist_int_merge(&a, &b);
     assert(has(&a, e3, 3) && slist_int_empty(&b));
-
-    int bm[] = {y, z + 1};
-    slist_int_assign_range(&b, bm, bm + 2);
-    slist_int_assign_range(&a, av, av + 2);
-    slist_int_broken_merge(&a, &b);
-    int e4[] = {x, y, z, z + 1};
-    assert(has(&a, e4, 4) && slist_int_empty(&b));
 
     slist_int_free(&a);
     slist_int_free(&b);

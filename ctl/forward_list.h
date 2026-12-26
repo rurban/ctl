@@ -700,27 +700,6 @@ static inline void JOIN(A, transfer_after)(A *self, A *other, B *position, B *no
     JOIN(A, connect_after)(self, position, node);
 }
 
-static inline void JOIN(A, broken_merge)(A *self, A *other)
-{
-    CTL_ASSERT_COMPARE;
-    if (JOIN(A, empty)(self))
-        JOIN(A, swap)(self, other);
-    else
-    {
-        B *node = self->head;
-        for (; node; node = node->next)
-            while (!JOIN(A, empty)(other) && self->compare(&other->head->value, &node->value))
-                JOIN(A, transfer_before)(self, other, node, other->head);
-        // Remainder
-        B *tail = JOIN(A, tail)(self);
-        while (!JOIN(A, empty)(other))
-        {
-            JOIN(A, transfer_after)(self, other, tail, other->head);
-            tail = tail->next;
-        }
-    }
-}
-
 // FIXME
 static inline int JOIN(A, equal)(A *self, A *other)
 {
@@ -1009,6 +988,7 @@ static inline A *JOIN(A, move_range)(I *range, A *out)
     else
         out->head = first;
     range->node = range->end;
+    range->ref = range->end ? &range->end->value : NULL;
     return out;
 }
 
@@ -1208,56 +1188,68 @@ static inline A JOIN(A, symmetric_difference)(A *a, A *b)
 //#define p_slist(a)
 //#endif
 
+// swaps the positions of the two nodes (in the same or in two lists), as
+// with list. The iters keep their positions, so afterwards iter1 points to
+// node2. O(n) for the two predecessors.
 static inline void JOIN(A, iter_swap)(I *iter1, I *iter2)
 {
-    ASSERT(iter1->node);
-    ASSERT(iter2->node);
-    // already in place (or the same node, which would create a cycle)
-    if (iter1->node != iter2->node && iter1->node->next != iter2->node)
-        JOIN(A, transfer_after)(iter1->container, iter2->container, iter1->node, iter2->node);
-    iter1->node = iter2->node;
-    iter1->ref = iter2->ref;
+    A *self = iter1->container;
+    A *other = iter2->container;
+    B *node1 = iter1->node;
+    B *node2 = iter2->node;
+    ASSERT(node1);
+    ASSERT(node2);
+    if (node1 != node2)
+    {
+        B **link1 = &self->head;
+        B **link2 = &other->head;
+        B *next1 = node1->next;
+        B *next2 = node2->next;
+        while (*link1 != node1)
+            link1 = &(*link1)->next;
+        while (*link2 != node2)
+            link2 = &(*link2)->next;
+        if (next1 == node2) // neighbours
+        {
+            *link1 = node2;
+            node2->next = node1;
+            node1->next = next2;
+        }
+        else if (next2 == node1)
+        {
+            *link2 = node1;
+            node1->next = node2;
+            node2->next = next1;
+        }
+        else
+        {
+            *link1 = node2;
+            node2->next = next1;
+            *link2 = node1;
+            node1->next = next2;
+        }
+    }
+    iter1->node = node2;
+    iter1->ref = &node2->value;
+    iter2->node = node1;
+    iter2->ref = &node1->value;
 }
 
-// O(n)
+// Fisher-Yates. O(n^2): each pick and swap walks the list
 static inline void JOIN(A, shuffle)(A *self)
 {
     long n = JOIN(A, length)(self);
     I iter = JOIN(A, begin)(self);
-    // swap head also
-    if (n > 1)
+    for (; n > 1; n--)
     {
         long pick = rand() % n;
-        I iter2 = iter;
-        JOIN(I, advance)(&iter2, pick);
-        LOG("swap i=%ld, n=%ld with pick=%ld\n", JOIN(I, index)(&iter), n, pick);
-        if (pick && iter2.node)
-            JOIN(A, transfer_before)(self, self, iter.node, iter2.node);
-#ifdef DEBUG
-        assert(!JOIN(A, has_cycle)(self));
-        //p_slist(self);
-#endif
-    }
-    while (!JOIN(I, done)(&iter) && n > 1)
-    {
-        long pick = rand() % (n - 1); // does this swap 50% out of 2?
-        LOG("swap i=%ld, n=%ld with pick=%ld\n", JOIN(I, index)(&iter), n, pick);
         if (pick)
         {
             I iter2 = iter; // need a copy
             JOIN(I, advance)(&iter2, pick);
-            if (iter2.node)
-                JOIN(A, iter_swap)(&iter, &iter2);
-            else // never: at most n-2 nodes are skipped, n-1 follow
-                iter.node = iter.node->next; /* LCOV_EXCL_LINE */
+            JOIN(A, iter_swap)(&iter, &iter2);
         }
-        else
-            iter.node = iter.node->next;
-#ifdef DEBUG
-        assert(!JOIN(A, has_cycle)(self));
-        //p_slist(self);
-#endif
-        n--;
+        iter.node = iter.node->next;
     }
 }
 

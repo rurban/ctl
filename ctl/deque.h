@@ -251,11 +251,6 @@ static inline B *JOIN(B, init)(size_t cut)
     return self;
 }
 
-static inline B *JOIN(B, next)(B *self)
-{
-    return self;
-}
-
 static inline void JOIN(A, set)(A *self, size_t index, T value)
 {
     T *ref = JOIN(A, at)(self, index);

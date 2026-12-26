@@ -283,12 +283,25 @@ static inline B *JOIN(B, init)(T value)
     return self;
 }
 
-static inline void JOIN(A, connect_after)(A *self, B *position, B *node);
+static inline int JOIN(A, connect_after)(A *self, B *position, B *node);
 
-static inline void JOIN(A, connect_before)(A *self, B *position, B *node)
+/* LCOV_EXCL_START needs max_size nodes */
+// the list is full: the node is not linked but freed, with its value
+static inline int JOIN(A, _drop_node)(A *self, B *node)
+{
+    ASSERT(!"list max_size exceeded");
+    if (self->free)
+        self->free(&node->value);
+    free(node);
+    return 0;
+}
+/* LCOV_EXCL_STOP */
+
+// returns 0 if the list is full. Then the node is freed.
+static inline int JOIN(A, connect_before)(A *self, B *position, B *node)
 {
     if (position == NULL && !JOIN(A, empty)(self)) // before end()
-        JOIN(A, connect_after)(self, self->tail, node);
+        return JOIN(A, connect_after)(self, self->tail, node);
     else if (JOIN(A, empty)(self))
     {
         self->head = self->tail = node;
@@ -305,12 +318,9 @@ static inline void JOIN(A, connect_before)(A *self, B *position, B *node)
             self->head = node;
         self->size++;
     }
-    /* error handling? silent ignore or stderr or assert or customizable. */
     else
-    {
-        ASSERT(!"list max_size exceeded"); /* LCOV_EXCL_LINE */
-        // fprintf (stderr, "list max_size exceeded");
-    }
+        return JOIN(A, _drop_node)(self, node); /* LCOV_EXCL_LINE */
+    return 1;
 }
 
 static inline void JOIN(A, push_front)(A *self, T value)
@@ -357,7 +367,8 @@ static inline void JOIN(A, pop_front)(A *self)
 static inline I *JOIN(A, insert)(I *pos, T value)
 {
     B *node = JOIN(B, init)(value);
-    JOIN(A, connect_before)(pos->container, pos->node, node);
+    if (!JOIN(A, connect_before)(pos->container, pos->node, node))
+        return pos; /* LCOV_EXCL_LINE */
     pos->node = node;
     pos->ref = &node->value;
 #ifdef USE_INTERNAL_VERIFY
@@ -382,7 +393,7 @@ static inline void JOIN(A, free)(A *self)
     self->equal = equal;
 }
 
-static inline void JOIN(A, connect_after)(A *self, B *position, B *node)
+static inline int JOIN(A, connect_after)(A *self, B *position, B *node)
 {
     if (JOIN(A, empty)(self))
     {
@@ -400,12 +411,9 @@ static inline void JOIN(A, connect_after)(A *self, B *position, B *node)
             self->tail = node;
         self->size++;
     }
-    /* error handling? silent ignore or stderr or assert or customizable. */
     else
-    {
-        ASSERT(!"list max_size exceeded"); /* LCOV_EXCL_LINE */
-        // fprintf (stderr, "list max_size exceeded");
-    }
+        return JOIN(A, _drop_node)(self, node); /* LCOV_EXCL_LINE */
+    return 1;
 }
 
 static inline void JOIN(A, push_back)(A *self, T value)
@@ -513,7 +521,8 @@ static inline I *JOIN(A, emplace)(I *pos, T *value)
 {
     A *self = pos->container;
     B *node = JOIN(B, init)(self->copy(value));
-    JOIN(A, connect_before)(self, pos->node, node);
+    if (!JOIN(A, connect_before)(self, pos->node, node))
+        return pos; /* LCOV_EXCL_LINE */
     // like insert: pos points to the new element
     pos->node = node;
     pos->ref = &node->value;
@@ -543,10 +552,9 @@ static inline I *JOIN(A, insert_count)(I *pos, size_t count, T value)
     for (size_t i = 0; i < count; i++)
     {
         B *node = JOIN(B, init)(self->copy(&value));
-        if (pos->node)
-            JOIN(A, connect_before)(self, pos->node, node);
-        else
-            JOIN(A, connect_after)(self, self->tail, node);
+        if (!(pos->node ? JOIN(A, connect_before)(self, pos->node, node)
+                        : JOIN(A, connect_after)(self, self->tail, node)))
+            break; /* LCOV_EXCL_LINE */
         if (!first)
             first = node;
     }
@@ -569,10 +577,9 @@ static inline I *JOIN(A, insert_range)(I *pos, I *range)
     while (node != range->end)
     {
         B *copy = JOIN(B, init)(self->copy(&node->value));
-        if (pos->node)
-            JOIN(A, connect_before)(self, pos->node, copy);
-        else
-            JOIN(A, connect_after)(self, self->tail, copy);
+        if (!(pos->node ? JOIN(A, connect_before)(self, pos->node, copy)
+                        : JOIN(A, connect_after)(self, self->tail, copy)))
+            break; /* LCOV_EXCL_LINE */
         if (!first)
             first = copy;
         node = node->next;
@@ -777,7 +784,8 @@ static inline void JOIN(A, iter_swap)(I *iter1, I *iter2)
 #endif
 }
 
-// move elements from range to the end of out
+// move elements from range to the end of out. range is left empty, as with
+// the other containers.
 static inline A *JOIN(A, move_range)(I *range, A *out)
 {
     A *self = range->container;
@@ -788,6 +796,8 @@ static inline A *JOIN(A, move_range)(I *range, A *out)
         JOIN(A, transfer_after)(out, self, out->tail, node);
         node = next;
     }
+    range->node = range->end;
+    range->ref = range->end ? &range->end->value : NULL;
     return out;
 }
 
