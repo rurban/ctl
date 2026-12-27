@@ -7,6 +7,17 @@ container library for ISO C99/C11.
 [![Cirrus CI](https://api.cirrus-ci.com/github/rurban/ctl.svg)](https://cirrus-ci.com/github/rurban/ctl/)
 [![Codecov](https://codecov.io/gh/rurban/ctl/branch/master/graph/badge.svg?token=l04y4zWBIb)](https://codecov.io/gh/rurban/ctl)
 
+## Install
+
+On Fedora:
+
+```shell
+sudo dnf copr enable rurban/ctl
+sudo dnf install c-ctl-devel
+```
+
+Else copy the `ctl/` directory to your include path, or run `make install`.
+
 ## Use
 
 Configure a CTL container with a built-in or typedef type `T`.
