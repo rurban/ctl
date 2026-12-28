@@ -4,7 +4,7 @@ CXX="g++ -std=c++17"
 CFLAGS="-O3 -march=native -I."
 VERSION=$($CXX --version | head -1)
 if test -z "$PNG"; then
-  PNG="uset uset_pow2 uset_cached _set pqu vec slist list deq arr compile"
+  PNG="uset uset_pow2 uset_cached swiss _set btset pqu vec slist list deq arr compile"
 fi
 
 perf_graph()
@@ -120,6 +120,34 @@ _set() {
      tests/perf/set/perf_set_clear.c \
      tests/perf/set/perf_set_iterate.cc \
      tests/perf/set/perf_set_iterate.c"
+}
+
+btset() {
+  perf_graph \
+    'btset.log' \
+    "std::set<int> (dotted) vs. CTL btset_int (solid) ($CFLAGS) ($VERSION)" \
+    "tests/perf/btset/perf_btset_insert.cc \
+     tests/perf/btset/perf_btset_insert.c \
+     tests/perf/btset/perf_btset_erase.cc \
+     tests/perf/btset/perf_btset_erase.c \
+     tests/perf/btset/perf_btset_find.cc \
+     tests/perf/btset/perf_btset_find.c \
+     tests/perf/btset/perf_btset_iterate.cc \
+     tests/perf/btset/perf_btset_iterate.c"
+}
+
+swiss() {
+  perf_graph \
+    'swiss.log' \
+    "std::unordered_map<int,int> (dotted) vs. CTL swiss_int_int (solid) ($CFLAGS) ($VERSION)" \
+    "tests/perf/swiss/perf_swiss_insert.cc \
+     tests/perf/swiss/perf_swiss_insert.c \
+     tests/perf/swiss/perf_swiss_erase.cc \
+     tests/perf/swiss/perf_swiss_erase.c \
+     tests/perf/swiss/perf_swiss_find.cc \
+     tests/perf/swiss/perf_swiss_find.c \
+     tests/perf/swiss/perf_swiss_iterate.cc \
+     tests/perf/swiss/perf_swiss_iterate.c"
 }
 
 pqu() {
