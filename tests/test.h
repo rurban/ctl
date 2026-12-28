@@ -81,7 +81,7 @@ union gen_cov_u {
 #define TEST_SIGN(a) ((a < 0) ? (-1) : (a > 0) ? (1) : (0))
 
 #define TEST_PASS(f) printf("%s: PASS\n", f)
-#define TEST_FAIL(f) printf("%s: FAIL\n", f)
+#define TEST_FAIL(f) (printf("%s: FAIL\n", f), exit(1))
 
 #ifndef CBMC
 #define TEST_RAND(max) (((max) == 0) ? 0 : (int)(rand() % (max)))
