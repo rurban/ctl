@@ -108,6 +108,12 @@ static char *new_rand_str()
     return c_char;
 }
 
+// the CTL map set algorithms compare keys, not (key, value) pairs
+static bool key_less(const std::pair<const std::string, int> &x, const std::pair<const std::string, int> &y)
+{
+    return x.first < y.first;
+}
+
 static void setup_sets(map_strint *a, std::map<std::string, int> &b)
 {
     size_t iters = TEST_RAND(TEST_MAX_SIZE);
@@ -438,7 +444,7 @@ int main(void)
             setup_sets(&aa, bb);
             map_strint aaa = map_strint_union(&a, &aa);
             std::map<std::string, int> bbb;
-            std::set_union(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            std::set_union(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()), key_less);
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
@@ -452,7 +458,7 @@ int main(void)
             setup_sets(&aa, bb);
             map_strint aaa = map_strint_intersection(&a, &aa);
             std::map<std::string, int> bbb;
-            std::set_intersection(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            std::set_intersection(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()), key_less);
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
@@ -466,7 +472,7 @@ int main(void)
             setup_sets(&aa, bb);
             map_strint aaa = map_strint_symmetric_difference(&a, &aa);
             std::map<std::string, int> bbb;
-            std::set_symmetric_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            std::set_symmetric_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()), key_less);
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
@@ -480,7 +486,7 @@ int main(void)
             setup_sets(&aa, bb);
             map_strint aaa = map_strint_difference(&a, &aa);
             std::map<std::string, int> bbb;
-            std::set_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            std::set_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()), key_less);
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
