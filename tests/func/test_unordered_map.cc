@@ -371,7 +371,9 @@ int main(void)
             setup_sets(&aa, bb);
             umap_strint aaa = umap_strint_union(&a, &aa);
             std::unordered_map<std::string, int> bbb;
-            std::set_union(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            // the std::set_ algorithms need sorted ranges, not hashed
+            bbb = b;
+            bbb.insert(bb.begin(), bb.end());
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
@@ -385,7 +387,9 @@ int main(void)
             setup_sets(&aa, bb);
             umap_strint aaa = umap_strint_intersection(&a, &aa);
             std::unordered_map<std::string, int> bbb;
-            std::set_intersection(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            for (const auto &elem : b)
+                if (bb.count(elem.first))
+                    bbb.insert(elem);
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
@@ -399,7 +403,12 @@ int main(void)
             setup_sets(&aa, bb);
             umap_strint aaa = umap_strint_symmetric_difference(&a, &aa);
             std::unordered_map<std::string, int> bbb;
-            std::set_symmetric_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            for (const auto &elem : b)
+                if (!bb.count(elem.first))
+                    bbb.insert(elem);
+            for (const auto &elem : bb)
+                if (!b.count(elem.first))
+                    bbb.insert(elem);
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
@@ -413,7 +422,9 @@ int main(void)
             setup_sets(&aa, bb);
             umap_strint aaa = umap_strint_difference(&a, &aa);
             std::unordered_map<std::string, int> bbb;
-            std::set_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            for (const auto &elem : b)
+                if (!bb.count(elem.first))
+                    bbb.insert(elem);
             CHECK(a, b);
             CHECK(aa, bb);
             CHECK(aaa, bbb);
@@ -557,7 +568,9 @@ int main(void)
             umap_strint_clear(&a);
 #else
             std::unordered_map<std::string, int> bbb;
-            std::set_union(b.begin(), b.end(), bb.begin(), bb.end(), std::inserter(bbb, bbb.begin()));
+            // the std::set_ algorithms need sorted ranges, not hashed
+            bbb = b;
+            bbb.insert(bb.begin(), bb.end());
             CHECK(aaa, bbb);
 #endif
             umap_strint_free(&aa);

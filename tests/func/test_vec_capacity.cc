@@ -32,19 +32,11 @@
 
 #define ASSERT_EQUAL_SIZE(_x, _y) (assert(_x.size() == _y.size))
 
-// tested variants
-#if /* (_LIBCPP_STD_VER >= 11 && _LIBCPP_STD_VER <= 18) ||*/                                                           \
-    (defined _GLIBCXX_RELEASE && __cplusplus >= 201103L)
-// Tested ok with g++ 10, g++ 7.5, clang 10 (libc++ 11-18), apple clang 12
-#define ASSERT_EQUAL_CAP(s, c) (assert(s.capacity() == c.capacity))
+// vector models the libstdc++ and libc++ growth policies, not MSVC's
+#ifdef _MSC_VER
+#define ASSERT_EQUAL_CAP(s, c)
 #else
-// other llvm libc++ fail (gh actions), msvc untested
-#define ASSERT_EQUAL_CAP(s, c)                                                                                         \
-    if (s.capacity() != c.capacity)                                                                                    \
-    {                                                                                                                  \
-        printf("capacity %zu vs %zu FAIL\n", c.capacity, s.capacity());                                                \
-        fail++;                                                                                                        \
-    }
+#define ASSERT_EQUAL_CAP(s, c) (assert(s.capacity() == c.capacity))
 #endif
 
 int main(void)

@@ -283,19 +283,11 @@ int pick_random(vec_int *a)
     assert(0);
 }
 
-// tested variants
-#if (defined _GLIBCXX_RELEASE && __cplusplus >= 201103L)
-// Tested ok with g++ 10, g++ 7.5,
-// clang 10 (libc++ 11-18), apple clang 12 fail
-#define ASSERT_EQUAL_CAP(c, s) assert(s.capacity() == c.capacity);
+// vector models the libstdc++ and libc++ growth policies, not MSVC's
+#ifdef _MSC_VER
+#define ASSERT_EQUAL_CAP(c, s)
 #else
-// other llvm libc++ fail (gh actions), msvc untested
-#define ASSERT_EQUAL_CAP(c, s)                                                                                         \
-    if (s.capacity() != c.capacity)                                                                                    \
-    {                                                                                                                  \
-        LOG("capacity %zu vs %zu FAIL\n", c.capacity, s.capacity());                                                   \
-        fail++;                                                                                                        \
-    }
+#define ASSERT_EQUAL_CAP(c, s) assert(s.capacity() == c.capacity);
 #endif
 
 // cheat growth
