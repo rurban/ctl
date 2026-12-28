@@ -9,7 +9,8 @@ on:
 jobs:
   full:
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # Os=1 SANITIZE=1 LONG=1 takes 26-28 minutes, test_map alone 18
+    timeout-minutes: 45
     env:
       # gcc 15.2 with -march=native on the AVX-512 EPYC runners (znver4/5)
       # stores 64-byte aligned into the only 32-byte aligned ASan fake stack:
@@ -73,7 +74,7 @@ jobs:
     #    g++ --version
     - uses: actions/checkout@v7.0.1
     - run:  ${{ matrix.MAKE }}
-      timeout-minutes: 30
+      timeout-minutes: 45
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
