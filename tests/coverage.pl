@@ -2,7 +2,7 @@
 # Line and function coverage of ctl/*.h by the tests/func tests.
 # Needs the tests built with GCOV=1 and run: see make coverage.
 #
-#   perl tests/coverage.pl [-v] [-l] [-md] [--min=PERCENT] [HEADER.h...] [GCDA...]
+#   perl tests/coverage.pl [-v] [-l] [-md] [--min=PERCENT] [--lcov=FILE] [HEADER.h...] [GCDA...]
 #
 # A header line is instantiated once per type and test. It counts as covered
 # if any instantiation in any test executed it; likewise a function.
@@ -10,6 +10,7 @@
 #   -l     list the lines which were never executed
 #   -md    print a markdown table
 #   --min  exit 1 if the total line coverage is below PERCENT
+#   --lcov write these line and function counts as an lcov tracefile, for codecov
 #   HEADER.h  only these headers, e.g. vector.h bits/integral.h
 #
 # Vendored third-party headers, of which the CTL uses only a part, are not
@@ -21,7 +22,7 @@
 use strict;
 use warnings;
 
-my ($verbose, $md, $min, $lines) = (0, 0, 0, 0);
+my ($verbose, $md, $min, $lines, $lcov) = (0, 0, 0, 0, '');
 my (@gcda, %only);
 my %vendored = map { $_ => 1 } qw(bits/wyhash.h bits/o1hash.h);
 for (@ARGV) {
@@ -30,7 +31,8 @@ for (@ARGV) {
     elsif (/^(?:ctl\/)?((?:bits\/)?[\w-]+\.h)$/) { $only{$1} = 1 }
     elsif ($_ eq '-md')           { $md = 1 }
     elsif (/^--min=([\d.]+)$/)    { $min = $1 }
-    elsif (/^-/)                  { die "usage: $0 [-v] [-l] [-md] [--min=PERCENT] [HEADER.h...] [GCDA...]\n" }
+    elsif (/^--lcov=(.+)$/)       { $lcov = $1 }
+    elsif (/^-/)                  { die "usage: $0 [-v] [-l] [-md] [--min=PERCENT] [--lcov=FILE] [HEADER.h...] [GCDA...]\n" }
     else                          { push @gcda, $_ }
 }
 @gcda = sort glob "tests/func/*.gcda" unless @gcda;
@@ -138,6 +140,19 @@ if ($verbose) {
         my $m = $missed{ $r->[0] };
         print "never called: $_\n" for @$m;
     }
+}
+if ($lcov) {
+    open my $out, '>', $lcov or die "$lcov: $!\n";
+    for my $h (sort keys %line) {
+        print $out "SF:ctl/$h\n";
+        my $fs = $func{$h} || {};
+        for my $s (sort { $a <=> $b } keys %$fs) {
+            print $out "FN:$s,$fs->{$s}{name}\nFNDA:$fs->{$s}{hits},$fs->{$s}{name}\n";
+        }
+        print $out "DA:$_,$line{$h}{$_}\n" for sort { $a <=> $b } keys %{ $line{$h} };
+        print $out "end_of_record\n";
+    }
+    close $out;
 }
 if (pct($tlc, $tl) < $min) {
     printf STDERR "line coverage %.1f%% is below the minimum of %s%%\n", pct($tlc, $tl), $min;

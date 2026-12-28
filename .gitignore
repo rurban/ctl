@@ -92,3 +92,4 @@ a.out
 /tests/func/test_seq_coverage
 /tests/func/test_seq_noassert
 /tests/func/test_unordered_set_api
+coverage.lcov

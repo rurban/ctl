@@ -303,9 +303,10 @@ int main(void)
         case TEST_RESERVE: {
             size_t size = uset_digi_size(&a);
             bb = b;
-            // size * 2 / load_factor, without the 0/0 NaN of an empty set
-            const int32_t reserve = size ? (int32_t)(2 * uset_digi_bucket_count(&a)) : 0;
-            LOG("load %f\n", uset_digi_load_factor(&a));
+            const float load = uset_digi_load_factor(&a);
+            // no 0/0 NaN for an empty set
+            const int32_t reserve = size ? (int32_t)(size * 2 / load) : 0;
+            LOG("load %f\n", load);
             if (reserve > 0) // avoid std::bad_alloc
             {
                 bb.reserve(reserve);

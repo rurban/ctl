@@ -45,10 +45,13 @@ jobs:
         pkg-config --atleast-version=0.7 libu8ident libu8ident_c
     - name: Checkout repository
       uses: actions/checkout@v7.0.1
-    - run:  make gcov
+    # the line coverage of ctl/*.h, as in the README
+    - run:  make coverage COVERAGE_FLAGS=--lcov=coverage.lcov
     - name: Upload
       uses: codecov/codecov-action@v7.2.0
       with:
         use_oidc: true
-        plugins: gcov
+        files: coverage.lcov
+        disable_search: true
+        plugins: noop
         fail_ci_if_error: true

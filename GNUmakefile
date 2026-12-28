@@ -560,9 +560,10 @@ gcov: clean
 # Line and function coverage of ctl/*.h by the tests/func tests, with gcov.
 # Fails below COVERAGE_MIN percent of the lines.
 COVERAGE_MIN ?= 0
+COVERAGE_FLAGS ?=
 coverage: clean
 	$(MAKE) GCOV=1 check
-	perl tests/coverage.pl --min=$(COVERAGE_MIN)
+	perl tests/coverage.pl --min=$(COVERAGE_MIN) $(COVERAGE_FLAGS)
 stress:
 	if test -n "$(CTL)"; then timeout 10m sh -c "while $(MAKE) -s SANITIZE=1 \
 	        tests/func/test_$(CTL) && tests/func/test_$(CTL); do true; done"; \
