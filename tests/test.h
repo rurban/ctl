@@ -114,9 +114,9 @@ static inline long TEST_TIME(void)
 #ifdef SRAND
 #ifdef SEED
 #define INIT_SRAND                                                                                                     \
-    srand(SEED);                                                                                                       \
-    printf("-DSEED=%u ", (unsigned)SEED);                                                                              \
     const unsigned int seed = SEED;                                                                                    \
+    srand(seed);                                                                                                       \
+    printf("-DSEED=%u ", seed);                                                                                        \
     fflush(stdout)
 #else
 #define INIT_SRAND                                                                                                     \
