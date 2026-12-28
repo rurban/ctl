@@ -105,7 +105,15 @@ static const char *test_names[] = {
         }                                                                                                              \
     }
 
-#define CHECK_ITER(_it, b, _iter)
+#define CHECK_ITER(_it, b, _iter)                                                                                      \
+    if (!umap_strint_it_done(&_it))                                                                                    \
+    {                                                                                                                  \
+        assert(_iter != b.end());                                                                                      \
+        assert(strcmp(str_c_str(&_it.ref->key), (*_iter).first.c_str()) == 0);                                         \
+        assert(_it.ref->value == (*_iter).second);                                                                     \
+    }                                                                                                                  \
+    else                                                                                                               \
+        assert(_iter == b.end())
 
 static char *new_rand_str()
 {
