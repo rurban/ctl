@@ -1,5 +1,40 @@
 Revision history for CTL, the C Container Template library
 
+4.2 (202614) 2026-12-29
+
+  Bugfix release.
+
+  Performance:
+  - btree_set: erase and extract are now O(log n), a single top-down B-tree
+    deletion. They rebuilt the whole tree before, O(n log n) per call
+    (341 s -> 0.17 s on perf_btset_erase, std::set 0.16 s).
+  - btree_set: nodes are 8 bytes smaller (112 instead of 120 with int),
+    by reordering their fields. Found by
+    https://github.com/chadbrewbaker/krampus/
+  - swisstable: erase and extract are now O(probe run) with backward-shift
+    deletion. They rehashed the whole table before, O(capacity) per call.
+  - New benchmarks and graphs for btset (vs std::set) and swiss (vs
+    std::unordered_map).
+
+  Fixes:
+  - string: reserve never shrinks, as C++20. assign_range grows once.
+    Capacities after growth, copy, substr and shrink_to_fit now match
+    libstdc++ and libc++.
+  - vector: resize grows the capacity as the STL it is compared against.
+  - fedora: added the c-ctl spec, README: dnf copr install.
+
+  Tests and CI:
+  - TEST_FAIL exits 1, so capacity and other mismatches fail the tests
+    instead of only printing FAIL. Fixed the mismatches this exposed in
+    test_string, test_vector, test_int_vector, test_map and
+    test_unordered_map.
+  - Fixed -DSEED with -Werror, unused CHECK_ITER in test_unordered_map,
+    missing <iterator> includes for libc++, a NaN in TEST_RESERVE.
+  - No per-operation tree verify in LONG map/set runs (O(n^2)).
+  - CI: codecov uploads the make coverage line counts via OIDC, no ASan
+    fake stack with gcc 15.2 on AVX-512 runners (GCC PR 120201), 45
+    minute Full CI timeout.
+
 4.1 (202613) 2026-12-26
 
   The CTL is now completely tested, formally verified and fuzzed:

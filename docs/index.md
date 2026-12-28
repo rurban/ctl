@@ -1195,6 +1195,14 @@ List of added, changed. removed features:
 
 See [Changes](Changes) for the full list.
 
+* 4.2 Dec 29 2026
+
+  * Bugfix release: btree_set erase and extract are O(log n), swisstable
+    erase and extract O(probe run), they rebuilt or rehashed everything
+    before. btree_set nodes are 8 bytes smaller.
+  * string and vector capacities match libstdc++ and libc++, string
+    reserve never shrinks. Test mismatches now fail the tests.
+
 * 4.1 Dec 26 2026
 
   * Completely tested, verified and fuzzed: 100% test coverage (`make

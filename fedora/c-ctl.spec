@@ -1,5 +1,5 @@
 Name:           c-ctl
-Version:        4.1
+Version:        4.2
 Release:        1%{?dist}
 Summary:        C Container Template library, the C++ STL for C
 
@@ -58,5 +58,9 @@ install -p -m 0644 docs/man/*.3 %{buildroot}%{_mandir}/man3/
 %{_mandir}/man3/*.h.3*
 
 %changelog
+* Tue Dec 29 2026 Reini Urban <reini.urban@gmail.com> - 4.2-1
+- Update to 4.2: O(log n) btree_set erase, O(probe run) swisstable erase,
+  string and vector capacity fixes
+
 * Sat Dec 26 2026 Reini Urban <reini.urban@gmail.com> - 4.1-1
 - Initial package
