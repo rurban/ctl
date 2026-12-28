@@ -302,40 +302,28 @@ static inline void JOIN(A, reserve)(A *self, const size_t n)
         ASSERT(n < max_size || !"max_size overflow"); /* LCOV_EXCL_LINE aborts */
         return;
     }
-#ifdef CTL_STR
-    if (self->capacity != n)
-#else
-    // never shrink vectors with reserve
+    // never shrink with reserve, use shrink_to_fit. For strings this is
+    // C++20 P0966R1, as in libstdc++ since gcc 11, libc++ and MSVC.
     if (self->capacity < n)
-#endif
     {
-        // don't shrink, but shrink_to_fit
-        size_t actual = n < self->size ? self->size : n;
-        if (actual > 0)
-        {
+        size_t actual = n;
 #ifdef CTL_STR
-            // reflecting gcc libstdc++ with __cplusplus >= 201103L < 2021 (gcc-10)
-            if (actual > self->capacity) // double it
-            {
-                if (actual < 2 * self->capacity)
-                    actual = 2 * self->capacity;
-                if (actual > max_size)
-                    actual = max_size; /* LCOV_EXCL_LINE capacity > 2GB, and fit asserts < max_size */
+        // grow as gcc libstdc++: at least double it
+        if (actual < 2 * self->capacity)
+            actual = 2 * self->capacity;
+        if (actual > max_size)
+            actual = max_size; /* LCOV_EXCL_LINE capacity > 2GB, and fit asserts < max_size */
 #ifdef _LIBCPP_STD_VER
-                // with libc++ round up to 16
-                // which versions? this is 18 (being 2018 for clang 10)
-                // but I researched it back to the latest change in __grow_by in
-                // PR17148, 2013
-                // TODO: Is there a _LIBCPP_STD_VER 13?
-                if (actual > 30)
-                    actual = ((actual & ~15) == actual) ? (actual + 15) : ((actual + 15) & ~15) - 1;
+        // with libc++ round up to 16
+        // which versions? this is 18 (being 2018 for clang 10)
+        // but I researched it back to the latest change in __grow_by in
+        // PR17148, 2013
+        // TODO: Is there a _LIBCPP_STD_VER 13?
+        if (actual > 30)
+            actual = ((actual & ~15) == actual) ? (actual + 15) : ((actual + 15) & ~15) - 1;
 #endif
-                JOIN(A, fit)(self, actual);
-            }
-            else
 #endif
-                JOIN(A, fit)(self, actual);
-        }
+        JOIN(A, fit)(self, actual);
     }
 }
 
@@ -420,6 +408,9 @@ static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
     size_t i = 0;
     const size_t orig_size = self->size;
     assert(last >= from);
+    // grow once, as the STL. A range inside self is not longer than size, so
+    // this does not realloc it.
+    JOIN(A, reserve)(self, (size_t)(last - from));
     while(from != last)
     {
         if (i >= orig_size) // grow
@@ -608,9 +599,6 @@ static inline void JOIN(A, insert_count)(I *pos, size_t count, T value)
         for (size_t i = 0; i < count; i++)
             JOIN(A, push_back)(self, self->copy(&value));
     }
-#if defined CTL_STR
-    JOIN(A, reserve)(self, self->size);
-#endif
     if (self->free)
         self->free(&value);
 }
@@ -638,9 +626,6 @@ static inline void JOIN(A, insert_range)(I *pos, I *range2)
         else
             JOIN(A, insert_index)(self, index + k, value);
     }
-#if defined CTL_STR
-    JOIN(A, reserve)(self, self->size);
-#endif
 }
 
 static inline I JOIN(A, erase)(I *pos)
@@ -717,7 +702,7 @@ static inline void JOIN(A, sort)(A *self)
 static inline A JOIN(A, copy)(A *self)
 {
     A other = JOIN(A, init_from)(self);
-    JOIN(A, reserve)(&other, self->size); // i.e shrink to fit
+    JOIN(A, reserve)(&other, self->size);
     while (other.size < self->size)
         JOIN(A, push_back)(&other, other.copy(&self->vector[other.size]));
     return other;
