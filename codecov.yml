@@ -2,3 +2,4 @@
 ignore:
   - "tests/**"
   - "examples/**"
+  - "usr/**"
