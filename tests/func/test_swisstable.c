@@ -3,6 +3,8 @@
 static size_t int_hash(int *key) { return (size_t)(unsigned)*key * 2654435761u; }
 static int int_equal(int *left, int *right) { return *left == *right; }
 static int odd_key(int *key, int *value) { (void)value; return *key & 1; }
+// homes every key at slot 7 of the initial capacity 8: one wrapping probe run
+static size_t last_slot_hash(int *key) { (void)key; return 7; }
 #define POD
 #define TK int
 #define T int
@@ -164,4 +166,18 @@ int main(void) {
 
     swiss_int_int_free(&a);
     swiss_int_int_free(&b);
+
+    // erase inside a probe run wrapping the table end: 1..5 sit at slots 7,0,1,2,3
+    swiss_int_int w = swiss_int_int_init(last_slot_hash, int_equal);
+    for (int i = 1; i <= 5; i++) assert(swiss_int_int_insert(&w, i, i * 10));
+    assert(w.capacity == 8);
+    assert(swiss_int_int_erase(&w, 2));  // slot 0: 3,4,5 shift back
+    assert(!swiss_int_int_contains(&w, 2) && w.size == 4);
+    assert(swiss_int_int_erase(&w, 1));  // slot 7: 3 shifts back across the end
+    int wv = 0;
+    assert(swiss_int_int_extract(&w, 4, &wv) && wv == 40);
+    assert(w.size == 2 && !swiss_int_int_contains(&w, 1) && !swiss_int_int_contains(&w, 4));
+    assert(*swiss_int_int_at(&w, 3) == 30 && *swiss_int_int_at(&w, 5) == 50);
+    assert(!swiss_int_int_erase(&w, 4));
+    swiss_int_int_free(&w);
 }

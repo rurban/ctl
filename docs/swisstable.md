@@ -13,9 +13,11 @@ Defined in **<ctl/swisstable.h>**. It is an open-addressing hashmap with separat
     swiss_int_int_insert(&map, 7, 42);
 
 The initial implementation supports POD keys and values. It grows at
-75% load, and rehashes after erase so probes always terminate at an
-unused entry. Pointers returned by `find` are invalidated by insertion
-that grows the table and by erase.
+75% load, so probes always terminate at an unused entry. `erase` and
+`extract` move the following entries of the probe run back (backward-shift
+deletion, no tombstones), O(probe run); `erase_if` and `merge` rehash once.
+Pointers returned by `find` are invalidated by insertion that grows the
+table and by erase.
 
 ## Growth, cached-hash and security policy
 

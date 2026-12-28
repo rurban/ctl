@@ -281,6 +281,25 @@ static inline void JOIN(A, insert_range)(A *self, I *range)
     for (I it = *range; !JOIN(I, done)(&it); JOIN(I, next)(&it))
         JOIN(A, insert)(self, it.entry->key, it.entry->value);
 }
+// Empties entry without tombstones (backward-shift deletion, Knuth 6.4
+// Algorithm R): each later entry of its probe run whose home slot is not
+// cyclically in (hole, slot] moves back into the hole. O(probe run).
+static inline void JOIN(A, _remove_entry)(A *self, E *entry)
+{
+    size_t hole = (size_t)(entry - self->entries), slot = hole;
+    self->size--;
+    // insert always keeps an unused entry, which ends the run
+    while (self->entries[slot = JOIN(A, _probe)(self, slot)].used) {
+#ifdef CTL_USET_CACHED_HASH
+        size_t home = JOIN(A, _slot_hash)(self, self->entries[slot].cached_hash);
+#else
+        size_t home = JOIN(A, _slot)(self, &self->entries[slot].key);
+#endif
+        bool stays = hole < slot ? hole < home && home <= slot : hole < home || home <= slot;
+        if (!stays) { self->entries[hole] = self->entries[slot]; hole = slot; }
+    }
+    self->entries[hole].used = false;
+}
 static inline bool JOIN(A, erase)(A *self, TK key)
 {
     if (!self->size) return false;
@@ -298,7 +317,7 @@ static inline bool JOIN(A, erase)(A *self, TK key)
 #ifdef CTL_USET_CACHED_HASH
         if (entry->cached_hash != hash) continue;
 #endif
-        if (self->equal(&entry->key, &key)) { entry->used = false; self->size--; return JOIN(A, _resize)(self, self->capacity); }
+        if (self->equal(&entry->key, &key)) { JOIN(A, _remove_entry)(self, entry); return true; }
 #if CTL_USET_SECURITY_COLLCOUNTING
         if (++count & 128) CTL_USET_SECURITY_ACTION;
 #endif
@@ -310,8 +329,8 @@ static inline bool JOIN(A, extract)(A *self, TK key, T *value)
 {
     E *entry = JOIN(A, _find_entry)(self, &key);
     if (!entry) return false;
-    *value = entry->value; entry->used = false; self->size--;
-    JOIN(A, _resize)(self, self->capacity);
+    *value = entry->value;
+    JOIN(A, _remove_entry)(self, entry);
     return true;
 }
 static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(TK *, T *))
