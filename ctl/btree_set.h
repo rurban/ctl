@@ -26,10 +26,10 @@
 typedef struct B
 {
     size_t count;
-    bool leaf;
     struct B *parent;
-    T keys[BTSET_MAX_KEYS];
     struct B *children[BTSET_MAX_KEYS + 1];
+    T keys[BTSET_MAX_KEYS];
+    bool leaf;
 } B;
 
 typedef struct A
