@@ -6,7 +6,10 @@ OLD_MAIN
 
 #include "strint.hh"
 
+// verifies the whole tree after each insert/erase: O(n^2) with LONG sizes
+#ifndef LONG
 #define USE_INTERNAL_VERIFY
+#endif
 #define INCLUDE_ALGORITHM
 #define INCLUDE_NUMERIC
 #define T strint
