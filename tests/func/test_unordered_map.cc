@@ -257,10 +257,10 @@ int main(void)
         }
         case TEST_RESERVE: {
             size_t size = umap_strint_size(&a);
-            float load = umap_strint_load_factor(&a);
             std::unordered_map<std::string, int> bb = b;
-            const int32_t reserve = size * 2 / load;
-            LOG("load %f\n", load);
+            // size * 2 / load_factor, without the 0/0 NaN of an empty set
+            const int32_t reserve = size ? (int32_t)(2 * umap_strint_bucket_count(&a)) : 0;
+            LOG("load %f\n", umap_strint_load_factor(&a));
             if (reserve > 0) // avoid std::bad_alloc
             {
                 bb.reserve(reserve);
