@@ -884,7 +884,7 @@ int main(void)
                         SETUP_USET2; DIFFERENCE_RANGE(uset, vec, vector<int>); break;
                     }
                     } // switch t2
-                    vec_int_free(&a); break;
+                    vec_int_free(&a);
                     break;
                 }
                 case CTL_ARRAY:
