@@ -1,0 +1,4 @@
+# Measure the library (ctl/*.h), as `make coverage` does, not the tests.
+ignore:
+  - "tests/**"
+  - "examples/**"
