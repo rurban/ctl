@@ -38,6 +38,7 @@ static const int num_types = sizeof(types)/sizeof(types[0]);
 #include <set>
 #include <unordered_set>
 #include <algorithm>
+#include <iterator>
 
 template <size_t N> using arrint = std::array<int, N>;
 

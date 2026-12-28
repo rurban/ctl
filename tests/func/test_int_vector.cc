@@ -11,6 +11,7 @@ OLD_MAIN
 #include <ctl/vector.h>
 
 #include <algorithm>
+#include <iterator>
 #include <vector>
 #include <numeric>
 

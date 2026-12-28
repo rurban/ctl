@@ -133,13 +133,6 @@ static const char *test_names[] = {
 #endif
 #define TEST_MAX_VALUE 50
 
-// see if 3-way compare can disrupt us
-// diable for now, breaks find_range, and is much slower than lower_than compare
-static inline int digi_3way_compare(digi *a, digi *b)
-{
-    return (*a->value == *b->value) ? 0 : (*a->value < *b->value) ? -1 : 1;
-}
-
 #ifndef DEBUG
 #define print_set(a)
 #define print_set_range(it)

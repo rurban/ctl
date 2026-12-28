@@ -14,6 +14,7 @@ OLD_MAIN
 
 #include <list>
 #include <algorithm>
+#include <iterator>
 #include <numeric>
 #ifdef NEED_RANDOM_ENGINE
 #include <random>

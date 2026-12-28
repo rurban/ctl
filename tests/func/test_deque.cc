@@ -13,6 +13,7 @@ OLD_MAIN
 
 #include <deque>
 #include <algorithm>
+#include <iterator>
 #include <numeric>
 #include <vector>
 #ifdef NEED_RANDOM_ENGINE

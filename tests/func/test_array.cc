@@ -13,6 +13,7 @@ OLD_MAIN
 #include <ctl/array.h>
 
 #include <algorithm>
+#include <iterator>
 #include <numeric>
 #include <array>
 #include <vector>

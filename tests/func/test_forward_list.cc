@@ -12,6 +12,7 @@ OLD_MAIN
 
 #include <forward_list>
 #include <algorithm>
+#include <iterator>
 #include <numeric>
 #ifdef NEED_RANDOM_ENGINE
 #include <random>
