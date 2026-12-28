@@ -23,6 +23,9 @@ on:
 jobs:
   codecov:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC upload, no token secret
     steps:
     - name: setup libunistring for u8string
       run: sudo apt install -y --no-install-recommends libunistring-dev
@@ -46,7 +49,6 @@ jobs:
     - name: Upload
       uses: codecov/codecov-action@v7.2.0
       with:
-        token: ${{ secrets.CODECOV_TOKEN }}
-        slug: rurban/ctl
+        use_oidc: true
         plugins: gcov
         fail_ci_if_error: true
