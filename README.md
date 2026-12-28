@@ -99,8 +99,6 @@ In work:
 
 [ctl/pair.h](docs/pair.md).
 
-Some C++ methods, algorithms are in work still.
-
 It is based on glouw's ctl, but with proper names, and using the incpath `ctl/` prefix.
 
 multiset and multimap can be composed by set and list.
@@ -257,9 +255,10 @@ STL not. It is also **fuzzed** against the STL with libFuzzer and ASan/UBSan
 (`make fuzz`, see [Fuzzing](#fuzzing)). Several STL bugs and limitations have been found by our extensive test suite. See
 also [cprover.org/stl/](http://www.cprover.org/stl/) for <vector> and <list> verifications.
 
-Proper unicode security practices are in work. The STL and most other libraries ignore
-it. Esp. for identifiers, which need to be identifiable, but are not. But the
-STL cannot even compare, i.e. find strings, only byte buffers.
+Proper Unicode security is fully implemented: all strings are considered Unicode
+([u8string](docs/u8string.md)), and all identifiers are kept identifiable
+([u8ident](docs/u8ident.md), UTS #39). The STL and most other libraries ignore
+it. The STL cannot even compare, i.e. find strings, only byte buffers.
 
 ## Running Tests
 
@@ -1070,8 +1069,7 @@ Implemented correct string and vector capacity policies, as in gcc libstdc++ and
 llvm libc++.  Tested also against the libc++ from llvm and the Windows MSVC STL,
 not just the GNU libstdc++ v3.
 
-Work is ongoing to finish the rest of `algorithm.h` and `memory.h`,
-add `pair` for map and `btree_set`, add proper string and identifier support.
+Only `pair` (for map) is still in work.
 
 On errors, like `size > max_size` return silently. This avoids DDOS attacks.
 When assert is used, throw them. (when assert.h included, no NDEBUG. This is
@@ -1122,8 +1120,6 @@ return the iterator and set a `int *foundp` value. Eg.
 
     int found;
     map_T_insert_assign_found (self, key, &found);
-
-Some algorithms and C++20 methods are still missing or are in work.
 
 STL **set** algorithms such as `set_union`, `set_difference`, `set_intersection`,
 `set_symmetric_difference` do not work with `unordered_set`, because the specs
