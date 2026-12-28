@@ -20,7 +20,8 @@ Defined in header **<ctl/btree_set.h>**, CTL prefix **btset**.
 ## DESCRIPTION
 
 `btree_set` is an ordered, unique-value container implemented as a B-tree.
-Lookup and insertion descend only one tree path. Insertion and erasure can move
+Lookup, insertion and erasure descend only one tree path, O(log n). Insertion
+and erasure rebalance nodes on that path; they can move
 stored values, so references and iterators are invalidated by either operation.
 
 `BTSET_MAX_KEYS` controls the maximum number of keys in a node. It must be an
@@ -77,8 +78,10 @@ index. `front` and `back` are O(log n), as are `find`, `lower_bound`,
     A merge(A* a, A* b)
 
 `insert` returns the stored value, including an existing equivalent value.
-`erase` returns whether it removed a value. Its key is borrowed, not freed.
-`erase_if` removes and frees all matching values and returns their count.
+`erase` removes and frees the equivalent value in O(log n) and returns whether
+it removed one. Its key is borrowed, not freed.
+`erase_if` removes and frees all matching values in one O(n log n) pass and
+returns their count.
 `emplace` takes ownership of `*value` and returns an iterator to the stored
 value; `emplace_hint` ignores its hint. `insert_range` inserts copies.
 `extract` removes key and returns the stored value without freeing it; `found`

@@ -490,12 +490,9 @@ static inline T *JOIN(A, insert)(A *self, T key)
     return inserted;
 }
 
-// Moves every value of node into keep, or removes it when selected.
-// Selection: equivalent to *key if key (only once: *key is then set to NULL,
-// as it may alias the removed value), else _match.
-// Removed values go into *out if out, else are freed.
+// Moves every value of node into keep, or removes (frees) it when _match.
 // Frees the nodes, not the moved values.
-static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_match)(T *), T *out)
+static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, int (*_match)(T *))
 {
     size_t removed = 0;
     if (!node)
@@ -503,22 +500,17 @@ static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_m
     for (size_t i = 0; i <= node->count; i++)
     {
         if (!node->leaf)
-            removed += JOIN(B, drain)(self, node->children[i], keep, key, _match, out);
+            removed += JOIN(B, drain)(self, node->children[i], keep, _match);
         if (i == node->count)
             break;
         T *value = &node->keys[i];
-        bool remove = key ? *key && JOIN(A, equivalent)(self, value, *key) : _match(value) != 0;
-        if (!remove)
+        if (!_match(value))
             JOIN(A, insert)(keep, *value);
         else
         {
             removed++;
-            if (key)
-                *key = NULL;
-            if (out)
-                *out = *value;
 #ifndef POD
-            else if (self->free)
+            if (self->free)
                 self->free(value);
 #endif
         }
@@ -527,41 +519,181 @@ static inline size_t JOIN(B, drain)(A *self, B *node, A *keep, T **key, int (*_m
     return removed;
 }
 
-// Rebuilds self without the selected values, see drain.
-static inline size_t JOIN(A, _rebuild)(A *self, T *key, int (*_match)(T *), T *out)
+// Merges children[index + 1] and the separator keys[index] into children[index].
+static inline void JOIN(B, merge_children)(B *node, size_t index)
 {
-    A replacement = JOIN(A, init_from)(self);
-    replacement.free = self->free;
-    replacement.copy = self->copy;
-    size_t removed = JOIN(B, drain)(self, self->root, &replacement, key ? &key : NULL, _match, out);
-    *self = replacement;
+    B *left = node->children[index];
+    B *right = node->children[index + 1];
+    left->keys[left->count] = node->keys[index];
+    for (size_t i = 0; i < right->count; i++)
+        left->keys[left->count + 1 + i] = right->keys[i];
+    if (!left->leaf)
+        for (size_t i = 0; i <= right->count; i++)
+        {
+            left->children[left->count + 1 + i] = right->children[i];
+            right->children[i]->parent = left;
+        }
+    left->count += right->count + 1;
+    for (size_t i = index; i + 1 < node->count; i++)
+    {
+        node->keys[i] = node->keys[i + 1];
+        node->children[i + 1] = node->children[i + 2];
+    }
+    node->count--;
+    free(right);
+}
+
+// Gives children[index] at least BTSET_MIN_KEYS + 1 keys, by rotating one key
+// through the separator from a sibling with spare keys, else by merging with a
+// sibling. Returns the index of the child now holding its keys.
+static inline size_t JOIN(B, fill_child)(B *node, size_t index)
+{
+    B *child = node->children[index];
+    if (index > 0 && node->children[index - 1]->count > BTSET_MIN_KEYS)
+    {
+        B *left = node->children[index - 1];
+        for (size_t i = child->count; i > 0; i--)
+            child->keys[i] = child->keys[i - 1];
+        child->keys[0] = node->keys[index - 1];
+        if (!child->leaf)
+        {
+            for (size_t i = child->count + 1; i > 0; i--)
+                child->children[i] = child->children[i - 1];
+            child->children[0] = left->children[left->count];
+            child->children[0]->parent = child;
+        }
+        child->count++;
+        node->keys[index - 1] = left->keys[left->count - 1];
+        left->count--;
+        return index;
+    }
+    if (index < node->count && node->children[index + 1]->count > BTSET_MIN_KEYS)
+    {
+        B *right = node->children[index + 1];
+        child->keys[child->count] = node->keys[index];
+        if (!child->leaf)
+        {
+            child->children[child->count + 1] = right->children[0];
+            child->children[child->count + 1]->parent = child;
+            for (size_t i = 0; i < right->count; i++)
+                right->children[i] = right->children[i + 1];
+        }
+        child->count++;
+        node->keys[index] = right->keys[0];
+        for (size_t i = 0; i + 1 < right->count; i++)
+            right->keys[i] = right->keys[i + 1];
+        right->count--;
+        return index;
+    }
+    if (index < node->count)
+    {
+        JOIN(B, merge_children)(node, index);
+        return index;
+    }
+    JOIN(B, merge_children)(node, index - 1);
+    return index - 1;
+}
+
+// Removes the value equivalent to *key from the subtree of node, descending
+// once: every child entered has a spare key, so no underflow travels back up.
+// The removed value goes into *out if out, else it is freed.
+// node is the root or has more than BTSET_MIN_KEYS keys.
+static inline bool JOIN(B, remove)(A *self, B *node, T *key, T *out)
+{
+    while (1)
+    {
+        size_t index = 0;
+        while (index < node->count && JOIN(A, less)(self, &node->keys[index], key))
+            index++;
+        if (index < node->count && JOIN(A, equivalent)(self, &node->keys[index], key))
+        {
+            B *left = node->leaf ? NULL : node->children[index];
+            B *right = node->leaf ? NULL : node->children[index + 1];
+            if (left && left->count <= BTSET_MIN_KEYS && right->count <= BTSET_MIN_KEYS)
+            {
+                // no spare key around it: merge it down into left and go on there
+                JOIN(B, merge_children)(node, index);
+                node = left;
+                continue;
+            }
+            if (out)
+                *out = node->keys[index];
+#ifndef POD
+            else if (self->free)
+                self->free(&node->keys[index]);
+#endif
+            if (node->leaf)
+            {
+                for (size_t i = index; i + 1 < node->count; i++)
+                    node->keys[i] = node->keys[i + 1];
+                node->count--;
+                return true;
+            }
+            // replace it by its predecessor or successor, moved up unfreed
+            // from the child with a spare key
+            bool pred = left->count > BTSET_MIN_KEYS;
+            B *leaf = pred ? JOIN(B, rightmost)(left) : JOIN(B, leftmost)(right);
+            T moved = leaf->keys[pred ? leaf->count - 1 : 0];
+            return JOIN(B, remove)(self, pred ? left : right, &moved, &node->keys[index]);
+        }
+        if (node->leaf)
+            return false;
+        if (node->children[index]->count <= BTSET_MIN_KEYS)
+            index = JOIN(B, fill_child)(node, index);
+        node = node->children[index];
+    }
+}
+
+// Removes key and puts the stored value into *out, or frees it if !out.
+// O(log n). Key is borrowed and not freed.
+static inline bool JOIN(A, _remove)(A *self, T *key, T *out)
+{
+    if (!self->root)
+        return false;
+    bool removed = JOIN(B, remove)(self, self->root, key, out);
+    if (removed)
+        self->size--;
+    // a merge of its last two children empties the root, also for a missing key
+    B *root = self->root;
+    if (!root->count)
+    {
+        self->root = root->leaf ? NULL : root->children[0];
+        if (self->root)
+            self->root->parent = NULL;
+        free(root);
+    }
     return removed;
 }
 
-// Removes key by rebuilding the tree. Key is borrowed and not freed.
+// Removes and frees the value equivalent to key. O(log n). Key is borrowed.
 static inline bool JOIN(A, erase)(A *self, T key)
 {
-    if (!JOIN(A, find_value)(self, key))
-        return false;
-    JOIN(A, _rebuild)(self, &key, NULL, NULL);
-    return true;
+    CTL_ASSERT_COMPARE
+    return JOIN(A, _remove)(self, &key, NULL);
 }
 
-// Removes all values matching _match. Returns the number of removed values.
+// Removes all values matching _match, by rebuilding the tree in one pass.
+// Returns the number of removed values.
 static inline size_t JOIN(A, erase_if)(A *self, int (*_match)(T *))
 {
-    return self->size ? JOIN(A, _rebuild)(self, NULL, _match, NULL) : 0;
+    if (!self->size)
+        return 0;
+    A replacement = JOIN(A, init_from)(self);
+    replacement.free = self->free;
+    replacement.copy = self->copy;
+    size_t removed = JOIN(B, drain)(self, self->root, &replacement, _match);
+    *self = replacement;
+    return removed;
 }
 
 // Removes key and returns the stored value without freeing it; the caller owns it.
 // Key is borrowed and not freed. Returns a zeroed T and sets *found to false if missing.
 static inline T JOIN(A, extract)(A *self, T key, bool *found)
 {
+    CTL_ASSERT_COMPARE
     static T zero;
     T result = zero;
-    bool present = JOIN(A, find_value)(self, key) != NULL;
-    if (present)
-        JOIN(A, _rebuild)(self, &key, NULL, &result);
+    bool present = JOIN(A, _remove)(self, &key, &result);
     if (found)
         *found = present;
     return result;

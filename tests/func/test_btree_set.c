@@ -290,8 +290,28 @@ static void test_generate_transform(void)
     btset_int_free(&a);
 }
 
+// Erasing a missing key still merges minimal children on the way down: with
+// root [4] over [1 2 3] and [5 6 7] the root empties and must be collapsed.
+static void test_erase_missing_merges_root(void)
+{
+    btset_int values = btset_int_init(compare3);
+    for (int i = 1; i <= 8; i++)
+        assert(btset_int_insert(&values, i));
+    assert(btset_int_erase(&values, 8));
+    assert(!values.root->leaf && values.root->count == 1);
+    assert(!btset_int_erase(&values, 100));
+    assert(values.root->leaf && values.root->count == 7 && !values.root->parent);
+    const int seven[] = {1, 2, 3, 4, 5, 6, 7};
+    expect_order(&values, seven, 7);
+    for (int i = 1; i <= 7; i++)
+        assert(btset_int_erase(&values, i));
+    assert(!values.root && values.size == 0);
+    btset_int_free(&values);
+}
+
 int main(void)
 {
+    test_erase_missing_merges_root();
     test_iterators();
     test_generate_transform();
     btset_int values = btset_int_init(compare3);
