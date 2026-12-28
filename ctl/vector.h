@@ -166,9 +166,11 @@ static inline A JOIN(A, copy)(A *self);
 static inline void JOIN(A, push_back)(A *self, T value);
 static inline void JOIN(A, shrink_to_fit)(A *self);
 static inline void JOIN(A, reserve)(A *self, const size_t n);
+static inline void JOIN(A, fit)(A *self, size_t capacity);
 #ifndef CTL_STR
 static inline I JOIN(A, find)(A *self, T key);
-static inline void JOIN(A, fit)(A *self, size_t capacity);
+#else
+static inline size_t JOIN(A, _str_cap)(size_t n);
 #endif
 static inline A *JOIN(A, move_range)(I *range, A *out);
 static inline I JOIN(A, erase)(I *pos);
@@ -213,11 +215,7 @@ static inline A JOIN(A, init_from)(A *copy)
     self.equal = copy->equal;
 #ifdef CTL_STR
     // a str always holds a C string, as with str_init("")
-#ifndef _LIBCPP_STD_VER
-    JOIN(A, reserve)(&self, 15);
-#else
-    JOIN(A, reserve)(&self, 22);
-#endif
+    JOIN(A, fit)(&self, JOIN(A, _str_cap)(0));
 #endif
     return self;
 }
@@ -237,6 +235,35 @@ static inline void JOIN(A, pop_back)(A *self)
     self->size--;
     JOIN(A, set)(self, self->size, zero);
 }
+
+#ifdef CTL_STR
+// The std::string capacity policy, so capacities match the STL's:
+// the capacity it allocates for n chars, at least its short string buffer.
+static inline size_t JOIN(A, _str_cap)(size_t n)
+{
+#ifdef _LIBCPP_STD_VER
+    // libc++ __recommend / __align_allocation_size
+    if (n < 23)
+        return 22;
+#if _LIBCPP_VERSION >= 230000 && defined __STDCPP_DEFAULT_NEW_ALIGNMENT__ && __STDCPP_DEFAULT_NEW_ALIGNMENT__ > 8
+    const size_t align = __STDCPP_DEFAULT_NEW_ALIGNMENT__;
+#else
+    const size_t align = 8;
+#endif
+    size_t cap = ((n + align) & ~(align - 1)) - 1;
+    if (cap == 23) // the short string size: += __endian_factor (++ before 19)
+#if _LIBCPP_VERSION >= 190000 && (defined _LIBCPP_ABI_ALTERNATE_STRING_LAYOUT) == (defined _LIBCPP_BIG_ENDIAN)
+        cap += 2;
+#else
+        cap++;
+#endif
+    return cap;
+#else
+    // gcc libstdc++. MSVC grows by 1.5, not modelled.
+    return n < 15 ? 15 : n;
+#endif
+}
+#endif
 
 static inline void JOIN(A, fit)(A *self, size_t capacity)
 {
@@ -271,10 +298,6 @@ static inline void JOIN(A, wipe)(A *self, size_t n)
         JOIN(A, pop_back)(self);
         n--;
     }
-#if defined CTL_STR && defined _LIBCPP_STD_VER
-    if (self->capacity <= 30)
-        JOIN(A, fit)(self, 47);
-#endif
 }
 
 static inline void JOIN(A, clear)(A *self)
@@ -308,29 +331,43 @@ static inline void JOIN(A, reserve)(A *self, const size_t n)
     {
         size_t actual = n;
 #ifdef CTL_STR
-        // grow as gcc libstdc++: at least double it
+#ifndef _LIBCPP_STD_VER
+        // libstdc++ reserve doubles, libc++ not
         if (actual < 2 * self->capacity)
             actual = 2 * self->capacity;
         if (actual > max_size)
             actual = max_size; /* LCOV_EXCL_LINE capacity > 2GB, and fit asserts < max_size */
-#ifdef _LIBCPP_STD_VER
-        // with libc++ round up to 16
-        // which versions? this is 18 (being 2018 for clang 10)
-        // but I researched it back to the latest change in __grow_by in
-        // PR17148, 2013
-        // TODO: Is there a _LIBCPP_STD_VER 13?
-        if (actual > 30)
-            actual = ((actual & ~15) == actual) ? (actual + 15) : ((actual + 15) & ~15) - 1;
 #endif
+        actual = JOIN(A, _str_cap)(actual);
 #endif
         JOIN(A, fit)(self, actual);
     }
 }
 
+// grow for n elements on insertions. strings double the capacity, as the STL.
+static inline void JOIN(A, _grow)(A *self, size_t n)
+{
+#ifdef CTL_STR
+    if (n > self->capacity)
+    {
+        size_t actual = n < 2 * self->capacity ? 2 * self->capacity : n;
+        if (actual > JOIN(A, max_size)())
+            actual = JOIN(A, max_size)(); /* LCOV_EXCL_LINE capacity > 2GB */
+        JOIN(A, fit)(self, JOIN(A, _str_cap)(actual));
+    }
+#else
+    JOIN(A, reserve)(self, n);
+#endif
+}
+
 static inline void JOIN(A, push_back)(A *self, T value)
 {
     if (self->size == self->capacity)
+#ifdef CTL_STR
+        JOIN(A, _grow)(self, self->size + 1);
+#else
         JOIN(A, reserve)(self, self->capacity == 0 ? INIT_SIZE : 2 * self->capacity);
+#endif
     self->size++;
     *JOIN(A, at)(self, self->size - 1) = value;
 #ifdef CTL_STR
@@ -375,15 +412,18 @@ static inline void JOIN(A, resize)(A *self, size_t size, T value)
         if (size > self->capacity)
         {
 #ifdef CTL_STR
-            size_t capacity = 2 * self->capacity;
-            if (size > capacity)
-                capacity = size;
-            JOIN(A, reserve)(self, capacity);
+            JOIN(A, _grow)(self, size);
 #else // different vector growth policy. double or just grow as needed.
             size_t capacity;
-            size_t n = size > self->size ? size - self->size : 0;
+#ifdef _LIBCPP_STD_VER
+            // libc++ __recommend: double the capacity
+            capacity = 2 * self->capacity > size ? 2 * self->capacity : size;
+#else
+            // libstdc++ _M_check_len: double the size
+            size_t n = size - self->size;
             capacity = self->size + (self->size > n ? self->size : n);
-            LOG("  grow vector by %zu with size %zu to %zu\n", n, self->size, capacity);
+#endif
+            LOG("  grow vector to %zu with size %zu to %zu\n", size, self->size, capacity);
             JOIN(A, fit)(self, capacity);
 #endif
         }
@@ -410,7 +450,7 @@ static inline void JOIN(A, assign_range)(A *self, T *from, T *last)
     assert(last >= from);
     // grow once, as the STL. A range inside self is not longer than size, so
     // this does not realloc it.
-    JOIN(A, reserve)(self, (size_t)(last - from));
+    JOIN(A, _grow)(self, (size_t)(last - from));
     while(from != last)
     {
         if (i >= orig_size) // grow
@@ -459,29 +499,11 @@ static inline void JOIN(A, assign_generic)(A *self, GI *range)
 static inline void JOIN(A, shrink_to_fit)(A *self)
 {
     LOG("shrink_to_fit size %zu\n", self->size);
-    if (MUST_ALIGN_16(T) // only for string
-#ifndef _LIBCPP_STD_VER  // gcc optimizes <16, llvm < 22. msvc??
-        && self->size <= 15
-#endif
-    )
-    {
-        size_t size;
-#ifdef _LIBCPP_STD_VER
-        if (self->size < 22)
-            size = 22;
-        else
-        {
-            size = ((self->size + 15) & ~15) - 1;
-            if (size < self->size)
-                size += 16;
-        }
+#ifdef CTL_STR
+    JOIN(A, fit)(self, JOIN(A, _str_cap)(self->size));
 #else
-        size = self->size ? ((self->size + 15) & ~15) - 1 : 15;
+    JOIN(A, fit)(self, self->size);
 #endif
-        JOIN(A, fit)(self, size);
-    }
-    else
-        JOIN(A, fit)(self, self->size);
 }
 
 static inline T *JOIN(A, data)(A *self)
@@ -588,7 +610,7 @@ static inline void JOIN(A, insert_count)(I *pos, size_t count, T value)
 {
     A *self = pos->container;
     size_t index = pos->ref - self->vector;
-    JOIN(A, reserve)(self, self->size + count);
+    JOIN(A, _grow)(self, self->size + count);
     if (!JOIN(I, done)(pos))
     {
         for (size_t i = 0; i < count; i++)
@@ -613,7 +635,7 @@ static inline void JOIN(A, insert_range)(I *pos, I *range2)
     size_t l2 = range2->end - other->vector;
     // range2 may come from self: index the source, as reserve may realloc
     if (f2 < l2)
-        JOIN(A, reserve)(self, self->size + (l2 - f2));
+        JOIN(A, _grow)(self, self->size + (l2 - f2));
     for (size_t k = 0; f2 + k < l2; k++)
     {
         size_t s = f2 + k;
@@ -702,7 +724,11 @@ static inline void JOIN(A, sort)(A *self)
 static inline A JOIN(A, copy)(A *self)
 {
     A other = JOIN(A, init_from)(self);
+#ifdef CTL_STR
+    JOIN(A, fit)(&other, JOIN(A, _str_cap)(self->size));
+#else
     JOIN(A, reserve)(&other, self->size);
+#endif
     while (other.size < self->size)
         JOIN(A, push_back)(&other, other.copy(&self->vector[other.size]));
     return other;

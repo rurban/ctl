@@ -13,20 +13,12 @@
         printf("capacity %zu vs %zu FAIL\n", c.capacity, s.capacity());                                                \
         fail++;                                                                                                        \
     }
-// capacity is implemention-defined and we tested against gcc libstdc++ v3 (7.5
-// - 10), llvm libc++ v1 ver 18. MSVC ?
-// gcc libstdc++ had the latest change with __cplusplus >= 201103L
-// libc++ had the latest change in __grow_by in PR17148, 2013
-#elif (defined _GLIBCXX_RELEASE && __cplusplus >= 201103L)
-// Fails with libc++ 11, 14, 17, 18
-#define ASSERT_EQUAL_CAP(c, s) (assert(s.capacity() == c.capacity))
+// capacity is implemention-defined. str models gcc libstdc++ and llvm libc++
+// (ctl/vector.h _str_cap), not MSVC.
+#elif defined _MSC_VER
+#define ASSERT_EQUAL_CAP(c, s)
 #else
-#define ASSERT_EQUAL_CAP(c, s)                                                                                         \
-    if (s.capacity() != c.capacity)                                                                                    \
-    {                                                                                                                  \
-        printf("capacity %zu vs %zu FAIL\n", c.capacity, s.capacity());                                                \
-        fail++;                                                                                                        \
-    }
+#define ASSERT_EQUAL_CAP(c, s) (assert(s.capacity() == c.capacity))
 #endif
 
 int main(void)
@@ -38,7 +30,7 @@ int main(void)
 #elif defined __GNUC__ && defined _GLIBCXX_PACKAGE__GLIBCXX_VERSION
     fprintf(stderr, "_GLIBCXX_VERSION %s %d\n", _GLIBCXX_PACKAGE__GLIBCXX_VERSION, (int)__cplusplus);
 #elif defined _LIBCPP_STD_VER
-    fprintf(stderr, "_LIBCPP_STD_VER %d\n", (int)_LIBCPP_STD_VER);
+    fprintf(stderr, "_LIBCPP_STD_VER %d _LIBCPP_VERSION %d\n", (int)_LIBCPP_STD_VER, (int)_LIBCPP_VERSION);
 #else
     fprintf(stderr, "unknown libc++: __cplusplus %d\n", (int)__cplusplus);
 #endif

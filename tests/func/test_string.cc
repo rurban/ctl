@@ -9,8 +9,8 @@ OLD_MAIN
 #include <ctl/string.h>
 
 #include <algorithm>
+#include <iterator>
 #include <numeric>
-#include <string>
 #include <string>
 #ifdef NEED_RANDOM_ENGINE
 #include <random>
@@ -169,29 +169,13 @@ static const char *test_names[] = {
     LOG("ctl capacity %u (0x%lx) vs %u (0x%lx) %s\n", (unsigned)a.capacity, a.capacity, (unsigned)b.capacity(),        \
         b.capacity(), a.capacity == b.capacity() ? "" : "FAIL")
 
-// tested variants
-#if (defined _GLIBCXX_RELEASE && __cplusplus >= 201103L && _GLIBCXX_RELEASE < 11)
-// Tested ok with g++ 10, g++ 7.5,
-// clang 10 (libc++ 11-18), apple clang 12 fail
-#define ASSERT_EQUAL_CAP(c, s) assert(s.capacity() == c.capacity);
+// str models the libstdc++ and libc++ capacity policies (ctl/vector.h
+// _str_cap), not MSVC's.
+#ifdef _MSC_VER
+#define ASSERT_EQUAL_CAP(c, s)
 #else
-// other llvm libc++ fail (gh actions), msvc also.
-#define ASSERT_EQUAL_CAP(c, s)                                                                                         \
-    if (s.capacity() != c.capacity)                                                                                    \
-    {                                                                                                                  \
-        printf("capacity %u vs %u FAIL\n", (unsigned)c.capacity, (unsigned)s.capacity());                              \
-        fail++;                                                                                                        \
-    }
+#define ASSERT_EQUAL_CAP(c, s) assert(s.capacity() == c.capacity)
 #endif
-
-// cheat growth. the STL often has wrong and slow growth policies for algos.
-// we rather reserve before, and then dont overallocate later.
-#define ADJUST_CAP(m, c, s)                                                                                            \
-    if (c.size == s.size() && c.capacity != s.capacity())                                                              \
-    {                                                                                                                  \
-        printf("%s capacity %u => %u\n", m, (unsigned)c.capacity, (unsigned)s.capacity());                             \
-        str_fit(&c, s.capacity());                                                                                     \
-    }
 
 #define CHECK(_x, _y)                                                                                                  \
     {                                                                                                                  \
@@ -440,7 +424,7 @@ int main(void)
             {
                 LOG("mode DIRECT\n");
                 a = str_init(base);
-                b = base;
+                b = std::string(base); // construct as str_init, not assign
             }
             if (mode == MODE_GROWTH)
             {
@@ -641,7 +625,6 @@ int main(void)
                 str_it_advance(&it, index);
                 str_insert_count(&it, count, value);
                 LOG("CTL \"%s\" (%zu)\n", str_c_str(&a), a.size);
-                ADJUST_CAP("insert_count", a, b);
                 CHECK(a, b);
                 break;
             }
@@ -652,7 +635,6 @@ int main(void)
                 it = str_it_begin(&a);
                 str_it_advance(&it, index);
                 str_insert_range(&it, &range_a1);
-                ADJUST_CAP("insert_range", a, b);
                 CHECK(a, b);
                 str_free(&aa);
                 break;
@@ -692,7 +674,7 @@ int main(void)
             }
             case TEST_COPY: {
                 aa = str_copy(&a);
-                bb = b;
+                bb = std::string(b); // copy construct, as str_copy
                 LOG("copy  a: \"%s\": %zu\n", str_c_str(&a), a.capacity);
                 LOG("copy aa: \"%s\": %zu\n", str_c_str(&aa), aa.capacity);
                 CHECK(aa, bb);
@@ -738,7 +720,7 @@ int main(void)
             }
             case TEST_EQUAL: {
                 aa = str_copy(&a);
-                bb = b;
+                bb = std::string(b); // copy construct, as str_copy
                 if (TEST_RAND(2) && a.size)
                 {
                     a.vector[0] = 'a';
@@ -773,7 +755,7 @@ int main(void)
             }
             case TEST_EQUAL_RANGE: {
                 aa = str_copy(&a);
-                bb = b;
+                bb = std::string(b); // copy construct, as str_copy
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
                 get_random_iters(&aa, &range_a2, bb, first_b2, last_b2);
                 bool same_a = str_equal_range(&range_a1, &range_a2);
@@ -792,7 +774,7 @@ int main(void)
             }
             case TEST_LEXICOGRAPHICAL_COMPARE: {
                 aa = str_copy(&a);
-                bb = b;
+                bb = std::string(b); // copy construct, as str_copy
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
                 get_random_iters(&aa, &range_a2, bb, first_b2, last_b2);
                 bool same_a = str_lexicographical_compare(&range_a1, &range_a2);
@@ -979,7 +961,7 @@ int main(void)
             }
             case TEST_TRANSFORM: {
                 aa = str_transform(&a, str_untrans);
-                bb.resize(b.size());
+                bb = std::string(b.size(), '\0'); // a new string, as str_transform
                 std::transform(b.begin(), b.end(), bb.begin(), STR_untrans);
                 CHECK(aa, bb);
                 CHECK(a, b);
@@ -995,7 +977,6 @@ int main(void)
                 bb.reserve(b.size() - 1);
                 std::transform(b.begin(), b.end() - 1, b.begin() + 1, std::back_inserter(bb), STR_bintrans);
                 LOG("\"%s\" (%zu)\n", bb.c_str(), bb.size());
-                ADJUST_CAP("transform_it", aa, bb);
                 CHECK(aa, bb);
 #endif
                 CHECK(a, b);
@@ -1017,9 +998,7 @@ int main(void)
                 LOG("%s\n", bb.c_str());
                 LOG("=> %s\n", bbb.c_str());
                 LOG("CTL a + aaa => aaa\n");
-                ADJUST_CAP("union", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("union", aaa, bbb);
                 LOG("%s\n", str_c_str(&a));
                 LOG("%s\n", str_c_str(&aa));
                 LOG("=> %s\n", str_c_str(&aaa));
@@ -1041,9 +1020,7 @@ int main(void)
                 LOG("%s (%zu)\n", str_c_str(&a), a.size);
                 LOG("%s (%zu)\n", str_c_str(&aa), aa.size);
                 LOG("=> %s (%zu) vs %s (%zu)\n", str_c_str(&aaa), aaa.size, bbb.c_str(), bbb.size());
-                ADJUST_CAP("intersection", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("intersection", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aaa);
@@ -1059,9 +1036,7 @@ int main(void)
                 aaa = str_symmetric_difference(&a, &aa);
 #ifndef _MSC_VER
                 std::set_symmetric_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::back_inserter(bbb));
-                ADJUST_CAP("symmetric_difference", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("symmetric_difference", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aaa);
@@ -1078,9 +1053,7 @@ int main(void)
                 aaa = str_difference(&a, &aa);
 #ifndef _MSC_VER
                 std::set_difference(b.begin(), b.end(), bb.begin(), bb.end(), std::back_inserter(bbb));
-                ADJUST_CAP("difference", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("difference", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aaa);
@@ -1109,9 +1082,7 @@ int main(void)
 #ifndef _MSC_VER
                 std::set_union(first_b1, last_b1, first_b2, last_b2, std::back_inserter(bbb));
                 LOG("STL => bbb\n");
-                ADJUST_CAP("union_range", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("union_range", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aaa);
@@ -1138,9 +1109,7 @@ int main(void)
 #ifndef _MSC_VER
                 std::set_intersection(first_b1, last_b1, first_b2, last_b2, std::back_inserter(bbb));
                 LOG("STL => bbb (%zu)\n", bbb.size());
-                ADJUST_CAP("intersection_range", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("intersection_range", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aaa);
@@ -1167,9 +1136,7 @@ int main(void)
 #ifndef _MSC_VER
                 std::set_difference(first_b1, last_b1, first_b2, last_b2, std::back_inserter(bbb));
                 LOG("STL => bbb\n");
-                ADJUST_CAP("difference_range", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("difference_range", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aaa);
@@ -1198,9 +1165,7 @@ int main(void)
 #ifndef _MSC_VER
                 std::set_symmetric_difference(first_b1, last_b1, first_b2, last_b2, std::back_inserter(bbb));
                 LOG("STL => bbb\n");
-                ADJUST_CAP("symmetric_difference_range", aa, bb);
                 CHECK(aa, bb);
-                ADJUST_CAP("symmetric_difference_range", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aaa);
@@ -1443,11 +1408,10 @@ int main(void)
                 get_random_iters(&a, &range_a1, b, first_b1, last_b1);
                 // dest is a same-sized copy, overwritten from its start
                 aa = str_init(a.vector);
-                bb = b;
+                bb = std::string(b); // construct, as str_init
                 it = str_it_begin(&aa);
                 str_transform_range(&range_a1, it, str_untrans);
                 std::transform(first_b1, last_b1, bb.begin(), STR_untrans);
-                ADJUST_CAP("transform_range", aa, bb);
                 CHECK(aa, bb);
                 CHECK(a, b);
                 str_free(&aa);
@@ -1475,7 +1439,6 @@ int main(void)
                         bb.push_back(d);
                 }
 #endif
-                ADJUST_CAP("copy_if", aa, bb);
                 CHECK(aa, bb);
 #endif
                 str_free(&aa);
@@ -1494,7 +1457,6 @@ int main(void)
                         bb.push_back(*d);
                 }
 #endif
-                ADJUST_CAP("copy_if_range", aa, bb);
                 CHECK(aa, bb);
 #endif
                 str_free(&aa);
@@ -1534,7 +1496,7 @@ int main(void)
             }
             case TEST_SEARCH: // 52, using strstr
                 aa = str_copy(&a);
-                bb = b;
+                bb = std::string(b); // copy construct, as str_copy
                 get_random_iters(&aa, &range_a1, bb, first_b1, last_b1);
                 if (aa.size && TEST_RAND(2))
                 { // 50% unsuccessful
@@ -1553,7 +1515,7 @@ int main(void)
                 break;
             case TEST_SEARCH_RANGE:
                 aa = str_copy(&a);
-                bb = b;
+                bb = std::string(b); // copy construct, as str_copy
                 get_random_iters(&aa, &range_a2, bb, first_b2, last_b2);
                 if (aa.size && TEST_RAND(2))
                 { // 50% unsuccessful
@@ -1716,7 +1678,6 @@ int main(void)
                 std::merge(b.begin(), b.end(), bb.begin(), bb.end(), std::back_inserter(bbb));
                 LOG("merge \"%s\", \"%s\" => \"%s\" (%zu)\n", a.vector, aa.vector, aaa.vector, aaa.size);
                 LOG("vs    \"%s\", \"%s\" => \"%s\" (%zu)\n", b.c_str(), bb.c_str(), bbb.c_str(), bbb.size());
-                ADJUST_CAP("merge", aaa, bbb);
                 CHECK(aaa, bbb);
 # endif
                 str_free(&aa);
@@ -1738,7 +1699,6 @@ int main(void)
                     range_a1.ref, (int)(range_a2.end - range_a2.ref), range_a2.ref, aaa.vector, aaa.size);
                 LOG("vs          \"%.*s\", \"%.*s\" => \"%s\" (%zu)\n", (int)(last_b1 - first_b1), &(*first_b1),
                     (int)(last_b2 - first_b2), &(*first_b2), bbb.c_str(), bbb.size());
-                ADJUST_CAP("merge_range", aaa, bbb);
                 CHECK(aaa, bbb);
 #endif
                 str_free(&aa);

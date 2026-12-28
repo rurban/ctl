@@ -68,14 +68,9 @@ static inline str str_init(const char *c_str)
 {
     str self = str___INIT();
     size_t len = strlen(c_str);
-#ifndef _LIBCPP_STD_VER
-    size_t min = 15;
-#else
-    size_t min = 22;
-#endif
     self.compare = str_char_compare;
     self.equal = str_char_equal;
-    str_reserve(&self, len < min ? min : len);
+    str_fit(&self, str__str_cap(len));
     for (const char *s = c_str; *s; s++)
         str_push_back(&self, *s);
     return self;
@@ -253,6 +248,7 @@ static inline str str_substr(str *self, size_t index, size_t size)
         index = self->size;
     if (size > self->size - index) // as std::string::substr, up to the end
         size = self->size - index;
+    str_fit(&substr, str__str_cap(size)); // a new string, not grown
     str_resize(&substr, size, '\0');
     for (size_t i = 0; i < size; i++)
         substr.vector[i] = self->vector[index + i];

@@ -516,7 +516,11 @@ static inline A JOIN(A, transform)(A *self, T _unop(T *))
 static inline A JOIN(A, transform_it)(A *self, I *pos, T _binop(T *, T *))
 {
     A other = JOIN(A, init_from)(self);
-#ifdef CTL_VEC
+#ifdef CTL_STR
+    // as the STL test: reserve(size - 1), then push_back
+    if (self->size > 1)
+        JOIN(A, reserve)(&other, self->size - 1);
+#elif defined CTL_VEC
     if (self->size > 1)
         JOIN(A, fit)(&other, self->size - 1);
 #endif
