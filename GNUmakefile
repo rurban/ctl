@@ -56,7 +56,7 @@ CFLAGS  = -I.
 CFLAGS += -Wall -Wextra -Wpedantic -Wfatal-errors -Wshadow
 CFLAGS += -g
 # only targetting intel
-TRY_MARCH_NATIVE := $(shell $(CC) $(CFLAGS) -march=native -mtune=native tests/verify/vector-1.c)
+TRY_MARCH_NATIVE := $(shell $(CC) $(CFLAGS) -march=native -mtune=native -c -o /dev/null tests/verify/vector-1.c)
 ifeq ($(.SHELLSTATUS),0)
 CFLAGS += -march=native -mtune=native
 endif
