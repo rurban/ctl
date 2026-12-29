@@ -9,6 +9,8 @@ workflows:
     '.github/workflows/codeql-analysis.yml':
         - 'actions/checkout@v7.0.1'
         - 'github/codeql-action@v4.38.1'
+    '.github/workflows/macos.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/master.yml':
         - 'actions/checkout@v7.0.1'
         - 'ilammy/msvc-dev-cmd@v1.13.0'
