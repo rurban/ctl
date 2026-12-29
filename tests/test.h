@@ -126,7 +126,9 @@ static inline long TEST_TIME(void)
     fflush(stdout)
 #endif
 #else
-#define INIT_SRAND const unsigned int seed = 0;
+#define INIT_SRAND                                                                                                     \
+    const unsigned int seed = 0;                                                                                       \
+    (void)seed
 #endif
 
 #ifndef CBMC
