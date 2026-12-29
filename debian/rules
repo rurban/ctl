@@ -1,0 +1,22 @@
+#!/usr/bin/make -f
+
+# README.md and docs/index.md are regenerated from the test binaries by
+# upstream's check target; keep the shipped ones. SRAND=0: a fixed test
+# seed, no random failures on the buildds.
+KEEP = -o README.md -o docs/index.md SRAND=0
+
+%:
+	dh $@
+
+# header-only, the man pages are shipped pre-built
+override_dh_auto_build:
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	$(MAKE) check $(KEEP)
+endif
+
+override_dh_auto_install:
+	install -d debian/c-ctl-dev/usr/include/ctl/bits
+	install -p -m 0644 ctl/*.h debian/c-ctl-dev/usr/include/ctl/
+	install -p -m 0644 ctl/bits/*.h debian/c-ctl-dev/usr/include/ctl/bits/

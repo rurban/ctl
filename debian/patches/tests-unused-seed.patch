@@ -1,0 +1,20 @@
+Description: tests: no unused variable seed without SRAND
+ debian/rules builds the tests with SRAND=0 (a fixed seed). INIT_SRAND then
+ declared an unused seed in most tests, warning with -Wunused-variable.
+Author: Reini Urban <reini.urban@gmail.com>
+Forwarded: not-needed, upstream author
+Last-Update: 2026-12-29
+---
+--- a/tests/test.h
++++ b/tests/test.h
+@@ -126,7 +126,9 @@
+     fflush(stdout)
+ #endif
+ #else
+-#define INIT_SRAND const unsigned int seed = 0;
++#define INIT_SRAND                                                                                                     \
++    const unsigned int seed = 0;                                                                                       \
++    (void)seed
+ #endif
+ 
+ #ifndef CBMC

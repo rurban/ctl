@@ -1,0 +1,27 @@
+Source: c-ctl
+Section: libdevel
+Priority: optional
+Maintainer: Reini Urban <reini.urban@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               libunistring-dev <!nocheck>
+Standards-Version: 4.7.4
+Homepage: https://github.com/rurban/ctl
+Vcs-Browser: https://github.com/rurban/ctl
+Vcs-Git: https://github.com/rurban/ctl.git
+Rules-Requires-Root: no
+
+Package: c-ctl-dev
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Suggests: libunistring-dev
+Description: C Container Template library, the C++ STL for C
+ CTL is a fast header-only C container template library with the
+ containers and algorithms of the C++ STL: vector, string, array, deque,
+ list, forward_list, set, map, unordered_set, unordered_map,
+ priority_queue, queue, stack, span, the C++23/26 flat_set, flat_map,
+ inplace_vector and hive, plus btree_set, swisstable, hashmap, bvector,
+ and the Unicode u8string and u8ident. Templates are expanded by defining
+ T and including the header, e.g. <ctl/vector.h>.
+ .
+ u8string normalization needs libunistring (or libu8ident).
