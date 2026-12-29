@@ -1,0 +1,40 @@
+#!/bin/sh
+# Build and run the upstream functional tests against the installed
+# headers in /usr/include/ctl.  No -I. on purpose: the tests include
+# <ctl/...>, so the source tree's ctl/ is never used.
+set -e
+out="${AUTOPKGTEST_TMP:-$(mktemp -d)}"
+cxxstd=
+for std in c++26 c++23 c++20 c++17; do
+    if echo 'int main(){}' | g++ -std=$std -x c++ -o /dev/null - 2>/dev/null; then
+        cxxstd=$std
+        break
+    fi
+done
+fail=0
+run() {
+    name=$1; shift
+    if ! "$@" -o "$out/$name" -lm; then
+        echo "FAIL build $name"; fail=1; return
+    fi
+    if "$out/$name" >"$out/$name.log" 2>&1; then
+        echo "PASS $name"
+    else
+        cat "$out/$name.log"; echo "FAIL $name"; fail=1
+    fi
+}
+for f in tests/func/*.c; do
+    name=$(basename "$f" .c)
+    case $name in
+        # needs libu8ident, not in Debian
+        test_u8ident) continue ;;
+        test_u8string)
+            run "$name" gcc -O1 -Wall -DCTL_U8STR_UNISTRING "$f" -lunistring ;;
+        *)
+            run "$name" gcc -O1 -Wall "$f" ;;
+    esac
+done
+for f in tests/func/*.cc; do
+    run "$(basename "$f" .cc)" g++ -std=$cxxstd -O1 -Wall "$f"
+done
+exit $fail

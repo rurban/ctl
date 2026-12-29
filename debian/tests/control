@@ -1,7 +1,3 @@
-Test-Command: gcc -Wall -Wextra -Werror -o "$AUTOPKGTEST_TMP/t" debian/tests/vector-string.c && "$AUTOPKGTEST_TMP/t"
-Depends: c-ctl-dev, gcc, libc6-dev
-Restrictions: superficial
-
-Test-Command: g++ -x c++ -Wall -Werror -o "$AUTOPKGTEST_TMP/t" debian/tests/vector-string.c && "$AUTOPKGTEST_TMP/t"
-Depends: c-ctl-dev, g++
-Restrictions: superficial
+Tests: upstream
+Depends: c-ctl-dev, gcc, g++, libc6-dev, libunistring-dev
+Restrictions: allow-stderr
