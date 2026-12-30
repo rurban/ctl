@@ -245,7 +245,7 @@ check: $(TESTS) docs/index.md
 all: check perf examples api.lst compile_commands.json
 
 api.lst: $(H) GNUmakefile
-	perl -lne'/^static.*JOIN\(A, (\w+)\)(.+\))$$/ && print "$$ARGV: $$1 $$2"' ctl/*.h > $@
+	perl -lne'/^static.*?JOIN\(A, (\w+)\)(\(.+\))$$/ && print "$$ARGV: $$1 $$2"' ctl/*.h > $@
 
 .cflags: ALWAYS
 	@echo "$(CC);$(CXX) $(CFLAGS)" >$@.tmp; cmp $@.tmp $@ >/dev/null || mv $@.tmp $@
