@@ -511,8 +511,9 @@ iterators changed from upstream.
 Also implemented are type utilities to omit default compare, equal and hash methods
 for POD integral types.
 
-In planning are also `small_vector` (stack-allocated for performance),
-`sorted_vector` and parallel, thread-safe variants in `pctl`.
+In planning are also `small_vector` (stack-allocated for performance)
+and parallel, thread-safe variants in `pctl`. A `sorted_vector` is
+[flat_set](docs/flat_set.md) or [flat_multiset](docs/flat_multiset.md).
 
 See also [Differences](#differences) below.
 
