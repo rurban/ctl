@@ -6,8 +6,8 @@ open my $out, '>', "$outfn.tmp" or die "$! $outfn.tmp";
 my $prev = '';
 while (<$in>) {
   # links
-  s {docs/images/} {images/};
-  s {\(docs/} {\(};
+  s {docs/images/} {images/}g;
+  s {\(docs/} {\(}g;
   # grid
   if ($prev eq "\n" and /^\|\s+\|(vec|set)\s+\|/) {
     print $out "```\n";
