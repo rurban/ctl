@@ -55,6 +55,8 @@ hashtable concept ([unordered_set](unordered_set.md#hash-policy) /
 unordered_map); selecting them for `swisstable.h` is a compile error.
 With `2`/`3`, override `CTL_USET_SECURITY_ACTION`, which defaults to
 `sleep(1)` (`Sleep(500)` on Windows) for `2`, and `abort()` for `3`.
+It runs once per lookup, insert or erase whose probe run passes
+`CTL_USET_SECURITY_COLLISIONS` (default 128) other keys.
 
 ## API
 

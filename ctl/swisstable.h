@@ -12,7 +12,9 @@
      - CTL_USET_CACHED_HASH stores the hash next to each entry, to
        short-circuit `equal()` on probe misses.
      - CTL_USET_SECURITY_COLLCOUNTING against DDOS-crafted probe runs:
-       0 ignore, 2 sleep (default), 3 abort. Modes 1/4/5 (sorted
+       0 ignore, 2 sleep (default), 3 abort. CTL_USET_SECURITY_ACTION
+       runs once per lookup, insert or erase whose probe run reaches
+       CTL_USET_SECURITY_COLLISIONS (128) other keys. Modes 1/4/5 (sorted
        vector / tree fallback) are chained-hashtable-only concepts
        (unordered_set/unordered_map); selecting them here is a
        compile error.
@@ -43,6 +45,10 @@
 #endif
 #ifndef CTL_USET_SECURITY_COLLCOUNTING // defaults to sleep
 #define CTL_USET_SECURITY_COLLCOUNTING 2
+#endif
+// probes past other keys in one lookup considered an attack
+#ifndef CTL_USET_SECURITY_COLLISIONS
+#define CTL_USET_SECURITY_COLLISIONS 128
 #endif
 #if CTL_USET_SECURITY_COLLCOUNTING == 1 || CTL_USET_SECURITY_COLLCOUNTING == 4 || CTL_USET_SECURITY_COLLCOUNTING == 5
 #error "CTL_USET_SECURITY_COLLCOUNTING 1/4/5 (sorted vector / tree fallback) apply only to the chained <ctl/unordered_set.h>; <ctl/swisstable.h> is open-addressing and supports 0 (ignore), 2 (sleep) and 3 (abort)."
@@ -189,8 +195,7 @@ static inline E *JOIN(A, _find_entry)(A *self, TK *key)
 #endif
         if (self->equal(&entry->key, key)) return entry;
 #if CTL_USET_SECURITY_COLLCOUNTING
-        // with max 2^32 keys, 128 collisions is safely considered a DDOS attack.
-        if (++count & 128) CTL_USET_SECURITY_ACTION;
+        if (++count == CTL_USET_SECURITY_COLLISIONS) CTL_USET_SECURITY_ACTION;
 #endif
     }
     return NULL;
@@ -249,7 +254,7 @@ static inline E *JOIN(A, _insert_entry)(A *self, TK key, T value, bool assign, b
             return &self->entries[slot];
         }
 #if CTL_USET_SECURITY_COLLCOUNTING
-        if (++count & 128) CTL_USET_SECURITY_ACTION;
+        if (++count == CTL_USET_SECURITY_COLLISIONS) CTL_USET_SECURITY_ACTION;
 #endif
         slot = JOIN(A, _probe)(self, slot);
     }
@@ -319,7 +324,7 @@ static inline bool JOIN(A, erase)(A *self, TK key)
 #endif
         if (self->equal(&entry->key, &key)) { JOIN(A, _remove_entry)(self, entry); return true; }
 #if CTL_USET_SECURITY_COLLCOUNTING
-        if (++count & 128) CTL_USET_SECURITY_ACTION;
+        if (++count == CTL_USET_SECURITY_COLLISIONS) CTL_USET_SECURITY_ACTION;
 #endif
     }
     return false;

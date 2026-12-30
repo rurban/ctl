@@ -58,21 +58,28 @@ int main(void)
         swiss_int_int_insert(&a, i, i);
     size_t old_size = a.size;
 
-    // unsuccessful find and erase walk the whole run
+    // unsuccessful find and erase walk the whole run, the action runs
+    // once per walk, not for every probe past CTL_USET_SECURITY_COLLISIONS
     int before = _slept;
     assert(!swiss_int_int_find(&a, 2000));
-    assert(_slept > before);
+    assert(_slept == before + 1);
     before = _slept;
     assert(!swiss_int_int_erase(&a, 2000));
-    assert(_slept > before);
+    assert(_slept == before + 1);
     assert(a.size == old_size);
     // as do the successful ones of the last key
     before = _slept;
     assert(*swiss_int_int_find(&a, 1127) == 1127);
-    assert(_slept > before);
+    assert(_slept == before + 1);
     before = _slept;
     assert(swiss_int_int_erase(&a, 1127));
-    assert(_slept > before);
+    assert(_slept == before + 1);
+    // the first key of the run (home slot 0 of the zero hash) is found
+    // before the threshold
+    assert(a.entries[0].used);
+    before = _slept;
+    assert(swiss_int_int_contains(&a, a.entries[0].key));
+    assert(_slept == before);
     assert(a.size == old_size - 1 && !swiss_int_int_contains(&a, 1127));
     swiss_int_int_free(&a);
 }
