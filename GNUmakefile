@@ -130,6 +130,7 @@ H        = $(wildcard ctl/*.h) $(wildcard ctl/bits/*.h)
 COMMON_H = ctl/ctl.h ctl/algorithm.h ctl/bits/container.h \
            ctl/bits/integral.h ctl/bits/iterators.h ctl/bits/iterator_vtable.h
 USET_SECURITY = $(addprefix tests/func/test_uset_sec, 0 1 2 3 4 5 1c 4c 5c)
+SWISS_SECURITY = $(addprefix tests/func/test_swiss_sec, 0 2 3 0c 2c 3c)
 TESTS = \
 	tests/func/test_vector \
 	tests/func/test_vector_pointer_types \
@@ -158,6 +159,7 @@ TESTS = \
 	tests/func/test_unordered_set_cached \
 	tests/func/test_unordered_set_sleep \
 	$(USET_SECURITY) \
+	$(SWISS_SECURITY) \
 	tests/func/test_hashmap_power2 \
 	tests/func/test_hashmap_cached \
 	tests/func/test_hashmap_sleep \
@@ -530,6 +532,11 @@ tests/func/test_swisstable_cached: .cflags $(COMMON_H) tests/test.h ctl/swisstab
 tests/func/test_swisstable_sleep: .cflags $(COMMON_H) tests/test.h ctl/swisstable.h ctl/bits/prime.h \
                           tests/func/test_swisstable_sleep.c
 	$(CC) $(CFLAGS) -O3 -finline tests/func/test_swisstable_sleep.c -o $@
+# every swisstable CTL_USET_SECURITY_COLLCOUNTING policy, also cached
+$(SWISS_SECURITY): .cflags $(COMMON_H) tests/test.h ctl/swisstable.h ctl/bits/prime.h \
+                          tests/func/test_swisstable_security.c
+	$(CC) $(CFLAGS) -DCTL_USET_SECURITY_COLLCOUNTING=$(word 1,$(subst c, ,$(subst tests/func/test_swiss_sec,,$@))) \
+	  $(if $(filter %c,$@),-DCTL_USET_CACHED_HASH) tests/func/test_swisstable_security.c -o $@
 tests/func/test_unordered_map: .cflags $(H) tests/test.h tests/func/strint.hh \
                           tests/func/test_unordered_map.cc
 	$(CXX) $(CXXFLAGS) -o $@ $@.cc
