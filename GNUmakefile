@@ -321,6 +321,7 @@ endif
 # with unwinding assertions), the default 6 does not finish in 20 minutes
 tests/verify/vec-sort: VERIFY_UNWIND = 4
 $(addprefix tests/verify/uset-sec, 1 4 5): tests/verify/uset-sec.h
+$(addprefix tests/verify/swiss-sec, 0 2): tests/verify/swiss-sec.h
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success           \
   --memory-leak-check --overflow-check --no-unwinding-assertions        \
   --smt-during-symex --smt-symex-guard                                  \
