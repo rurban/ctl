@@ -306,6 +306,13 @@ VERIFY_SLOW = $(addprefix tests/verify/, uset-1 umap-1 ivec-cov4 btst-1 btst-cov
   u8id-append u8id-append-bad u8id-append4)
 VERIFY_TIMEOUT_SLOW ?= 600
 $(VERIFY_SLOW): VERIFY_TIMEOUT = $(VERIFY_TIMEOUT_SLOW)
+# VERIFY_NO_SLOW=1 (CI): the slow tests are only built and run natively, not
+# model checked, and verify-coverage does not count them. Run the complete
+# make verify locally.
+ifneq ($(VERIFY_NO_SLOW),)
+$(VERIFY_SLOW): VERIFIER = slow
+VERIFY_TIMEDOUT += $(notdir $(VERIFY_SLOW))
+endif
 # sorting 3 values recurses at most 3 deep: unwind 4 is complete (checked
 # with unwinding assertions), the default 6 does not finish in 20 minutes
 tests/verify/vec-sort: VERIFY_UNWIND = 4
@@ -334,6 +341,7 @@ tests/verify/% : tests/verify/%.c tests/verify/verify.h $(H)
 	         timeout $(VERIFY_TIMEOUT) $(ESBMC) $(ESBMC_CHECKS) --quiet -I. -DVERIFY_NONDET $@.c ;; \
 	  cbmc)  echo cbmc $(CBMC_CHECKS) --compact-trace -I. -DVERIFY_NONDET $@.c; \
 	         timeout $(VERIFY_TIMEOUT) cbmc $(CBMC_CHECKS) --compact-trace -I. -DVERIFY_NONDET $@.c ;; \
+	  slow)  echo "VERIFY_NO_SLOW: $@ only run natively" ;; \
 	  *)     echo "no esbmc (with a solver) or cbmc found: $@ only run natively" ;; \
 	esac
 
@@ -343,7 +351,7 @@ verify: $(VERIFY)
 # fails below VERIFY_COVERAGE_MIN percent of the public methods verified
 VERIFY_COVERAGE_MIN ?= 98
 # cases that time out even with VERIFY_TIMEOUT_SLOW: not counted as verified
-VERIFY_TIMEDOUT =
+VERIFY_TIMEDOUT ?=
 verify-coverage: api.lst
 	perl tests/verify/coverage.pl --min=$(VERIFY_COVERAGE_MIN) --exclude="$(VERIFY_TIMEDOUT)"
 

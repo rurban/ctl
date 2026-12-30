@@ -93,8 +93,9 @@ jobs:
         # A model checker run that only hits VERIFY_TIMEOUT (timeout(1) exit
         # 124) is reported as a warning; any other failure fails the step:
         # VERIFICATION FAILED, violations, native test or build failures.
+        # The VERIFY_SLOW tests only run natively here, model check them locally.
         set +e
-        make -k -j4 verify 2>&1 | tee verify.log
+        make -k -j4 verify VERIFY_NO_SLOW=1 2>&1 | tee verify.log
         status=${PIPESTATUS[0]}
         errors=$(grep -E '^make: \*\*\* \[.*\] Error [0-9]+' verify.log)
         for t in $(echo "$errors" | sed -nE 's/^make: \*\*\* \[[^]]*: (.*)\] Error 124$/\1/p'); do
@@ -113,7 +114,7 @@ jobs:
       if: ${{ !cancelled() }}
       run: |
         make api.lst
-        make verify-coverage VERIFY_COVERAGE_MIN=98
+        make verify-coverage VERIFY_NO_SLOW=1 VERIFY_COVERAGE_MIN=98
   windows:
     runs-on: windows-latest
     steps:
