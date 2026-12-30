@@ -26,6 +26,25 @@ static int FZ_F(_fz_equal)(FZ_T *a, FZ_T *b)
 {
     return FZ_VAL(a) == FZ_VAL(b);
 }
+#ifdef FZ_INDEXED
+static int FZ_F(_fz_less)(FZ_T *a, FZ_T *b)
+{
+    return FZ_VAL(a) < FZ_VAL(b);
+}
+#endif
+
+/* a new set; with an indexed security policy mostly with a compare, else
+   without one, falling back to the (no-op) action */
+static FZ_A FZ_F(_fz_init)(fuzz_in *in)
+{
+    FZ_A s = FZ_F(init)(FZ_F(_fz_hash), FZ_F(_fz_equal));
+#ifdef FZ_INDEXED
+    s.compare = fuzz_u8(in) % 8 ? FZ_F(_fz_less) : NULL;
+#else
+    (void)in;
+#endif
+    return s;
+}
 static int FZ_F(_fz_pred_v)(int v)
 {
     return ((v % FZ_F(_fz_mod)) + FZ_F(_fz_mod)) % FZ_F(_fz_mod) == 0;
@@ -77,6 +96,14 @@ static void FZ_F(_fz_check)(FZ_A *s, const std::unordered_set<int> &m)
         n++;
     }
     FUZZ_ASSERT(n == m.size());
+#ifdef FZ_INDEXED
+    /* the index holds exactly the nodes, and only exists with a compare */
+    FUZZ_ASSERT(!s->idx || s->idx->index.size == m.size());
+    FUZZ_ASSERT(s->compare || !s->idx);
+#if CTL_USET_SECURITY_COLLCOUNTING == 1
+    FUZZ_ASSERT(!s->compare || m.empty() || s->idx);
+#endif
+#endif
     size_t bc = FZ_F(bucket_count)(s);
     if (bc)
     {
@@ -103,7 +130,7 @@ static void FZ_RUN(fuzz_in *in)
     FZ_A s[2];
     std::unordered_set<int> m[2];
     for (int i = 0; i < 2; i++)
-        s[i] = FZ_F(init)(FZ_F(_fz_hash), FZ_F(_fz_equal));
+        s[i] = FZ_F(_fz_init)(in);
     const int R = 40;
     while (fuzz_more(in))
     {
@@ -518,7 +545,7 @@ static void FZ_RUN(fuzz_in *in)
             FZ_F(free)(a);
             ma.clear();
             FZ_F(_fz_check)(a, ma);
-            *a = FZ_F(init)(FZ_F(_fz_hash), FZ_F(_fz_equal));
+            *a = FZ_F(_fz_init)(in);
             break;
         }
         case 38: { // inserter

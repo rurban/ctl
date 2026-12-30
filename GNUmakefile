@@ -129,6 +129,7 @@ CXXFLAGS += $(CFLAGS)
 H        = $(wildcard ctl/*.h) $(wildcard ctl/bits/*.h)
 COMMON_H = ctl/ctl.h ctl/algorithm.h ctl/bits/container.h \
            ctl/bits/integral.h ctl/bits/iterators.h ctl/bits/iterator_vtable.h
+USET_SECURITY = $(addprefix tests/func/test_uset_sec, 0 1 2 3 4 5 1c 4c 5c)
 TESTS = \
 	tests/func/test_vector \
 	tests/func/test_vector_pointer_types \
@@ -156,6 +157,7 @@ TESTS = \
 	tests/func/test_unordered_set_power2 \
 	tests/func/test_unordered_set_cached \
 	tests/func/test_unordered_set_sleep \
+	$(USET_SECURITY) \
 	tests/func/test_hashmap_power2 \
 	tests/func/test_hashmap_cached \
 	tests/func/test_hashmap_sleep \
@@ -301,7 +303,7 @@ VERIFY_UNWIND ?= 6
 # seconds per model checker run, enforced by timeout(1): exit code 124
 VERIFY_TIMEOUT ?= 120
 # tests known to need more than VERIFY_TIMEOUT per checker run
-VERIFY_SLOW = $(addprefix tests/verify/, uset-1 umap-1 ivec-cov4 btst-1 btst-cov6 btst-iter btst-iter-prev \
+VERIFY_SLOW = $(addprefix tests/verify/, uset-1 umap-1 uset-sec1 uset-sec4 uset-sec5 ivec-cov4 btst-1 btst-cov6 btst-iter btst-iter-prev \
   btst-iter-pos btst-iter-adv btst-iter-dist btst-iter-range btst-iter-range2 \
   u8id-append u8id-append-bad u8id-append4)
 VERIFY_TIMEOUT_SLOW ?= 600
@@ -316,6 +318,7 @@ endif
 # sorting 3 values recurses at most 3 deep: unwind 4 is complete (checked
 # with unwinding assertions), the default 6 does not finish in 20 minutes
 tests/verify/vec-sort: VERIFY_UNWIND = 4
+$(addprefix tests/verify/uset-sec, 1 4 5): tests/verify/uset-sec.h
 ESBMC_CHECKS = --force-malloc-success --force-realloc-success           \
   --memory-leak-check --overflow-check --no-unwinding-assertions        \
   --smt-during-symex --smt-symex-guard                                  \
@@ -504,6 +507,11 @@ tests/func/test_unordered_set_cached: .cflags $(COMMON_H) tests/test.h tests/fun
 tests/func/test_unordered_set_sleep: .cflags $(COMMON_H) tests/test.h ctl/unordered_set.h \
                           tests/func/test_unordered_set_sleep.c
 	$(CC) $(CFLAGS) -O3 -finline tests/func/test_unordered_set_sleep.c -o $@
+# every CTL_USET_SECURITY_COLLCOUNTING policy, the indexed ones also cached
+$(USET_SECURITY): .cflags $(COMMON_H) tests/test.h ctl/unordered_set.h ctl/unordered_map.h \
+                          ctl/flat_set.h ctl/set.h tests/func/test_unordered_set_security.c
+	$(CC) $(CFLAGS) -DCTL_USET_SECURITY_COLLCOUNTING=$(word 1,$(subst c, ,$(subst tests/func/test_uset_sec,,$@))) \
+	  $(if $(filter %c,$@),-DCTL_USET_CACHED_HASH) tests/func/test_unordered_set_security.c -o $@
 tests/func/test_hashmap_power2: .cflags $(COMMON_H) tests/test.h ctl/hashmap.h ctl/bits/prime.h \
                           tests/func/test_hashmap.c
 	$(CC) $(CFLAGS) -DCTL_USET_GROWTH_POWER2 tests/func/test_hashmap.c -o $@

@@ -66,6 +66,7 @@ btree.h
 /tests/func/test_unordered_set_cached
 /tests/func/test_unordered_set_power2
 /tests/func/test_unordered_set_sleep
+/tests/func/test_uset_sec*
 /tests/func/test_unordered_set_static_hash
 /tests/func/test_vec_capacity
 /tests/func/test_vector

@@ -10,6 +10,16 @@
 #ifdef FUZZ_USET_CACHED
 #define CTL_USET_CACHED_HASH
 #endif
+/* the security policies, with a low collision threshold so that the weak
+   hash (key % 8) builds the ordered index of 1, 4 and 5 */
+#ifdef FUZZ_USET_MODE
+#define CTL_USET_SECURITY_COLLCOUNTING FUZZ_USET_MODE
+#define CTL_USET_SECURITY_COLLISIONS 3
+#define CTL_USET_SECURITY_ACTION ((void)0)
+#if FUZZ_USET_MODE == 1 || FUZZ_USET_MODE == 4 || FUZZ_USET_MODE == 5
+#define FZ_INDEXED
+#endif
+#endif
 
 #define POD
 #define T int

@@ -122,6 +122,10 @@ static inline void _JOIN(A, _set_default_methods)(A *self)
         if (!self->hash)
             self->hash = _JOIN(A, _default_integral_hash);
 #endif
+#ifdef CTL_USET_INDEXED // for the ordered index of the security policies
+    if (!self->compare)
+        self->compare = _JOIN(A, _default_integral_compare);
+#endif
 #else
     if (!self->compare)
         self->compare = _JOIN(A, _default_integral_compare);

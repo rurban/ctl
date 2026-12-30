@@ -32,6 +32,13 @@ seeds are only security theatre.
   4: collision counting with change to sorted vector `CTL_USET_SECURITY_COLLCOUNTING 4`
   5: collision counting with change to tree (as in java) `CTL_USET_SECURITY_COLLCOUNTING 5`
 
+1, 4 and 5 keep the chains (so pointers, iterators and buckets stay valid) and
+add an ordered index of all nodes by `compare` (a less-than, defaulting for
+integral POD types): a flat_set (sorted vector) from the start (1) or from the
+first chain with 128 collisions (4), or a red-black tree set (5). Lookups then
+use the index, with O(log n) compares. Without a compare they fall back to 2.
+A chain walk with `CTL_USET_SECURITY_COLLISIONS` (128) collisions is an attack.
+
 Planned:
 - CTL_USET_MOVE_TO_FRONT moves a bucket in a chain not at the top
 position to the top in each access, such as find and contains, not only insert.
@@ -62,10 +69,19 @@ position to the top in each access, such as find and contains, not only insert.
 #ifndef CTL_USET_SECURITY_COLLCOUNTING // defaults to sleep
 #define CTL_USET_SECURITY_COLLCOUNTING 2
 #endif
+#if CTL_USET_SECURITY_COLLCOUNTING == 1 || CTL_USET_SECURITY_COLLCOUNTING == 4 || \
+    CTL_USET_SECURITY_COLLCOUNTING == 5
+#define CTL_USET_INDEXED
+#endif
+// collisions in one chain walk considered an attack
+#ifndef CTL_USET_SECURITY_COLLISIONS
+#define CTL_USET_SECURITY_COLLISIONS 128
+#endif
 
 // TODO merge (C++17 node-moving variant)
 
-#if CTL_USET_SECURITY_COLLCOUNTING == 2 // sleep
+// the indexed policies sleep when they have no compare
+#if CTL_USET_SECURITY_COLLCOUNTING == 2 || defined CTL_USET_INDEXED // sleep
 #ifndef _WIN32
 #include <unistd.h>
 #ifndef CTL_USET_SECURITY_ACTION
@@ -98,6 +114,75 @@ position to the top in each access, such as find and contains, not only insert.
 
 #include <ctl/ctl.h>
 
+#ifdef CTL_USET_INDEXED
+/* The ordered node index of the policies 1, 4 (flat_set) and 5 (set),
+   instantiated once per translation unit for the generic ctl_uset_idx: a
+   pointer to the node value plus its owning index, which holds the typed
+   compare. The caller's template macros are saved around it. */
+#include <stddef.h>
+#ifndef CTL_USET_IDX_ELEM
+#define CTL_USET_IDX_ELEM
+typedef struct ctl_uset_idx
+{
+    void *value;
+    const void *owner;
+} ctl_uset_idx;
+#endif
+#if CTL_USET_SECURITY_COLLCOUNTING == 5
+#define CTL_USET_IDX set_ctl_uset_idx
+#ifndef CTL_USET_IDX_SET
+#define CTL_USET_IDX_SET
+#define CTL_USET_IDX_INCLUDE <ctl/set.h>
+#endif
+#else
+#define CTL_USET_IDX fset_ctl_uset_idx
+#ifndef CTL_USET_IDX_FSET
+#define CTL_USET_IDX_FSET
+#define CTL_USET_IDX_INCLUDE <ctl/flat_set.h>
+#endif
+#endif
+#ifdef CTL_USET_IDX_INCLUDE
+#pragma push_macro("T")
+#pragma push_macro("POD")
+#pragma push_macro("NOT_INTEGRAL")
+#pragma push_macro("HOLD")
+#pragma push_macro("INCLUDE_ALGORITHM")
+#pragma push_macro("CTL_UMAP")
+#pragma push_macro("CTL_USET")
+#pragma push_macro("A")
+#pragma push_macro("B")
+#pragma push_macro("I")
+#pragma push_macro("GI")
+#undef T
+#undef POD
+#undef NOT_INTEGRAL
+#undef HOLD
+#undef INCLUDE_ALGORITHM
+#undef CTL_UMAP
+#undef CTL_USET
+#undef A
+#undef B
+#undef I
+#undef GI
+#define T ctl_uset_idx
+#define POD
+#define NOT_INTEGRAL
+#include CTL_USET_IDX_INCLUDE
+#pragma pop_macro("GI")
+#pragma pop_macro("I")
+#pragma pop_macro("B")
+#pragma pop_macro("A")
+#pragma pop_macro("CTL_USET")
+#pragma pop_macro("CTL_UMAP")
+#pragma pop_macro("INCLUDE_ALGORITHM")
+#pragma pop_macro("HOLD")
+#pragma pop_macro("NOT_INTEGRAL")
+#pragma pop_macro("POD")
+#pragma pop_macro("T")
+#undef CTL_USET_IDX_INCLUDE
+#endif
+#endif // CTL_USET_INDEXED
+
 #ifdef CTL_USET_HASH
 #define CTL_USET_STATIC_HASH
 #endif
@@ -128,12 +213,19 @@ typedef struct A
 #ifdef CTL_UMAP
     int (*value_equal)(T *, T *); // optional: compares the mapped values
 #endif
-#if CTL_USET_SECURITY_COLLCOUNTING == 4
-    bool is_sorted_vector;
-#elif CTL_USET_SECURITY_COLLCOUNTING == 5
-    bool is_map;
+#ifdef CTL_USET_INDEXED
+    int (*compare)(T *, T *);  // less-than, for the index
+    struct JOIN(A, _idx) *idx; // the ordered node index, or NULL
 #endif
 } A;
+
+#ifdef CTL_USET_INDEXED
+typedef struct JOIN(A, _idx)
+{
+    int (*compare)(T *, T *);
+    CTL_USET_IDX index;
+} JOIN(A, _idx);
+#endif
 
 #include <ctl/bits/iterator_vtable.h>
 
@@ -618,6 +710,9 @@ static inline A JOIN(A, init_from)(A *copy)
 #ifdef CTL_UMAP
     self.value_equal = copy->value_equal;
 #endif
+#ifdef CTL_USET_INDEXED
+    self.compare = copy->compare;
+#endif
     return self;
 }
 
@@ -630,6 +725,9 @@ static inline A JOIN(A, _init_like)(A *source)
 #endif
 #ifdef CTL_UMAP
     self.value_equal = source->value_equal;
+#endif
+#ifdef CTL_USET_INDEXED
+    self.compare = source->compare;
 #endif
     return self;
 }
@@ -656,6 +754,9 @@ static inline void JOIN(A, rehash)(A *self, size_t desired_count)
         }
     }
     rehashed.size = self->size;
+#ifdef CTL_USET_INDEXED
+    rehashed.idx = self->idx; // the index holds the nodes, not the buckets
+#endif
     // LOG ("rehash temp. from %lu to %lu, load %f\n", rehashed.size, rehashed.bucket_count,
     //     JOIN(A, load_factor)(self));
     free(self->buckets);
@@ -689,11 +790,121 @@ static inline void JOIN(A, _rehash)(A *self, size_t count)
         }
     }
     rehashed.size = self->size;
+#ifdef CTL_USET_INDEXED
+    rehashed.idx = self->idx;
+#endif
     //LOG ("_rehash from %lu to %lu, load %f\n", rehashed.size, count,
     //     JOIN(A, load_factor)(self));
     free(self->buckets);
     *self = rehashed;
 }
+
+#ifdef CTL_USET_INDEXED
+// The ordered index of all nodes, for the policies 1, 4 and 5.
+
+static inline int JOIN(A, _idx_less)(ctl_uset_idx *a, ctl_uset_idx *b)
+{
+    const JOIN(A, _idx) *h = (const JOIN(A, _idx) *)a->owner;
+    return h->compare((T *)a->value, (T *)b->value);
+}
+
+static inline B *JOIN(A, _idx_node)(void *value)
+{
+    return (B *)((char *)value - offsetof(B, value));
+}
+
+static inline void JOIN(A, _idx_add)(JOIN(A, _idx) *h, B *node)
+{
+    ctl_uset_idx e = {&node->value, h};
+    JOIN(CTL_USET_IDX, insert)(&h->index, e);
+}
+
+// Index all nodes. Needs the compare.
+static inline void JOIN(A, _idx_build)(A *self)
+{
+    ASSERT(self->compare && !self->idx);
+    JOIN(A, _idx) *h = (JOIN(A, _idx) *)malloc(sizeof(JOIN(A, _idx)));
+    ASSERT(h && "out of memory");
+    h->compare = self->compare;
+    h->index = JOIN(CTL_USET_IDX, init)(JOIN(A, _idx_less));
+#if CTL_USET_SECURITY_COLLCOUNTING != 5
+    // a sorted vector: append all, sort once
+    JOIN(CTL_USET_IDX, reserve)(&h->index, self->size);
+#endif
+    if (self->buckets)
+        for (size_t i = 0; i <= self->bucket_max; i++)
+            for (B *n = self->buckets[i]; n; n = n->next)
+            {
+#if CTL_USET_SECURITY_COLLCOUNTING == 5
+                JOIN(A, _idx_add)(h, n);
+#else
+                ctl_uset_idx e = {&n->value, h};
+                JOIN(CTL_USET_IDX, push_back)(&h->index, e);
+#endif
+            }
+#if CTL_USET_SECURITY_COLLCOUNTING != 5
+    JOIN(CTL_USET_IDX, sort)(&h->index);
+#endif
+    self->idx = h;
+}
+
+static inline B *JOIN(A, _idx_find)(A *self, T *value)
+{
+    JOIN(A, _idx) *h = self->idx;
+    ctl_uset_idx key = {value, h};
+#if CTL_USET_SECURITY_COLLCOUNTING == 5
+    JOIN(CTL_USET_IDX, node) *n = JOIN(CTL_USET_IDX, find_node)(&h->index, key);
+    return n ? JOIN(A, _idx_node)(n->value.value) : NULL;
+#else
+    size_t i = JOIN(CTL_USET_IDX, _lower_bound_i)(&h->index, &key);
+    if (i < h->index.size && !JOIN(A, _idx_less)(&key, &h->index.vector[i]))
+        return JOIN(A, _idx_node)(h->index.vector[i].value);
+    return NULL;
+#endif
+}
+
+static inline void JOIN(A, _idx_remove)(A *self, B *node)
+{
+    ctl_uset_idx key = {&node->value, self->idx};
+    JOIN(CTL_USET_IDX, erase)(&self->idx->index, key);
+}
+
+static inline void JOIN(A, _idx_free)(A *self)
+{
+    if (self->idx)
+    {
+        JOIN(CTL_USET_IDX, free)(&self->idx->index);
+        free(self->idx);
+        self->idx = NULL;
+    }
+}
+
+// a node was pushed into its chain
+static inline void JOIN(A, _idx_added)(A *self, B *node)
+{
+#if CTL_USET_SECURITY_COLLCOUNTING == 1
+    if (!self->idx)
+    {
+        if (self->compare)
+            JOIN(A, _idx_build)(self); // with the new node
+        return;
+    }
+#endif
+    if (self->idx)
+        JOIN(A, _idx_add)(self->idx, node);
+}
+
+// Remove a node found by the index from its chain. Compares only pointers.
+static inline void JOIN(A, _unlink)(A *self, B *node)
+{
+    for (B **p = JOIN(A, _cached_bucket)(self, node); *p; p = &(*p)->next)
+        if (*p == node)
+        {
+            *p = node->next;
+            return;
+        }
+}
+#endif // CTL_USET_INDEXED
 
 // Note: As this is used internally a lot, don't consume (free) the key.
 // The user must free it by himself.
@@ -701,25 +912,19 @@ static inline B *JOIN(A, find_node)(A *self, T value)
 {
     if (self->size)
     {
+#ifdef CTL_USET_INDEXED
+        if (self->idx)
+            return JOIN(A, _idx_find)(self, &value);
+#endif
 #ifdef CTL_USET_CACHED_HASH
         size_t hash = JOIN(A, hash_value)(self, &value);
         B **buckets = JOIN(A, _bucket_hash)(self, hash);
 #else
         B **buckets = JOIN(A, _bucket)(self, value);
 #endif
-#if CTL_USET_SECURITY_COLLCOUNTING > 1
+#if CTL_USET_SECURITY_COLLCOUNTING
         unsigned int count = 0;
 #endif
-#if CTL_USET_SECURITY_COLLCOUNTING == 1
-        return JOIN(B, find_sorted_vector)(buckets, value);
-#elif CTL_USET_SECURITY_COLLCOUNTING == 4
-        if (self->is_sorted_vector)
-            return JOIN(B, find_sorted_vector)(buckets, value);
-#elif CTL_USET_SECURITY_COLLCOUNTING == 5
-        if (self->is_map)
-            return JOIN(B, find_map)(self, value);
-#endif
-
         for (B *n = *buckets; n; n = n->next)
         {
 #ifdef CTL_USET_CACHED_HASH
@@ -747,19 +952,16 @@ static inline B *JOIN(A, find_node)(A *self, T value)
             }
 #if CTL_USET_SECURITY_COLLCOUNTING
             // with max 2^32 keys, 128 collisions is safely considered a DDOS attack.
-            if (++count & 128)
+            if (++count >= CTL_USET_SECURITY_COLLISIONS)
             {
-# if CTL_USET_SECURITY_COLLCOUNTING == 2
-                CTL_USET_SECURITY_ACTION;
-# elif CTL_USET_SECURITY_COLLCOUNTING == 3
-                CTL_USET_SECURITY_ACTION;
-# elif CTL_USET_SECURITY_COLLCOUNTING == 4
-                JOIN(B, change_to_sorted_vector)(self, buckets);
-                return JOIN(B, find_sorted_vector)(buckets, value);
-# elif CTL_USET_SECURITY_COLLCOUNTING == 5
-                JOIN(B, change_to_map)(self);
-                return JOIN(B, find_map)(self, value);
+# ifdef CTL_USET_INDEXED
+                if (self->compare)
+                {
+                    JOIN(A, _idx_build)(self);
+                    return JOIN(A, _idx_find)(self, &value);
+                }
 # endif
+                CTL_USET_SECURITY_ACTION;
             }
 #endif
         }
@@ -778,17 +980,6 @@ static inline I JOIN(A, find)(A *self, T value)
 
 static inline B **JOIN(A, push_cached)(A *self, T *value)
 {
-#if CTL_USET_SECURITY_COLLCOUNTING == 1
-    B **buckets = JOIN(A, _bucket)(self, *value);
-    return JOIN(B, insert_sorted_vector)(buckets, value);
-#elif CTL_USET_SECURITY_COLLCOUNTING == 4
-    if (self->is_sorted_vector)
-        return JOIN(B, insert_sorted_vector)(JOIN(A, _bucket)(self, *value), value);
-#elif CTL_USET_SECURITY_COLLCOUNTING == 5
-    if (self->is_map)
-        return JOIN(B, insert_map)(self, value);
-#endif
-
 #ifdef CTL_USET_CACHED_HASH
     size_t hash = JOIN(A, hash_value)(self, value);
     B **buckets = JOIN(A, _bucket_hash)(self, hash);
@@ -799,6 +990,9 @@ static inline B **JOIN(A, push_cached)(A *self, T *value)
 #endif
     // LOG ("push_bucket[%zu]\n", JOIN(B, bucket_size)(*buckets));
     self->size++;
+#ifdef CTL_USET_INDEXED
+    JOIN(A, _idx_added)(self, *buckets);
+#endif
     return buckets;
 }
 
@@ -892,79 +1086,63 @@ static inline I JOIN(A, emplace_hint)(I *pos, T *value)
 #else
         B **buckets = JOIN(A, _bucket)(self, *value);
 #endif
-#if CTL_USET_SECURITY_COLLCOUNTING > 1
-        unsigned int count = 0;
+        B *found = NULL;
+#ifdef CTL_USET_INDEXED
+        if (self->idx)
+            found = JOIN(A, _idx_find)(self, value);
+        else
 #endif
-#if CTL_USET_SECURITY_COLLCOUNTING == 1
-        if (!JOIN(B, find_sorted_vector)(buckets, value))
-            return JOIN(B, insert_sorted_vector)(buckets, value);
-#elif CTL_USET_SECURITY_COLLCOUNTING == 4
-        if (self->is_sorted_vector && !JOIN(B, find_sorted_vector)(buckets, value))
-            goto not_found;
-#elif CTL_USET_SECURITY_COLLCOUNTING == 5
-        if (self->is_map && !JOIN(B, find_map)(self, value))
-            goto not_found;
-#endif
-
-        for (B *n = *buckets; n; n = n->next)
         {
-#ifdef CTL_USET_CACHED_HASH
-            if (n->cached_hash != hash)
-                continue;
-#endif
-            if (self->equal(value, &n->value))
-            {
-                FREE_VALUE(self, *value);
-                return JOIN(I, iter)(self, n);
-            }
 #if CTL_USET_SECURITY_COLLCOUNTING
-            // with max 2^32 keys, 128 collisions is safely considered a DDOS attack.
-            if (++count & 128)
+            unsigned int count = 0;
+#endif
+            for (B *n = *buckets; n; n = n->next)
             {
-# if CTL_USET_SECURITY_COLLCOUNTING == 2
-                CTL_USET_SECURITY_ACTION;
-# elif CTL_USET_SECURITY_COLLCOUNTING == 3
-                CTL_USET_SECURITY_ACTION;
-# elif CTL_USET_SECURITY_COLLCOUNTING == 4
-                JOIN(B, change_to_sorted_vector)(self, buckets);
-                n = JOIN(B, find_sorted_vector)(buckets, value);
-                if (n)
-                    return JOIN(I, iter)(self, n);
-                else
+#ifdef CTL_USET_CACHED_HASH
+                if (n->cached_hash != hash)
+                    continue;
+#endif
+                if (self->equal(value, &n->value))
+                {
+                    found = n;
                     break;
-# elif CTL_USET_SECURITY_COLLCOUNTING == 5
-                JOIN(B, change_to_map)(self);
-                n = JOIN(B, find_map)(self, value);
-                if (n)
-                    return JOIN(I, iter)(self, n);
-                else
-                    break;
+                }
+#if CTL_USET_SECURITY_COLLCOUNTING
+                // with max 2^32 keys, 128 collisions is safely considered a DDOS attack.
+                if (++count >= CTL_USET_SECURITY_COLLISIONS)
+                {
+# ifdef CTL_USET_INDEXED
+                    if (self->compare)
+                    {
+                        JOIN(A, _idx_build)(self);
+                        found = JOIN(A, _idx_find)(self, value);
+                        break;
+                    }
 # endif
+                    CTL_USET_SECURITY_ACTION;
+                }
+#endif
             }
-#endif
         }
-#if CTL_USET_SECURITY_COLLCOUNTING == 4 || CTL_USET_SECURITY_COLLCOUNTING == 5
-    not_found:
-#endif
+        if (found)
+        {
+            FREE_VALUE(self, *value);
+            return JOIN(I, iter)(self, found);
+        }
         B *node = (B *)calloc(1, sizeof(B));
         memcpy(&node->value, value, sizeof(T));
 #ifdef CTL_USET_CACHED_HASH
         node->cached_hash = hash;
 #endif
-#if CTL_USET_SECURITY_COLLCOUNTING == 4
-        if (self->is_sorted_vector)
-            return JOIN(B, insert_sorted_vector)(buckets, *value);
-#elif CTL_USET_SECURITY_COLLCOUNTING == 5
-        if (self->is_map)
-            return JOIN(B, insert_map)(self, *value);
-#else
         JOIN(B, push)(buckets, node);
         pos->container->size++;
+#ifdef CTL_USET_INDEXED
+        JOIN(A, _idx_added)(self, node);
+#endif
         pos->node = node;
         JOIN(I, update)(pos);
         pos->buckets = buckets;
         return *pos;
-#endif
     }
     else
         return JOIN(A, emplace)(self, value);
@@ -991,6 +1169,9 @@ static inline void JOIN(A, clear)(A *self)
         /* for(size_t i = 0; i <= self->bucket_max; i++)
            self->buckets[i] = NULL; */
     }
+#ifdef CTL_USET_INDEXED
+    JOIN(A, _idx_free)(self);
+#endif
     self->size = 0;
     // self->max_bucket_count = 0;
 }
@@ -1037,6 +1218,10 @@ static inline bool JOIN(A, contains)(A *self, T value)
 
 static inline void JOIN(A, _linked_erase)(A *self, B **bucket, B *n, B *prev, B *next)
 {
+#ifdef CTL_USET_INDEXED
+    if (self->idx)
+        JOIN(A, _idx_remove)(self, n);
+#endif
     JOIN(A, _free_node)(self, n);
     if (prev)
         prev->next = next;
@@ -1048,6 +1233,19 @@ static inline void JOIN(A, erase)(A *self, T value)
 {
     if (!self->size) // also no buckets yet, after init_from
         return;
+#ifdef CTL_USET_INDEXED
+    if (self->idx)
+    {
+        B *n = JOIN(A, _idx_find)(self, &value);
+        if (n)
+        {
+            JOIN(A, _idx_remove)(self, n);
+            JOIN(A, _unlink)(self, n);
+            JOIN(A, _free_node)(self, n);
+        }
+        return;
+    }
+#endif
 #ifdef CTL_USET_CACHED_HASH
     size_t hash = JOIN(A, hash_value)(self, &value);
     B **buckets = JOIN(A, _bucket_hash)(self, hash);
@@ -1087,6 +1285,22 @@ static inline T JOIN(A, extract)(A *self, T value, bool *found)
         *found = false;
     if (!self->size)
         return zero;
+#ifdef CTL_USET_INDEXED
+    if (self->idx)
+    {
+        B *n = JOIN(A, _idx_find)(self, &value);
+        if (!n)
+            return zero;
+        T result = n->value;
+        JOIN(A, _idx_remove)(self, n);
+        JOIN(A, _unlink)(self, n);
+        free(n);
+        self->size--;
+        if (found)
+            *found = true;
+        return result;
+    }
+#endif
 #ifdef CTL_USET_CACHED_HASH
     size_t hash = JOIN(A, hash_value)(self, &value);
     B **buckets = JOIN(A, _bucket_hash)(self, hash);
@@ -1432,6 +1646,8 @@ static inline __attribute__((overloadable)) void swap(A *self, A *other) { JOIN(
 #undef CTL_USET
 #undef CTL_USET_STATIC_HASH
 #undef CTL_USET_HASH
+#undef CTL_USET_INDEXED
+#undef CTL_USET_IDX
 
 #ifdef USE_INTERNAL_VERIFY
 #undef USE_INTERNAL_VERIFY

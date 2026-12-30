@@ -284,19 +284,38 @@ seeds are only security theatre.
 
 0: ignore `CTL_USET_SECURITY_COLLCOUNTING 0`
 
-1: sorted vector. `CTL_USET_SECURITY_COLLCOUNTING 1` _(NYI)_
+1: sorted vector. `CTL_USET_SECURITY_COLLCOUNTING 1`
 
 2: collision counting with sleep. `CTL_USET_SECURITY_COLLCOUNTING 2`
 
 3: collision counting with abort. `CTL_USET_SECURITY_COLLCOUNTING 3`
 
-4: collision counting with change to sorted vector. `CTL_USET_SECURITY_COLLCOUNTING 4` _(NYI)_
+4: collision counting with change to sorted vector. `CTL_USET_SECURITY_COLLCOUNTING 4`
 
-5: collision counting with change to tree (as in java). `CTL_USET_SECURITY_COLLCOUNTING 5` _(NYI)_
+5: collision counting with change to tree (as in java). `CTL_USET_SECURITY_COLLCOUNTING 5`
 
-With 2 and 3 you may also override `CTL_USET_SECURITY_ACTION` which default to
-`sleep(1)` for 2 on non-windows, `Sleep(500)` on Windows, and `abort()`
-for 3. E.g. to include extra logging for `fail2ban`.
+A chain walk (find, insert, emplace_hint) hitting
+`CTL_USET_SECURITY_COLLISIONS` collisions, default 128, counts as an attack.
+
+1, 4 and 5 keep the hash chains, so pointers, iterators and the bucket methods
+stay valid, and add an ordered index of all nodes: a [flat_set](flat_set.md)
+(sorted vector) from the first insert with 1, from the first attack with 4,
+or a red-black tree [set](set.md) from the first attack with 5. Lookups,
+inserts and erases then use the index with O(log n) compares (the sorted
+vector inserts and erases in O(n) moves) instead of walking the chains. The
+index needs the new `compare` field, a less-than like the set compare, which
+defaults for integral POD types. Set it for other types:
+
+    uset_digi a = uset_digi_init(digi_hash, digi_equal);
+    a.compare = digi_compare;
+
+Without a compare 1, 4 and 5 behave like 2. `clear` drops the index, 1
+rebuilds it with the next insert, 4 and 5 with the next attack.
+
+With 2 and 3 (and 1, 4 and 5 without a compare) you may also override
+`CTL_USET_SECURITY_ACTION` which default to `sleep(1)` for 2 on non-windows,
+`Sleep(500)` on Windows, and `abort()` for 3. E.g. to include extra logging
+for `fail2ban`.
 
 
 Methods:
