@@ -4,6 +4,10 @@ CTL is a fast compiling, type safe, header only, template-like
 container library for ISO C99/C11.
 Fully formally verified, fuzzed, 100% coverage.
 
+It contains also to my knowledge one of the rare fast-and-safe hash tables,
+Unicode-safe string and names library. I.e. you can search for strings, and add
+identifiable identifiers (unlike most others, besides Java, rust and cperl).
+
 [![GH Actions](https://github.com/rurban/ctl/workflows/Full%20C/C++%20CI/badge.svg)](https://github.com/rurban/ctl/actions/)
 [![Codecov](https://codecov.io/gh/rurban/ctl/branch/master/graph/badge.svg?token=l04y4zWBIb)](https://codecov.io/gh/rurban/ctl)
 
