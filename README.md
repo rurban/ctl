@@ -2,12 +2,14 @@
 
 CTL is a fast compiling, type safe, header only, template-like
 container library for ISO C99/C11.
+Fully formally verified, fuzzed, 100% coverage.
 
 [![GH Actions](https://github.com/rurban/ctl/workflows/Full%20C/C++%20CI/badge.svg)](https://github.com/rurban/ctl/actions/)
-[![Cirrus CI](https://api.cirrus-ci.com/github/rurban/ctl.svg)](https://cirrus-ci.com/github/rurban/ctl/)
 [![Codecov](https://codecov.io/gh/rurban/ctl/branch/master/graph/badge.svg?token=l04y4zWBIb)](https://codecov.io/gh/rurban/ctl)
 
 ## Install
+
+The package is called c-ctl-devel (rpm) or c-ctl-dev (deb).
 
 On Fedora:
 
