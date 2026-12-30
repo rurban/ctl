@@ -43,8 +43,11 @@ the include. Tests compare against the C++ STL.
   so keep models small (e.g. `uset__rehash(&a, 4)` instead of 8 buckets) and
   confirm a harness by a mutant assertion that must fail.
 - `make verify-coverage` must stay >= 98% of the public methods
-  (`api.lst`); a new public method needs a verify case.
-- Slow cases go into `VERIFY_SLOW`.
+  (`api.lst`), also with `VERIFY_NO_SLOW=1`; a new public method needs a
+  verify case that is not slow.
+- Cases needing more than `VERIFY_TIMEOUT` (120 s) go into `VERIFY_SLOW`. CI
+  runs `make verify VERIFY_NO_SLOW=1`: slow cases only run natively there,
+  so model check them locally with a plain `make verify`.
 
 ## Fuzzing (`make fuzz`, `make fuzz-regress`)
 
