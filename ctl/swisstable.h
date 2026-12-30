@@ -143,7 +143,9 @@ static inline bool JOIN(A, _resize)(A *self, size_t capacity)
 }
 static inline A JOIN(A, init)(size_t (*hash)(TK *), int (*equal)(TK *, TK *))
 {
-    A self = {0}; self.hash = hash; self.equal = equal; self.max_load_factor = 0.75f; JOIN(A, _resize)(&self, 8); return self;
+    A self;
+    memset(&self, 0, sizeof(self));
+    self.hash = hash; self.equal = equal; self.max_load_factor = 0.75f; JOIN(A, _resize)(&self, 8); return self;
 }
 static inline bool JOIN(A, empty)(A *self) { return self->size == 0; }
 static inline size_t JOIN(A, size)(A *self) { return self->size; }
@@ -258,12 +260,12 @@ static inline E *JOIN(A, _insert_entry)(A *self, TK key, T value, bool assign, b
 #endif
         slot = JOIN(A, _probe)(self, slot);
     }
+    E *e = &self->entries[slot];
+    e->key = key; e->value = value; e->used = true;
 #ifdef CTL_USET_CACHED_HASH
-    self->entries[slot] = (E){key, value, true, hash};
-#else
-    self->entries[slot] = (E){key, value, true};
+    e->cached_hash = hash;
 #endif
-    self->size++; *inserted = true; return &self->entries[slot];
+    self->size++; *inserted = true; return e;
 }
 // std semantics: an existing key keeps its value. True if newly inserted.
 static inline bool JOIN(A, insert)(A *self, TK key, T value)
@@ -413,7 +415,7 @@ static inline void JOIN(A, assign)(A *self, A *other)
     free(self->entries);
     *self = JOIN(A, copy)(other);
 }
-static inline void JOIN(A, free)(A *self) { free(self->entries); *self = (A){0}; }
+static inline void JOIN(A, free)(A *self) { free(self->entries); memset(self, 0, sizeof(*self)); }
 #undef C
 #undef A
 #undef E
