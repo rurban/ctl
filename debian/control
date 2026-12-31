@@ -6,8 +6,8 @@ Build-Depends: debhelper-compat (= 13),
                libunistring-dev <!nocheck>
 Standards-Version: 4.7.4
 Homepage: https://github.com/rurban/ctl
-Vcs-Browser: https://github.com/rurban/ctl
-Vcs-Git: https://github.com/rurban/ctl.git
+Vcs-Browser: https://salsa.debian.org/rurban/c-ctl
+Vcs-Git: https://salsa.debian.org/rurban/c-ctl.git
 Rules-Requires-Root: no
 
 Package: c-ctl-dev
