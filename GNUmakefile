@@ -630,6 +630,243 @@ dist: man
 	tar cfJ ctl-${VERSION}.tar.xz ctl-${VERSION}
 	rm -rf ctl-${VERSION}
 
+# Releasing, see `make release`. The Fedora and Debian packages are c-ctl,
+# the tag and the tarballs ctl-$(VERSION).
+GH_REPO ?= rurban/ctl
+RELEASE_BRANCH ?= master
+# signs the tags and the tarballs; debian/upstream/signing-key.asc
+RELEASE_KEY ?= 38A4167B0DB69E49C5F7216CB8C28866AB27A7A2
+COPR_PROJECT ?= ctl
+FEDORA_REVIEW_BUG ?= 2606651
+MACOS_WORKFLOW ?= macOS C/C++ CI
+DEB_VERSION := ${shell sed -n '1s/^c-ctl (\([^)]*\)).*/\1/p' debian/changelog}
+DEB_OUT = debian-out
+# ~/go/bin/sq is not Sequoia's sq, which dpkg-source and debsign call
+NOGO_PATH = $$(printf %s "$$PATH" | tr : '\n' | grep -vx "$$HOME/go/bin" | paste -sd: -)
+
+# Read-only release checks: git state, version entries, the dist tarball
+# and the release tools.
+define release_check_sh
+set -uo pipefail
+v='$(VERSION)'; fail=0
+ok() { echo "  ok: $$*"; }
+bad() { echo "  FAIL: $$*" >&2; fail=1; }
+echo "==> Git state"
+b=$$(git rev-parse --abbrev-ref HEAD)
+if [ "$$b" = '$(RELEASE_BRANCH)' ]; then ok "on $$b"; else bad "on branch $$b, not $(RELEASE_BRANCH)"; fi
+if [ -z "$$(git status --porcelain --untracked-files=no)" ]; then ok "clean tree"; else bad "uncommitted changes"; fi
+case $$(git log -1 --format=%G?) in
+  G|U) ok "HEAD is GPG-signed" ;;
+  *) bad "HEAD is not GPG-signed (git commit --amend -S --no-edit)" ;;
+esac
+if git rev-parse -q --verify "refs/tags/$$v" >/dev/null; then
+  if [ "$$(git rev-parse "$$v^{commit}")" = "$$(git rev-parse HEAD)" ]; then ok "tag $$v at HEAD, reused"
+  else bad "tag $$v exists and points elsewhere"; fi
+else ok "tag $$v is free"; fi
+if gh release view "$$v" --repo '$(GH_REPO)' >/dev/null 2>&1; then bad "GitHub release $$v exists"
+else ok "no GitHub release $$v yet"; fi
+echo "==> Version $$v"
+num=$$(sed -n 's/^#define CTL_VERSION \([0-9]*\)$$/\1/p' ctl/ctl.h)
+head=$$(grep -m1 '^[0-9]' Changes)
+if [ "$$head" = "$$v ($$num) $$(date +%F)" ]; then ok "Changes: $$head"
+else bad "Changes starts with '$$head', not '$$v ($$num) $$(date +%F)'"; fi
+spec=$$(rpmspec -q --srpm --qf '%{version}' fedora/c-ctl.spec 2>/dev/null)
+if [ "$$spec" = "$$v" ] && sed -n '/^%changelog/{n;p;q}' fedora/c-ctl.spec | grep -q -- "- $$v-"; then
+  ok "fedora/c-ctl.spec $$v"
+else bad "fedora/c-ctl.spec is at '$$spec', or its %changelog has no $$v entry"; fi
+dv='$(DEB_VERSION)'
+case $$dv in
+  "$$v"-*) ok "debian/changelog $$dv" ;;
+  *) bad "debian/changelog is at '$$dv', not $$v-N" ;;
+esac
+if head -1 debian/changelog | grep -q ') unstable;'; then ok "debian/changelog for unstable"
+else bad "debian/changelog is not for unstable: $$(head -1 debian/changelog)"; fi
+if grep -q '#nnnnnn' debian/changelog; then bad "debian/changelog has a placeholder bug #nnnnnn"; fi
+echo "==> make dist"
+tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT
+for f in ctl-$$v.tar.gz ctl-$$v.tar.xz; do
+  if [ -s "$$f" ]; then ok "$$f"; else bad "missing $$f"; fi
+done
+if [ -s ctl-$$v.tar.xz ] && [ -s ctl-$$v.tar.gz ]; then
+  if cmp -s <(tar tzf ctl-$$v.tar.gz) <(tar tJf ctl-$$v.tar.xz); then ok "same files in .gz and .xz"
+  else bad "ctl-$$v.tar.gz and .tar.xz differ"; fi
+  tar xJf ctl-$$v.tar.xz -C "$$tmp"
+  d=$$tmp/ctl-$$v
+  if grep -q "CTL_VERSION_STRING \"$$v\"" "$$d/ctl/ctl.h"; then ok "ctl.h is $$v"; else bad "ctl.h in the tarball is not $$v"; fi
+  if ls "$$d"/docs/man/*.3 >/dev/null 2>&1; then ok "man pages"; else bad "no man pages in the tarball"; fi
+  printf '#include <stdio.h>\n#define POD\n#define T int\n#include <ctl/vector.h>\nint main(void){vec_int a=vec_int_init();vec_int_push_back(&a,6*7);printf("%%d\\n",*vec_int_at(&a,0));vec_int_free(&a);return 0;}\n' > "$$tmp/t.c"
+  for cc in "$(CC) -x c" "$(CXX) -x c++"; do
+    if $$cc -I"$$d" "$$tmp/t.c" -o "$$tmp/t" && [ "$$("$$tmp/t")" = 42 ]; then ok "$${cc% -x *} builds against the tarball"
+    else bad "$${cc% -x *} fails against the tarball headers"; fi
+  done
+fi
+echo "==> Release tools"
+if gpg --list-secret-keys '$(RELEASE_KEY)' >/dev/null 2>&1; then ok "release key $(RELEASE_KEY)"
+else bad "no secret key $(RELEASE_KEY) (RELEASE_KEY=)"; fi
+debkey=$$(sed -n 's/^DEBSIGN_KEYID=//p' ~/.devscripts 2>/dev/null)
+if [ -n "$$debkey" ] && gpg --list-secret-keys "$$debkey" >/dev/null 2>&1; then ok "Debian key $$debkey"
+else bad "no DEBSIGN_KEYID secret key in ~/.devscripts"; fi
+if gh auth status >/dev/null 2>&1; then ok "gh logged in"; else bad "gh missing or not logged in"; fi
+if klist -s 2>/dev/null; then ok "kerberos ticket for koji"; else bad "no kerberos ticket (fkinit)"; fi
+for t in rpmbuild rpmspec koji copr-cli debsign curl; do
+  command -v $$t >/dev/null || bad "$$t not found"
+done
+if sudo -n podman info >/dev/null 2>&1; then ok "sudo podman"; else bad "sudo podman fails"; fi
+if [ $$fail -ne 0 ]; then echo "release-check: $$v is NOT ready" >&2; exit 1; fi
+endef
+export release_check_sh
+
+# Builds the Debian packages from ctl-$(VERSION).tar.xz, signed with
+# RELEASE_KEY, in a debian:sid container, with lintian and autopkgtest.
+# The results and logs go to $(DEB_OUT)/.
+define deb_sh
+set -euo pipefail
+v='$(VERSION)'; out='$(CURDIR)/$(DEB_OUT)'
+# the container leaves files owned by root
+work=$$(mktemp -d); trap 'sudo rm -rf "$$work"' EXIT
+mkdir -p "$$out"; rm -f "$$out"/c-ctl_* "$$out"/*.deb "$$out"/*.log
+cp ctl-$$v.tar.xz "$$work/c-ctl_$$v.orig.tar.xz"
+gpg -q -u '$(RELEASE_KEY)' --armor --detach-sign -o "$$work/c-ctl_$$v.orig.tar.xz.asc" "$$work/c-ctl_$$v.orig.tar.xz"
+git archive HEAD debian | tar x -C "$$work"
+cat > "$$work/build.sh" <<'EOF'
+set -euo pipefail
+apt-get update -qq
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+  build-essential devscripts equivs lintian autopkgtest >/dev/null
+cd /work
+mkdir src && tar xf c-ctl_*.orig.tar.xz -C src --strip-components=1
+# the tarball has a debian/ too: the committed one replaces it
+rm -rf src/debian && cp -r debian src/debian
+mk-build-deps -i -r -t "apt-get -y -qq --no-install-recommends" src/debian/control >/dev/null
+rm -f c-ctl-build-deps_*
+cd src
+dpkg-buildpackage -us -uc -j$$(nproc)
+dpkg-genchanges -S -O../$$(dpkg-parsechangelog -S Source)_$$(dpkg-parsechangelog -S Version)_source.changes
+cd ..
+changes=$$(ls c-ctl_*.changes | grep -v _source.changes)
+lintian -EviIL +pedantic --profile debian "$$changes" | tee lintian.log
+autopkgtest "$$changes" -- null | tee autopkgtest.log
+EOF
+echo "==> debian: c-ctl $(DEB_VERSION) in debian:sid"
+sudo podman run --rm -v "$$work:/work:Z" docker.io/library/debian:sid bash /work/build.sh 2>&1 | tee "$$out/build.log"
+sudo chown -R "$$(id -u):$$(id -g)" "$$work"
+cp "$$work"/c-ctl_* "$$work"/*.deb "$$work"/*.log "$$out"/
+if grep -q '^E:' "$$out/lintian.log"; then echo "debian: lintian errors, see $(DEB_OUT)/lintian.log" >&2; exit 1; fi
+echo "==> debian: results in $(DEB_OUT)/"
+endef
+export deb_sh
+
+# Tags, pushes, waits for CI, signs the tarballs and creates the GitHub
+# release with the tarballs, their signatures, the spec and the SRPM.
+define release_sh
+set -euo pipefail
+v='$(VERSION)'; repo='$(GH_REPO)'; branch=$$(git rev-parse --abbrev-ref HEAD)
+if git rev-parse -q --verify "refs/tags/$$v" >/dev/null; then echo "==> tag $$v exists, reused"
+else echo "==> tag $$v, signed"; git tag -s -u '$(RELEASE_KEY)' -m "ctl $$v" "$$v"; fi
+git push origin "$$branch"
+git push origin "refs/tags/$$v"
+sha=$$(git rev-parse HEAD)
+echo "==> CI of $$sha"
+runs=
+for _ in $$(seq 30); do
+  sleep 10
+  runs=$$(gh api "repos/$$repo/actions/runs?head_sha=$$sha&event=push" --jq '.workflow_runs[] | "\(.id)\t\(.name)"')
+  [ -z "$$runs" ] || break
+done
+[ -n "$$runs" ] || { echo "no CI runs for $$sha" >&2; exit 1; }
+# the other workflows of the push register a bit later
+sleep 30
+runs=$$(gh api "repos/$$repo/actions/runs?head_sha=$$sha&event=push" --jq '.workflow_runs[] | "\(.id)\t\(.name)"')
+while IFS=$$'\t' read -r id name; do
+  if [ "$$name" = '$(MACOS_WORKFLOW)' ]; then
+    # GitHub often has no macOS runner: such a job never starts and fails
+    # or is cancelled without steps. Only failed macOS steps count.
+    gh run watch "$$id" --repo "$$repo" </dev/null >/dev/null 2>&1 || true
+    failed=$$(gh api "repos/$$repo/actions/runs/$$id/jobs" --jq '[.jobs[] | select(.conclusion == "failure" and (.steps | length) > 0)] | length')
+    if [ "$$failed" != 0 ]; then echo "$$name failed: https://github.com/$$repo/actions/runs/$$id" >&2; exit 1; fi
+    concl=$$(gh run view "$$id" --repo "$$repo" --json conclusion -q .conclusion </dev/null)
+    if [ "$$concl" = success ]; then echo "  ok: $$name"
+    else echo "  ignored: $$name $$concl, no macOS runner"; fi
+    continue
+  fi
+  n=0
+  until gh run watch "$$id" --repo "$$repo" --exit-status </dev/null >/dev/null 2>&1; do
+    if [ $$n -ge 2 ]; then echo "$$name failed: https://github.com/$$repo/actions/runs/$$id" >&2; exit 1; fi
+    n=$$((n + 1))
+    echo "  $$name failed, re-running the failed jobs ($$n/2)"
+    gh run rerun "$$id" --repo "$$repo" --failed </dev/null
+    sleep 10
+  done
+  echo "  ok: $$name"
+done <<< "$$runs"
+echo "==> signing the tarballs"
+for f in ctl-$$v.tar.gz ctl-$$v.tar.xz; do
+  gpg -q --yes -u '$(RELEASE_KEY)' --detach-sign -o "$$f.sig" "$$f"
+  gpg -q --verify "$$f.sig" "$$f"
+done
+notes=$$(mktemp); trap 'rm -f "$$notes"' EXIT
+awk -v v="$$v" '/^[0-9][0-9.]* \([0-9]+\) / { if (found) exit; if ($$1 == v) { found = 1; next } } found' Changes |
+  sed -e '/./,$$!d' -e 's/^  //' > "$$notes"
+[ -s "$$notes" ] || { echo "no Changes entry for $$v" >&2; exit 1; }
+srpm=$$(ls fedora/c-ctl-$$v-*.src.rpm)
+echo "==> GitHub release $$v"
+gh release create "$$v" ctl-$$v.tar.xz ctl-$$v.tar.xz.sig ctl-$$v.tar.gz ctl-$$v.tar.gz.sig \
+  fedora/c-ctl.spec "$$srpm" --repo "$$repo" --verify-tag --title "ctl $$v" --notes-file "$$notes"
+url=https://github.com/$$repo/releases/download/$$v/ctl-$$v.tar.xz
+curl -sfIL -o /dev/null "$$url" || { echo "$$url does not resolve" >&2; exit 1; }
+endef
+export release_sh
+
+# Check a release can be cut, without tagging or pushing: see
+# release_check_sh, then build the SRPM and the Debian packages.
+release-check: dist
+	@bash -c "$$release_check_sh"
+	$(MAKE) srpm deb
+	@echo "release-check: $(VERSION) is ready"
+
+# The SRPM of fedora/c-ctl.spec from ctl-$(VERSION).tar.xz, in fedora/
+srpm:
+	@test -s ctl-$(VERSION).tar.xz || { echo "no ctl-$(VERSION).tar.xz: make dist"; exit 1; }
+	rm -f fedora/c-ctl-$(VERSION)-*.src.rpm
+	b=$$(mktemp -d); rpmbuild -bp --nodeps --define "_sourcedir $(CURDIR)" --define "_builddir $$b" \
+	  fedora/c-ctl.spec >/dev/null; rc=$$?; rm -rf $$b; exit $$rc
+	rpmbuild -bs --define "_sourcedir $(CURDIR)" --define "_srcrpmdir $(CURDIR)/fedora" fedora/c-ctl.spec
+
+deb:
+	@test -s ctl-$(VERSION).tar.xz || { echo "no ctl-$(VERSION).tar.xz: make dist"; exit 1; }
+	@bash -c "$$deb_sh"
+
+# koji scratch builds for rawhide and the two newest fNN, and a copr build.
+# The spec and the SRPM are in the GitHub release.
+fedora-upload:
+	srpm=$$(ls fedora/c-ctl-$(VERSION)-*.src.rpm); \
+	for t in rawhide $$(koji list-targets --quiet | awk '{print $$1}' | grep -E '^f[0-9]+$$' | sort -V | tail -2); do \
+	  koji build --scratch --nowait $$t $$srpm || exit 1; \
+	done; \
+	copr-cli build --nowait $(COPR_PROJECT) $$srpm
+	@echo "Fedora review https://bugzilla.redhat.com/show_bug.cgi?id=$(FEDORA_REVIEW_BUG):"
+	@echo "Spec URL: https://github.com/$(GH_REPO)/releases/download/$(VERSION)/c-ctl.spec"
+	@echo "SRPM URL: https://github.com/$(GH_REPO)/releases/download/$(VERSION)/$$(basename fedora/c-ctl-$(VERSION)-*.src.rpm)"
+
+# debsign the source-only upload and put it on mentors.debian.net, as dput
+# does: each file, the .changes last
+debian-upload:
+	ch=$(DEB_OUT)/c-ctl_$(DEB_VERSION)_source.changes; \
+	test -s $$ch || { echo "no $$ch: make deb"; exit 1; }; \
+	PATH="$(NOGO_PATH)" debsign $$ch || exit 1; \
+	for f in $$(sed -n '/^Files:/,/^[^ ]/s/^ [0-9a-f]\{32\} [0-9]* [^ ]* [^ ]* //p' $$ch) $${ch##*/}; do \
+	  curl -sSf -T $(DEB_OUT)/$$f https://mentors.debian.net/upload/$$f || exit 1; \
+	done
+	@echo "mentors: https://mentors.debian.net/package/c-ctl/"
+
+# Cut and publish a signed release, after release-check: tag, push, wait
+# for CI (an unstarted macOS job is ignored), sign the tarballs, create the
+# GitHub release, then the Fedora and the Debian uploads.
+# Usage: make release
+release: release-check
+	@bash -c "$$release_sh"
+	$(MAKE) fedora-upload debian-upload
+
 install: man
 	-rm docs/man/index.h.3
 	-rm docs/man/memory.h.3
@@ -656,6 +893,6 @@ check-syntax:
             nice $(CXX) $(CXXFLAGS) -O0 -c ${CHK_SOURCES} ;; \
         esac
 
-.PHONY: check-syntax
+.PHONY: check-syntax dist release release-check srpm deb fedora-upload debian-upload
 
 ALWAYS:

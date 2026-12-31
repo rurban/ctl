@@ -74,12 +74,19 @@ In this order:
 1. Bump `CTL_VERSION` (YYYYNN, NN counts the releases of the year) and
    `CTL_VERSION_STRING` in `ctl/ctl.h`, `Changes`
    entry, `fedora/c-ctl.spec` (Version, %changelog), `debian/changelog`.
-2. Signed release commit "Release X.Y (CTL_VERSION)", tag `X.Y`.
-3. Full tests, push, wait for CI to be green (macOS runners are often not
-   acquired: that run alone may be red/cancelled).
-4. `make dist`, sign the tarballs with the release key
+   Drop the `debian/patches` that are upstream now.
+2. Signed release commit "Release X.Y (CTL_VERSION)" on master, dated the
+   release day: `Changes` must carry today's date. Full tests.
+3. `make release-check`: read-only checks, the SRPM, and the Debian
+   packages built in a debian:sid container with lintian and autopkgtest
+   (needs `sudo podman`). Fix and repeat until it passes.
+4. `make release`: release-check, signed tag `X.Y`, push, waits for CI
+   (a macOS job that never got a runner is ignored; failed macOS steps
+   are not), signs the tarballs with the release key
    `38A4167B0DB69E49C5F7216CB8C28866AB27A7A2` (binary `.sig`), GitHub
-   release `X.Y` with the tarballs, `.sig`, `c-ctl.spec` and the SRPM.
-5. Fedora: Koji scratch builds (rawhide, current), update the review bug.
-   Debian: source package signed by `debsign` (key from `~/.devscripts`,
-   not the release key), upload to mentors.debian.net.
+   release `X.Y` with the tarballs, `.sig`, `c-ctl.spec` and the SRPM,
+   then `make fedora-upload` (koji scratch builds rawhide and the two
+   newest fNN, copr `rurban/ctl`) and `make debian-upload` (`debsign`
+   with the key from `~/.devscripts`, not the release key, then
+   mentors.debian.net).
+5. Post the printed Spec and SRPM URLs to the Fedora review bug.
