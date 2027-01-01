@@ -1198,6 +1198,14 @@ List of added, changed. removed features:
 
 See [Changes](Changes) for the full list.
 
+* 4.3 Jan 1 2027
+
+  * Hash table security: the unordered_set and unordered_map collision
+    counting policies 1, 4 and 5 are implemented. A flooded bucket gets an
+    ordered index, a flat_set or set, with O(log n) lookups. swisstable
+    runs its security action once per flooded probe run.
+  * Debian packaging.
+
 * 4.2 Dec 29 2026
 
   * Bugfix release: btree_set erase and extract are O(log n), swisstable

@@ -1,5 +1,39 @@
 Revision history for CTL, the C Container Template library
 
+4.3 (202701) 2027-01-01
+
+  Hash table security release.
+
+  Security:
+  - unordered_set, unordered_map: implemented the collision counting
+    policies CTL_USET_SECURITY_COLLCOUNTING 1, 4 and 5. 4 and 5 were
+    declared but could not compile. A bucket chain longer than
+    CTL_USET_SECURITY_COLLISIONS now gets an ordered node index, a
+    flat_set (4) or set (5), so lookups in a flooded table are O(log n)
+    instead of a linear chain walk.
+  - swisstable: the security action runs once per probe run that passes
+    CTL_USET_SECURITY_COLLISIONS (128) other keys. It ran for every probe
+    from 128 to 255 before (128 sleeps of 1 s in one flooded lookup) and
+    ignored CTL_USET_SECURITY_COLLISIONS.
+  - swisstable: compiles cleanly as C++ with -Wall -Wextra -Wpedantic.
+
+  Tests and CI:
+  - Every unordered_set security policy 0-5 is tested (test_uset_sec*,
+    also with CTL_USET_CACHED_HASH), fuzzed (fuzz_unordered_set_sec{1,4,5})
+    and model checked (tests/verify/uset-sec{1,4,5}). Likewise the
+    swisstable policies 0, 2 and 3 (test_swiss_sec*, fuzz_swisstable_sec{0,2},
+    tests/verify/swiss-sec{0,2}).
+  - make verify VERIFY_NO_SLOW=1 only runs the slow cases natively; CI uses
+    it, the slow cases are model checked locally.
+  - No unused seed warning with SRAND=0, the -march=native probe leaves no
+    a.out behind, macOS runs in its own workflow.
+  - api.lst lists all method names correctly.
+
+  Packaging:
+  - debian: added the c-ctl packaging, with an autopkgtest running the
+    upstream functional tests against the installed headers.
+  - README: a sorted_vector is flat_set or flat_multiset.
+
 4.2 (202614) 2026-12-29
 
   Bugfix release.
