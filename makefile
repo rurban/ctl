@@ -231,7 +231,10 @@ ${wildcard tests/perf/str/perf*.cc?} : ${COMMON_H} ctl/vector.h ctl/string.h
 
 examples: ${EXAMPLES}
 
-MANPAGES = ${patsubst docs/%.md,docs/man/%.h.3, ${wildcard docs/*.md}}
+# bmake has no wildcard/patsubst: glob via !=, skip the same pages as GNUmakefile
+MANSRCS != ls docs/*.md
+MANSRCS := ${MANSRCS:Ndocs/index.md:Ndocs/memory.md:Ndocs/numeric.md:Ndocs/ctl.md}
+MANPAGES = ${MANSRCS:S,^docs/,docs/man/,:S,.md$,.h.3,}
 
 man: docs/man/ctl.h.3 ${MANPAGES}
 
@@ -242,14 +245,13 @@ docs/index.md : README.md
 	./update-index.pl
 
 RONN_ARGS=--manual "CTL Manual $(VERSION)" --organization=rurban/ctl
-# FIXME
-docs/man/ctl.h.3: docs/index.md
+# man pages are best-effort: a broken/missing ronn (e.g. #24) must not
+# block `make install` from installing the headers.
+.for md in docs/ctl.md ${MANSRCS}
+${md:S,^docs/,docs/man/,:S,.md$,.h.3,}: ${md}
 	@mkdir -p docs/man
-	ronn ${RONN_ARGS} < $< > $@
-
-docs/man/%.h.3 : docs/%.md
-	@mkdir -p docs/man
-	ronn ${RONN_ARGS} < $< > $@
+	-ronn ${RONN_ARGS} < ${md} > ${.TARGET}
+.endfor
 
 clean:
 	@rm -f .cflags .cflags.tmp
