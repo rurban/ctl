@@ -1,0 +1,7 @@
+CTL is a header-only C container template library, the C++ STL for C.
+Containers are instantiated by defining the element type T before the
+include: vector, string, deque, list, forward_list, set, map,
+unordered_set/map, swisstable, btree_set, flat_set/map, priority_queue,
+stack, queue, array, span, hive, inplace_vector, bvector and more, plus
+the STL algorithms and iterators. Tests compare every container against
+the C++ STL.

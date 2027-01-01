@@ -104,10 +104,16 @@ CFLAGS += -DSRAND -DSEED=${SEED}
 . endif
 .endif
 
-CXXFLAGS += ${CFLAGS}
+# bmake sys.mk already has CXXFLAGS ?= ${CFLAGS}; += would duplicate them
+CXXFLAGS ?= ${CFLAGS}
 
 H       != echo ctl/*.h ctl/bits/*.h
-COMMON_H = ctl/ctl.h ctl/algorithm.h ${wildcard ctl/bits/*.h}
+COMMON_H = ctl/ctl.h ctl/algorithm.h ${H:Mctl/bits/*}
+# bmake has no wildcard/patsubst/subst: glob via !=, convert with modifiers
+SRCS_C  != ls examples/*.c tests/func/*.c 2>/dev/null || true
+SRCS_CC != ls examples/*.cc tests/func/*.cc 2>/dev/null || true
+PERF_SRCS_C  != ls tests/perf/*/perf_*.c tests/perf/arr/gen_*.c 2>/dev/null || true
+PERF_SRCS_CC != ls tests/perf/*/perf_*.cc tests/perf/arr/gen_*.cc 2>/dev/null || true
 TESTS = \
 	tests/func/test_vector \
 	tests/func/test_string \
@@ -209,47 +215,52 @@ api.lst: $(H) makefile
 images:
 	./gen_images.sh
 
-PERFS_C  = ${patsubst %.c,%, ${wildcard tests/perf/*/perf*.c} \
-	     $(wildcard tests/perf/arr/gen_*.c)tests/perf/perf_compile_c11.c}
-PERFS_CC = ${patsubst %.cc,%, ${wildcard tests/perf/*/perf*.cc} \
-	     $(wildcard tests/perf/arr/gen_*.cc) tests/perf/perf_compile_cc.cc}
+PERFS_C  = ${PERF_SRCS_C:R} tests/perf/perf_compile_c11 \
+           tests/perf/perf_compile_c11_algorithm
+PERFS_CC = ${PERF_SRCS_CC:R} tests/perf/perf_compile_cc \
+           tests/perf/perf_compile_cc_algorithm
 
 perf: ${PERFS_C} ${PERFS_CC} tests/perf/arr/perf_arr_generate
 
 tests/perf/arr/perf_arr_generate: tests/perf/arr/perf_arr_generate.c
 	$(CC) $(CFLAGS) -o $@ $@.c
 	tests/perf/arr/perf_arr_generate
+tests/perf/perf_compile_c11_algorithm: ${H} tests/perf/perf_compile_c11.c
+	${CC} ${CFLAGS} -DALGORITHM -o $@ tests/perf/perf_compile_c11.c
+tests/perf/perf_compile_cc_algorithm: tests/perf/perf_compile_cc.cc
+	${CXX} ${CXXFLAGS} -DALGORITHM -o $@ tests/perf/perf_compile_cc.cc
 
-${wildcard tests/perf/lst/perf*.cc?} : ${COMMON_H} ctl/list.h
-${wildcard tests/perf/set/perf*.cc?} : ${COMMON_H} ctl/set.h
-${wildcard tests/perf/deq/perf*.cc?} : ${COMMON_H} ctl/deque.h
-${wildcard tests/perf/pqu/perf*.cc?} : ${COMMON_H} ctl/priority_queue.h
-${wildcard tests/perf/vec/perf*.cc?} : ${COMMON_H} ctl/vector.h
-${wildcard tests/perf/uset/perf*.cc?}: ${COMMON_H} ctl/unordered_set.h
-${wildcard tests/perf/arr/gen*.cc?}: ${COMMON_H} ctl/array.h
-${wildcard tests/perf/str/perf*.cc?} : ${COMMON_H} ctl/vector.h ctl/string.h
+# perf binaries are built by the .c/.cc suffix rules
+${PERFS_C} ${PERFS_CC}: .cflags ${COMMON_H}
+.for d h in lst list set set deq deque pqu priority_queue vec vector \
+            uset unordered_set btset btree_set swiss swisstable str string
+${PERFS_C:Mtests/perf/${d}/*} ${PERFS_CC:Mtests/perf/${d}/*}: ctl/${h}.h
+.endfor
+${PERFS_C:Mtests/perf/str/*} ${PERFS_CC:Mtests/perf/str/*}: ctl/vector.h
 
 examples: ${EXAMPLES}
 
-MANPAGES = ${patsubst docs/%.md,docs/man/%.h.3, ${wildcard docs/*.md}}
+# bmake has no wildcard/patsubst: glob via !=, skip the same pages as GNUmakefile
+MANSRCS != ls docs/*.md
+MANSRCS := ${MANSRCS:Ndocs/index.md:Ndocs/memory.md:Ndocs/numeric.md:Ndocs/ctl.md}
+MANPAGES = ${MANSRCS:S,^docs/,docs/man/,:S,.md$,.h.3,}
 
 man: docs/man/ctl.h.3 ${MANPAGES}
 
-README.md: ${wildcard tests/func/test_*.cc}
+README.md: ${SRCS_CC:Mtests/func/test_*}
 	./update-grid.pl
 
 docs/index.md : README.md
 	./update-index.pl
 
 RONN_ARGS=--manual "CTL Manual $(VERSION)" --organization=rurban/ctl
-# FIXME
-docs/man/ctl.h.3: docs/index.md
+# man pages are best-effort: a broken/missing ronn (e.g. #24) must not
+# block `make install` from installing the headers.
+.for md in docs/ctl.md ${MANSRCS}
+${md:S,^docs/,docs/man/,:S,.md$,.h.3,}: ${md}
 	@mkdir -p docs/man
-	ronn ${RONN_ARGS} < $< > $@
-
-docs/man/%.h.3 : docs/%.md
-	@mkdir -p docs/man
-	ronn ${RONN_ARGS} < $< > $@
+	-ronn ${RONN_ARGS} < ${md} > ${.TARGET}
+.endfor
 
 clean:
 	@rm -f .cflags .cflags.tmp
@@ -285,14 +296,8 @@ help:
 ctl/unordered_map.i ctl/map.i:
 	@${CXX} ${CFLAGS} $< -DT=strint -P -E | clang-format -style=webkit
 
-.for srcc in ${subst .c,, ${wildcard examples/*.c tests/func/*.c}}
-${srcc} : ${srcc}.c .cflags ${H}
-	${CC} ${CFLAGS} -o $@ $@.c
-.endfor
-.for srccc in ${subst .c,, ${wildcard examples/*.cc tests/func/*.cc}}
-${srccc} : ${srccc}.cc .cflags ${H}
-	${CXX} ${CFLAGS} -o $@ $@.cc
-.endfor
+# only dependencies: built by the .c/.cc suffix rules or explicit rules above
+${SRCS_C:R} ${SRCS_CC:R}: .cflags ${H}
 
 VERIFY != echo tests/verify/*.c | sed 's/\.c//g'
 
@@ -497,9 +502,7 @@ test-pgc++:
 
 # the committed HEAD (see export-ignore in .gitattributes) plus the man pages
 dist: man
-	-rm docs/man/index.h.3
-	-rm docs/man/memory.h.3
-	-rm docs/man/numeric.h.3
+	rm -f docs/man/index.h.3 docs/man/memory.h.3 docs/man/numeric.h.3
 	rm -rf ctl-${VERSION}
 	git archive --prefix=ctl-${VERSION}/ HEAD | tar xf -
 	mkdir -p ctl-${VERSION}/docs/man
@@ -509,9 +512,7 @@ dist: man
 	rm -rf ctl-${VERSION}
 
 install: man
-	-rm docs/man/index.h.3
-	-rm docs/man/memory.h.3
-	-rm docs/man/numeric.h.3
+	rm -f docs/man/index.h.3 docs/man/memory.h.3 docs/man/numeric.h.3
 	mkdir -p $(DESTDIR)$(PREFIX)/include/ctl/bits
 	cp ctl/*.h $(DESTDIR)$(PREFIX)/include/ctl/
 	cp ctl/bits/*.h $(DESTDIR)$(PREFIX)/include/ctl/bits/

@@ -8,7 +8,7 @@ the include. Tests compare against the C++ STL.
 - Do feature and fix work on a topic branch, not on `master`, and open a PR
   to `master`; Full CI only runs on `master`, `smoke` and PRs into them,
   Minor CI on other branches.
-- All commits and release commits are signed: `git commit -S`.
+- Only the release commit is signed (`git commit -S`); other commits are not.
 - One logical change per commit (fix, tests, docs, perf graphs separately).
 - Outdated branches go to `old/<name>` (local and remote), merged ones are
   deleted. Ask before deleting a branch.
