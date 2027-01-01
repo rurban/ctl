@@ -104,7 +104,8 @@ CFLAGS += -DSRAND -DSEED=${SEED}
 . endif
 .endif
 
-CXXFLAGS += ${CFLAGS}
+# bmake sys.mk already has CXXFLAGS ?= ${CFLAGS}; += would duplicate them
+CXXFLAGS ?= ${CFLAGS}
 
 H       != echo ctl/*.h ctl/bits/*.h
 COMMON_H = ctl/ctl.h ctl/algorithm.h ${H:Mctl/bits/*}
