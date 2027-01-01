@@ -2,12 +2,18 @@
 
 CTL is a fast compiling, type safe, header only, template-like
 container library for ISO C99/C11.
+Fully formally verified, fuzzed, 100% coverage.
+
+It contains also to my knowledge one of the rare fast-and-safe hash tables,
+Unicode-safe string and names library. I.e. you can search for strings, and add
+identifiable identifiers (unlike most others, besides Java, rust and cperl).
 
 [![GH Actions](https://github.com/rurban/ctl/workflows/Full%20C/C++%20CI/badge.svg)](https://github.com/rurban/ctl/actions/)
-[![Cirrus CI](https://api.cirrus-ci.com/github/rurban/ctl.svg)](https://cirrus-ci.com/github/rurban/ctl/)
 [![Codecov](https://codecov.io/gh/rurban/ctl/branch/master/graph/badge.svg?token=l04y4zWBIb)](https://codecov.io/gh/rurban/ctl)
 
 ## Install
+
+The package is called c-ctl-devel (rpm) or c-ctl-dev (deb).
 
 On Fedora:
 
@@ -505,8 +511,9 @@ iterators changed from upstream.
 Also implemented are type utilities to omit default compare, equal and hash methods
 for POD integral types.
 
-In planning are also `small_vector` (stack-allocated for performance),
-`sorted_vector` and parallel, thread-safe variants in `pctl`.
+In planning are also `small_vector` (stack-allocated for performance)
+and parallel, thread-safe variants in `pctl`. A `sorted_vector` is
+[flat_set](flat_set.md) or [flat_multiset](flat_multiset.md).
 
 See also [Differences](#differences) below.
 
@@ -1194,6 +1201,14 @@ No bloat and not many indirect calls (only compare and equal).
 List of added, changed. removed features:
 
 See [Changes](Changes) for the full list.
+
+* 4.3 Jan 1 2027
+
+  * Hash table security: the unordered_set and unordered_map collision
+    counting policies 1, 4 and 5 are implemented. A flooded bucket gets an
+    ordered index, a flat_set or set, with O(log n) lookups. swisstable
+    runs its security action once per flooded probe run.
+  * Debian packaging.
 
 * 4.2 Dec 29 2026
 

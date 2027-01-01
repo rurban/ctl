@@ -2,7 +2,7 @@ PREFIX = /usr/local
 CC ?= gcc
 CXX ?= g++
 VERSION := $(shell grep 'define CTL_VERSION_STRING' ctl/ctl.h | cut -f2 -d'"')
-VERSION ?= 4.0
+VERSION ?= 4.3
 
 .SUFFIXES: .cc .c .i .ii .o .md .3
 .PHONY: all check man install clean doc images perf examples verify verify-coverage coverage gcov cppcheck asan \

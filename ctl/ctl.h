@@ -3,9 +3,10 @@
 #ifndef __CTL_H__
 #define __CTL_H__
 
-// release date as YYYYMM, always > 202000 (the old glouw ctl is lower)
-#define CTL_VERSION 202614
-#define CTL_VERSION_STRING "4.2"
+// release as YYYYNN, NN counts the releases of the year, always > 202000
+// (the old glouw ctl is lower)
+#define CTL_VERSION 202701
+#define CTL_VERSION_STRING "4.3"
 
 #include <stdint.h>
 #include <stdlib.h>
