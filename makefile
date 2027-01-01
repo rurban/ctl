@@ -497,9 +497,7 @@ test-pgc++:
 
 # the committed HEAD (see export-ignore in .gitattributes) plus the man pages
 dist: man
-	-rm docs/man/index.h.3
-	-rm docs/man/memory.h.3
-	-rm docs/man/numeric.h.3
+	rm -f docs/man/index.h.3 docs/man/memory.h.3 docs/man/numeric.h.3
 	rm -rf ctl-${VERSION}
 	git archive --prefix=ctl-${VERSION}/ HEAD | tar xf -
 	mkdir -p ctl-${VERSION}/docs/man
@@ -509,9 +507,7 @@ dist: man
 	rm -rf ctl-${VERSION}
 
 install: man
-	-rm docs/man/index.h.3
-	-rm docs/man/memory.h.3
-	-rm docs/man/numeric.h.3
+	rm -f docs/man/index.h.3 docs/man/memory.h.3 docs/man/numeric.h.3
 	mkdir -p $(DESTDIR)$(PREFIX)/include/ctl/bits
 	cp ctl/*.h $(DESTDIR)$(PREFIX)/include/ctl/
 	cp ctl/bits/*.h $(DESTDIR)$(PREFIX)/include/ctl/bits/
